@@ -1,0 +1,139 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`fixture: medium > matches snapshot 1`] = `
+"forma · <fixtures>/medium
+10 docs, 172 lines
+
+.cursor/rules/style.mdc  Style
+  9 lines · 0 links
+  front matter: description, globs
+  # Style L6–9
+
+AGENTS.md  Agent instructions
+  5 lines · 3 links
+  # Agent instructions L1–5
+
+CLAUDE.md  CLAUDE.md
+  8 lines · 1 link
+  # CLAUDE.md L1–8
+    ## Commands L5–8
+
+docs/adr/001-use-postgres.md  ADR 001: use Postgres
+  16 lines · 0 links
+  # ADR 001: use Postgres L1–16
+    ## Context L6–8
+    ## Decision L10–12
+    ## Consequences L14–16
+
+docs/architecture.md  Architecture
+  29 lines · 1 link · 1 code block
+  # Architecture L1–29
+    ## Components L11–29
+      ### Web app L13–15
+      ### API server L17–21
+      ### Database L23–25
+      ### Job queue L27–29
+
+docs/design-system.md  Design system
+  23 lines · 0 links · 1 table
+  # Design system L1–23
+    ## Tokens L3–9
+    ## Components L11–23
+      ### Button L13–15
+      ### Login form L17–23
+
+docs/progress.md  Progress
+  10 lines · 0 links
+  # Progress L1–10
+    ## 2026-11-20 L3–6
+    ## 2026-11-10 L8–10
+
+docs/roadmap.md  Roadmap
+  17 lines · 0 links · tasks 2/7
+  # Roadmap L1–17
+    ## v0.1: private alpha L3–7
+    ## v0.2: beta L9–13
+    ## v1.0 L15–17
+
+docs/spec.md  Taskflow product spec
+  39 lines · 2 links · tasks 5/9 · 1 table
+  front matter: title, status, owner
+  # Taskflow spec L7–39
+    ## Authentication L9–24
+      ### Requirements L13–24
+    ## Tasks L26–35
+      ### Requirements L30–35
+    ## Notifications L37–39
+
+README.md  Taskflow
+  16 lines · 6 links · 1 code block
+  # Taskflow L1–16
+    ## Development L11–16
+"
+`;
+
+exports[`fixture: messy > matches snapshot 1`] = `
+"forma · <fixtures>/messy
+9 docs, 52 lines
+
+.cursorrules  .cursorrules
+  1 line · 0 links
+
+bad-frontmatter.md  Still parses
+  5 lines · 0 links
+  front matter error: Flow sequence in block collection must be sufficiently indented and end with a ] at line 1, column 17:
+  # Still parses L5–5
+
+component.mdx  MDX doc
+  7 lines · 0 links · tasks 0/1
+  # MDX doc L3–7
+
+dupes.md  Notes
+  13 lines · 0 links
+  # Notes L1–13
+    ## Notes L3–3
+    ## Notes L5–13
+      ### Ünïcödé & émoji 🚀 L7–13
+
+empty.md  empty.md
+  0 lines · 0 links
+
+no-headings.md  no-headings.md
+  2 lines · 0 links
+
+notes/deep/deeper/spec.md  Deep spec
+  3 lines · 1 link
+  # Deep spec L1–3
+
+README.markdown  Project Title
+  14 lines · 4 links
+  # Project Title L1–14
+    ## Sub heading L6–14
+
+windows.md  Windows file
+  7 lines · 0 links · tasks 1/1
+  # Windows file L1–7
+    ## Second L5–7
+
+2 broken internal links
+  README.markdown:9  → docs/nope.md
+  README.markdown:9  → ../../etc/passwd
+"
+`;
+
+exports[`fixture: small > matches snapshot 1`] = `
+"forma · <fixtures>/small
+2 docs, 17 lines
+
+docs/spec.md  Spec
+  10 lines · 0 links · tasks 1/2
+  # Spec L1–10
+    ## Features L3–6
+    ## Out of scope L8–10
+
+README.md  notes-app
+  7 lines · 1 link
+  # notes-app L1–7
+    ## Getting started L5–7
+"
+`;

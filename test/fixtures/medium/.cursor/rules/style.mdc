@@ -1,0 +1,9 @@
+---
+description: Code style
+globs: src/**/*.ts
+---
+
+# Style
+
+- Prefer named exports.
+- No default exports in `src/api`.

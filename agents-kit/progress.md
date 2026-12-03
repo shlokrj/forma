@@ -4,12 +4,14 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 0: foundations**, in progress.
+**Phase 0: foundations** is done. Next: **phase 1, doc map** (classify docs, graph of doc links, web canvas).
 
 ## Log
 
 ### 2026-12-03
 
+- Fixture repos in `test/fixtures/`: `small`, `medium` (Taskflow: spec, architecture, design system, roadmap, progress, ADR and agent files, with a deliberate session-expiry conflict, 24h vs 7 days, for later verification work) and `messy` (setext headings, CRLF, MDX, bad front matter, duplicate/unicode headings, empty files, broken and out-of-root links, gitignored drafts). Snapshot and assertion tests cover all three.
+- Phase 0 exit criteria met: `forma ./some-repo` prints a structured dump of every doc and its sections.
 - `forma` cli (`src/cli.ts`, `src/scan.ts`, `src/format.ts`): `forma <path | github-url>` prints every doc with its title, stats, task progress and heading outline with line ranges, plus broken internal links. Supports `--json`, `--depth`, `--exclude`, `--no-gitignore`, `--keep-clone`. Tested on this repo and a real public GitHub repo.
 - GitHub ingestion (`src/ingest/github.ts`): parses repo URLs (`https://`, `git@`, `github:`, `/tree/<ref>/<path>`, `#ref`), shallow-clones with the user's own git credentials into a temp folder, records the commit SHA, then reuses the local walker. `ingest()` accepts either a local path or a GitHub URL.
 - Markdown parser (`src/parse/markdown.ts`): front matter, a section tree with unique slugs and line ranges, links (internal/external/anchor, reference-style, resolved to repo paths), task checkboxes, code blocks and tables. Every element carries a `SourceAnchor` (file + lines).
