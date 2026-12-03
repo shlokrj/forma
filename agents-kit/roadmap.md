@@ -1,0 +1,62 @@
+# Roadmap
+
+Phases build on each other. Each phase should ship something usable on its own.
+
+## Phase 0: foundations
+- [ ] Choose the stack and set up the repo (TypeScript, lint, format, test)
+- [ ] Ingestion: local folder → list of Markdown files
+- [ ] Ingestion: GitHub repo URL → list of Markdown files
+- [ ] Markdown parser that keeps source anchors (file + line range)
+- [ ] Sample repos as fixtures (small, medium, messy)
+
+**Exit:** `forma ./some-repo` prints a structured dump of every doc and its sections.
+
+## Phase 1: doc map (read-only visualization)
+- [ ] Classify documents (spec, plan, roadmap, design system, progress, ADR, agent instructions)
+- [ ] Graph of documents and the explicit links between them
+- [ ] Web UI: canvas showing the doc map, click a node to open the source
+- [ ] Render existing Mermaid blocks inline
+
+**Exit:** Point Forma at a repo and see how its docs connect.
+
+## Phase 2: project model
+- [ ] Entity extraction (features, components, requirements, tasks, decisions, milestones)
+- [ ] Cross-document entity resolution (same feature across many files)
+- [ ] Typed project model with sources and confidence on every node and edge
+- [ ] Architecture view and dependency graph view
+- [ ] Timeline view from roadmaps and progress files
+
+**Exit:** Click "Authentication" and see everything the docs say about it.
+
+## Phase 3: feature workspace
+- [ ] Feature workspace view (status, requirements, dependencies, tasks, sources)
+- [ ] Component preview from design-system and spec descriptions
+- [ ] Automatic choice of the default view per entity type
+
+**Exit:** The "Authentication" workspace from [vision.md](vision.md) works on a real repo.
+
+## Phase 4: verification
+- [ ] Lightweight code index (files, symbols, routes, config values)
+- [ ] Match requirements and tasks to code
+- [ ] Statuses: verified / partial / missing / contradicted / stale doc
+- [ ] Discrepancy alerts (docs vs code, and docs vs docs)
+- [ ] Re-run on file change or commit
+
+**Exit:** Forma flags at least one real doc/code mismatch in a real project.
+
+## Phase 5: visual reasoning
+- [ ] Natural-language questions over the project model
+- [ ] Impact analysis ("what is affected if I change X")
+- [ ] Gap analysis ("which requirements aren't implemented")
+- [ ] Answers shown as highlighted views with file citations
+
+## Phase 6: bidirectional sync
+- [ ] Edits in views become minimal Markdown patches
+- [ ] Diff preview and approval before writing
+- [ ] Commit or open a PR from the UI
+
+## Later / maybe
+- GitHub App with PR comments ("this PR contradicts spec.md")
+- VS Code extension
+- Team sharing and hosted workspaces
+- Support for non-Markdown sources (Notion, Linear, Google Docs)
