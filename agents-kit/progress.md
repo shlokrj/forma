@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-03
 
+- GitHub ingestion (`src/ingest/github.ts`): parses repo URLs (`https://`, `git@`, `github:`, `/tree/<ref>/<path>`, `#ref`), shallow-clones with the user's own git credentials into a temp folder, records the commit SHA, then reuses the local walker. `ingest()` accepts either a local path or a GitHub URL.
 - Markdown parser (`src/parse/markdown.ts`): front matter, a section tree with unique slugs and line ranges, links (internal/external/anchor, reference-style, resolved to repo paths), task checkboxes, code blocks and tables. Every element carries a `SourceAnchor` (file + lines).
 - Switched from npm to pnpm after npm repeatedly dropped native bindings (decision 004).
 - Local folder ingestion (`src/ingest/local.ts`): walks a folder, collects `.md`/`.mdx`/`.markdown` files plus agent files (`.cursorrules`, `.cursor/rules/*.mdc`), respects root and nested `.gitignore`, skips vendored/build folders, symlinks and files over 2 MiB.
