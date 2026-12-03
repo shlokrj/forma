@@ -1,4 +1,4 @@
 dist
 node_modules
 test/fixtures
-package-lock.json
+pnpm-lock.yaml

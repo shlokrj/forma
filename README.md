@@ -7,9 +7,9 @@ Status: early development (phase 0). See [agents-kit/](agents-kit/) for the visi
 ## Development
 
 ```sh
-npm install
-npm run dev -- <path-or-github-url>   # run the cli from source
-npm test                              # run tests
-npm run lint && npm run typecheck
-npm run build                         # compile to dist/
+pnpm install
+pnpm dev <path-or-github-url>         # run the cli from source
+pnpm test                             # run tests
+pnpm lint && pnpm typecheck
+pnpm build                            # compile to dist/
 ```

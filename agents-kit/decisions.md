@@ -36,5 +36,13 @@ Template:
 - date: 2026-12-03
 - status: accepted
 - context: Phase 0 needs a working ingest → parse → dump pipeline quickly. A web UI arrives in phase 1.
-- decision: One TypeScript ESM package (Node ≥ 20, npm). unified/remark for Markdown, vitest for tests, eslint + prettier for quality, tsx for running in dev. Code lives in `src/` and is split by pipeline stage (`ingest/`, `parse/`, and later `model/`, `views/`).
+- decision: One TypeScript ESM package (Node ≥ 20, pnpm). unified/remark for Markdown, vitest for tests, eslint + prettier for quality, tsx for running in dev. Code lives in `src/` and is split by pipeline stage (`ingest/`, `parse/`, and later `model/`, `views/`).
 - consequences: Simple to start with. Split into workspaces (`core`, `web`, `cli`) when the web UI lands.
+
+## 004: pnpm instead of npm
+
+- date: 2026-12-03
+- status: accepted
+- context: npm kept dropping vitest's platform-specific native binding (`@rolldown/binding-darwin-arm64`) on later installs (npm/cli#4828), which broke the test runner.
+- decision: Use pnpm (pinned through `packageManager`). Build scripts must be approved explicitly in `pnpm-workspace.yaml` (`allowBuilds`). Only esbuild is approved so far.
+- consequences: Contributors need pnpm. Its workspaces make the later split into `core`/`web`/`cli` packages easy.

@@ -23,6 +23,7 @@
   "homepage": "https://github.com/shlokrj/visualizing-spec#readme",
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/mdast": "^4.0.4",
     "@types/node": "^26.6.11",
     "eslint": "^10.16.0",
     "prettier": "^3.10.2",
@@ -32,11 +33,14 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "github-slugger": "^2.0.0",
     "ignore": "^7.0.17",
+    "mdast-util-to-string": "^4.0.0",
     "remark-frontmatter": "^5.0.0",
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
     "unified": "^11.0.5",
+    "unist-util-visit": "^5.2.0",
     "yaml": "^2.9.1"
   },
   "private": true,
@@ -45,5 +49,6 @@
   },
   "engines": {
     "node": ">=20"
-  }
+  },
+  "packageManager": "pnpm@11.20.0"
 }

@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-03
 
+- Switched from npm to pnpm after npm repeatedly dropped native bindings (decision 004).
 - Local folder ingestion (`src/ingest/local.ts`): walks a folder, collects `.md`/`.mdx`/`.markdown` files plus agent files (`.cursorrules`, `.cursor/rules/*.mdc`), respects root and nested `.gitignore`, skips vendored/build folders, symlinks and files over 2 MiB.
 - Set up the TypeScript project: tsconfig, eslint, prettier, vitest and npm scripts (decision 003).
 - Wrote the initial project docs in `agents-kit/`: vision, positioning, architecture, decisions, roadmap, progress and agent conventions.
