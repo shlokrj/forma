@@ -1,0 +1,49 @@
+{
+  "name": "forma",
+  "version": "0.0.0",
+  "description": "visual workspace that turns a repo's markdown docs into a living model of the project",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsx src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/shlokrj/visualizing-spec.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/shlokrj/visualizing-spec/issues"
+  },
+  "homepage": "https://github.com/shlokrj/visualizing-spec#readme",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "ignore": "^7.0.17",
+    "remark-frontmatter": "^5.0.0",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "unified": "^11.0.5",
+    "yaml": "^2.9.1"
+  },
+  "private": true,
+  "bin": {
+    "forma": "./dist/cli.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
