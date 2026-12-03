@@ -59,7 +59,7 @@ export function formatScan(result: ScanResult, options: FormatOptions = {}): str
     if (doc.frontmatter)
       out.push(`  ${s("dim", `front matter: ${Object.keys(doc.frontmatter).join(", ")}`)}`);
     if (doc.frontmatterError)
-      out.push(`  ${s("yellow", `front matter error: ${doc.frontmatterError}`)}`);
+      out.push(`  ${s("yellow", `front matter error: ${doc.frontmatterError.split("\n")[0]}`)}`);
     outline(doc.sections, 1);
     out.push("");
   }
