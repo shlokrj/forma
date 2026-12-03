@@ -1,0 +1,26 @@
+/** Where a set of documents came from. */
+export type SourceInfo =
+  | { type: "local"; root: string }
+  | { type: "github"; url: string; owner: string; repo: string; ref?: string; commit?: string };
+
+/** One Markdown (or agent-instruction) file found during ingestion. */
+export interface IngestedDoc {
+  /** Path relative to the source root, always with `/` separators. */
+  path: string;
+  /** Absolute path on disk. */
+  absolutePath: string;
+  /** Raw file contents (UTF-8). */
+  content: string;
+  /** Size in bytes. */
+  size: number;
+}
+
+export interface IngestResult {
+  source: SourceInfo;
+  /** Absolute path of the folder that was walked. */
+  root: string;
+  /** Docs sorted by path. */
+  docs: IngestedDoc[];
+  /** Files that matched but were skipped, with a reason. */
+  skipped: { path: string; reason: string }[];
+}
