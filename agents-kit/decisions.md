@@ -16,6 +16,7 @@ Template:
 ---
 
 ## 001: markdown is the source of truth
+
 - date: 2026-12-03
 - status: accepted
 - context: Tools that bring their own spec format force users to change how they work, which is the main thing Forma avoids.
@@ -23,6 +24,7 @@ Template:
 - consequences: Extraction must handle messy, free-form docs. Write-back must make minimal, anchored patches.
 
 ## 002: every derived claim must cite a source
+
 - date: 2026-12-03
 - status: accepted
 - context: LLM-based extraction can hallucinate entities and links.

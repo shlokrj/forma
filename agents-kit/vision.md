@@ -29,12 +29,12 @@ Forma takes a GitHub repo or a local folder as input. It:
 
 Turning Markdown into diagrams already exists (Mermaid, or any LLM). Forma differs in treating the docs as **one connected representation of the project**, not a pile of separate files.
 
-| Differentiator | What it means |
-| --- | --- |
-| Cross-document intelligence | Understands how specs, plans, roadmaps, design systems and progress files relate to each other. |
+| Differentiator                  | What it means                                                                                                                        |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Cross-document intelligence     | Understands how specs, plans, roadmaps, design systems and progress files relate to each other.                                      |
 | Multiple visual representations | Picks the right form for each piece of information: architecture diagram, component preview, dependency graph, timeline or workflow. |
-| Continuous verification | Compares what the docs claim with what is implemented, and flags differences. |
-| Bidirectional sync | Edits made in a visual view are written back to the source Markdown. |
+| Continuous verification         | Compares what the docs claim with what is implemented, and flags differences.                                                        |
+| Bidirectional sync              | Edits made in a visual view are written back to the source Markdown.                                                                 |
 
 None of these is new on its own. The bet is on the **combined experience** and the **semantic engine** underneath it.
 
@@ -42,7 +42,7 @@ None of these is new on its own. The bet is on the **combined experience** and t
 
 1. **Zero workflow changes.** No proprietary spec format, no new IDE, no hand-maintained diagrams, no switching coding agents. The user's existing Markdown is the input.
 2. **One project, many perspectives.** Architecture, product requirements, UI design, progress and agent instructions are views of the same underlying model.
-3. **Visual reasoning, not just rendering.** Answer questions like *"Which features are affected if I change the database?"* or *"Which design requirements are not implemented yet?"*, show the answer visually, and cite the source files.
+3. **Visual reasoning, not just rendering.** Answer questions like _"Which features are affected if I change the database?"_ or _"Which design requirements are not implemented yet?"_, show the answer visually, and cite the source files.
 4. **Markdown stays the source of truth.** Forma reads from the files and writes back to them. It never locks content into its own store.
 5. **Every claim is traceable.** Every node, edge and status in the UI links back to the file and line it came from.
 

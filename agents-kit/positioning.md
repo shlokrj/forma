@@ -4,13 +4,13 @@
 
 There is real overlap with existing tools. No single Forma feature is new on its own.
 
-| Product | Main purpose | Overlap with Forma |
-| --- | --- | --- |
-| Mermaid | Writing and rendering diagrams from text | Rendering. Mermaid has no project model. |
-| CodeBoarding | Visualizing the architecture of an existing codebase, PR diffs | Architecture views, but built from code, not docs. |
-| Kiro | Spec-driven AI development and task management | Links requirements, design and tasks, but needs its own spec workflow. |
-| SpecMind | Keeping architecture docs in sync with the implementation | Verification and drift detection. |
-| **Forma** | Visualizing and exploring the whole development lifecycle through **existing** Markdown files | All of the above, unified, with zero workflow change |
+| Product      | Main purpose                                                                                  | Overlap with Forma                                                     |
+| ------------ | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| Mermaid      | Writing and rendering diagrams from text                                                      | Rendering. Mermaid has no project model.                               |
+| CodeBoarding | Visualizing the architecture of an existing codebase, PR diffs                                | Architecture views, but built from code, not docs.                     |
+| Kiro         | Spec-driven AI development and task management                                                | Links requirements, design and tasks, but needs its own spec workflow. |
+| SpecMind     | Keeping architecture docs in sync with the implementation                                     | Verification and drift detection.                                      |
+| **Forma**    | Visualizing and exploring the whole development lifecycle through **existing** Markdown files | All of the above, unified, with zero workflow change                   |
 
 ## Where Forma differs
 
