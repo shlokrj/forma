@@ -1,0 +1,79 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { main } from "./cli.js";
+
+let root: string;
+
+beforeAll(async () => {
+  root = await mkdtemp(path.join(tmpdir(), "forma-cli-"));
+  await mkdir(path.join(root, "docs"));
+  await writeFile(
+    path.join(root, "README.md"),
+    "# Demo\n\nSee [spec](docs/spec.md) and [missing](docs/gone.md).\n\n## Todo\n\n- [x] a\n- [ ] b\n",
+  );
+  await writeFile(path.join(root, "docs/spec.md"), "---\ntitle: Spec\n---\n# S\n\n### Deep\n");
+});
+
+afterAll(async () => {
+  await rm(root, { recursive: true, force: true });
+});
+
+async function capture(argv: string[]) {
+  let stdout = "";
+  let stderr = "";
+  const out = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+    stdout += String(chunk);
+    return true;
+  });
+  const err = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+    stderr += String(chunk);
+    return true;
+  });
+  try {
+    const code = await main(argv);
+    return { code, stdout, stderr };
+  } finally {
+    out.mockRestore();
+    err.mockRestore();
+  }
+}
+
+describe("cli", () => {
+  it("prints a human-readable dump with broken links", async () => {
+    const { code, stdout } = await capture([root, "--no-color"]);
+    expect(code).toBe(0);
+    expect(stdout).toContain("2 docs, 14 lines");
+    expect(stdout).toContain("README.md  Demo");
+    expect(stdout).toContain("tasks 1/2");
+    expect(stdout).toContain("docs/spec.md  Spec");
+    expect(stdout).toContain("### Deep");
+    expect(stdout).toContain("1 broken internal link");
+    expect(stdout).toContain("README.md:3  → docs/gone.md");
+  });
+
+  it("respects --depth", async () => {
+    const { stdout } = await capture([root, "--no-color", "--depth", "2"]);
+    expect(stdout).not.toContain("### Deep");
+  });
+
+  it("prints json", async () => {
+    const { code, stdout } = await capture([root, "--json"]);
+    expect(code).toBe(0);
+    const data = JSON.parse(stdout);
+    expect(data.docs.map((d: { path: string }) => d.path)).toEqual(["docs/spec.md", "README.md"]);
+    expect(data.brokenLinks).toHaveLength(1);
+  });
+
+  it("handles help, version and bad input", async () => {
+    expect((await capture(["--help"])).stdout).toContain("usage");
+    expect((await capture(["-v"])).stdout).toBe("0.0.0\n");
+    expect((await capture([])).code).toBe(2);
+    expect((await capture([root, "--depth", "0"])).code).toBe(2);
+    expect((await capture([root, "--bogus"])).code).toBe(2);
+    const missing = await capture([path.join(root, "nope")]);
+    expect(missing.code).toBe(1);
+    expect(missing.stderr).toContain("does not exist");
+  });
+});

@@ -1,1 +1,7 @@
 export const VERSION = "0.0.0";
+
+export * from "./ingest/index.js";
+export * from "./parse/types.js";
+export { parseMarkdown, parseMarkdownAst, resolveLink } from "./parse/markdown.js";
+export { scan, type ScanResult, type ScanOptions, type BrokenLink } from "./scan.js";
+export { formatScan, type FormatOptions } from "./format.js";

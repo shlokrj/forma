@@ -1,0 +1,82 @@
+import { styleText } from "node:util";
+import type { Section } from "./parse/types.js";
+import type { ScanResult } from "./scan.js";
+
+type Style = Parameters<typeof styleText>[0];
+
+export interface FormatOptions {
+  color?: boolean;
+  /** Deepest heading level to show in outlines. Default 3. */
+  maxDepth?: number;
+}
+
+const plural = (n: number, word: string) =>
+  `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
+
+/** Human-readable dump of a scan. */
+export function formatScan(result: ScanResult, options: FormatOptions = {}): string {
+  const color = options.color ?? false;
+  const maxDepth = options.maxDepth ?? 3;
+  const s = (style: Style, text: string) => (color ? styleText(style, text) : text);
+  const out: string[] = [];
+
+  const src = result.source;
+  const where =
+    src.type === "github"
+      ? `${src.url}${src.ref ? `#${src.ref}` : ""}${src.commit ? ` @ ${src.commit.slice(0, 7)}` : ""}`
+      : src.root;
+  const totalLines = result.docs.reduce((n, d) => n + d.lineCount, 0);
+  out.push(
+    `${s("bold", "forma")} ${s("dim", "·")} ${where}`,
+    s("dim", `${plural(result.docs.length, "doc")}, ${plural(totalLines, "line")}`),
+    "",
+  );
+
+  const outline = (sections: Section[], indent: number) => {
+    for (const sec of sections) {
+      if (sec.depth > maxDepth) continue;
+      out.push(
+        `${"  ".repeat(indent)}${s("dim", "#".repeat(sec.depth))} ${sec.heading} ${s(
+          "dim",
+          `L${sec.anchor.startLine}–${sec.anchor.endLine}`,
+        )}`,
+      );
+      outline(sec.children, indent + 1);
+    }
+  };
+
+  for (const doc of result.docs) {
+    const done = doc.tasks.filter((t) => t.checked).length;
+    const stats = [
+      plural(doc.lineCount, "line"),
+      plural(doc.links.length, "link"),
+      doc.tasks.length ? `tasks ${done}/${doc.tasks.length}` : null,
+      doc.codeBlocks.length ? plural(doc.codeBlocks.length, "code block") : null,
+      doc.tables.length ? plural(doc.tables.length, "table") : null,
+    ].filter(Boolean);
+    out.push(`${s(["bold", "cyan"], doc.path)}  ${doc.title}`);
+    out.push(`  ${s("dim", stats.join(" · "))}`);
+    if (doc.frontmatter)
+      out.push(`  ${s("dim", `front matter: ${Object.keys(doc.frontmatter).join(", ")}`)}`);
+    if (doc.frontmatterError)
+      out.push(`  ${s("yellow", `front matter error: ${doc.frontmatterError}`)}`);
+    outline(doc.sections, 1);
+    out.push("");
+  }
+
+  if (result.brokenLinks.length) {
+    out.push(s(["bold", "yellow"], `${plural(result.brokenLinks.length, "broken internal link")}`));
+    for (const { from, link } of result.brokenLinks) {
+      out.push(`  ${from}:${link.anchor.startLine}  ${s("dim", "→")} ${link.url}`);
+    }
+    out.push("");
+  }
+
+  if (result.skipped.length) {
+    out.push(s("dim", `skipped ${plural(result.skipped.length, "file")}:`));
+    for (const sk of result.skipped) out.push(s("dim", `  ${sk.path} (${sk.reason})`));
+    out.push("");
+  }
+
+  return out.join("\n");
+}

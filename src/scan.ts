@@ -1,0 +1,66 @@
+import { stat } from "node:fs/promises";
+import path from "node:path";
+import { ingest, type SourceInfo } from "./ingest/index.js";
+import type { GithubIngestOptions } from "./ingest/github.js";
+import { parseMarkdown } from "./parse/markdown.js";
+import type { DocLink, ParsedDoc } from "./parse/types.js";
+
+export interface BrokenLink {
+  from: string;
+  link: DocLink;
+}
+
+export interface ScanResult {
+  source: SourceInfo;
+  root: string;
+  docs: ParsedDoc[];
+  /** Internal links whose target does not exist under the root. */
+  brokenLinks: BrokenLink[];
+  skipped: { path: string; reason: string }[];
+}
+
+export type ScanOptions = GithubIngestOptions & {
+  /** Keep a cloned GitHub checkout instead of deleting it after the scan. */
+  keepClone?: boolean;
+};
+
+/** Ingest a local folder or GitHub repo, parse every doc and check internal links. */
+export async function scan(input: string, options: ScanOptions = {}): Promise<ScanResult> {
+  const ingested = await ingest(input, options);
+  try {
+    const docs = ingested.docs.map((d) => parseMarkdown(d.path, d.content));
+
+    const exists = new Map<string, Promise<boolean>>();
+    const check = (rel: string) => {
+      let p = exists.get(rel);
+      if (!p) {
+        p = stat(path.join(ingested.root, rel)).then(
+          () => true,
+          () => false,
+        );
+        exists.set(rel, p);
+      }
+      return p;
+    };
+
+    const brokenLinks: BrokenLink[] = [];
+    for (const doc of docs) {
+      for (const link of doc.links) {
+        if (link.kind !== "internal") continue;
+        if (link.targetPath === null || !(await check(link.targetPath))) {
+          brokenLinks.push({ from: doc.path, link });
+        }
+      }
+    }
+
+    return {
+      source: ingested.source,
+      root: ingested.root,
+      docs,
+      brokenLinks,
+      skipped: ingested.skipped,
+    };
+  } finally {
+    if (!options.keepClone) await ingested.dispose();
+  }
+}
