@@ -7,7 +7,7 @@ Phases build on each other. Each phase should ship something usable on its own.
 - [x] Choose the stack and set up the repo (TypeScript, lint, format, test)
 - [x] Ingestion: local folder → list of Markdown files
 - [ ] Ingestion: GitHub repo URL → list of Markdown files
-- [ ] Markdown parser that keeps source anchors (file + line range)
+- [x] Markdown parser that keeps source anchors (file + line range)
 - [ ] Sample repos as fixtures (small, medium, messy)
 
 **Exit:** `forma ./some-repo` prints a structured dump of every doc and its sections.
