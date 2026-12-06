@@ -49,8 +49,8 @@ export interface Entity {
   facts: Fact[];
   /** Bullet points of a progress entry. */
   items: EventItem[];
-  /** For features and milestones: how much of their work is checked off. */
-  progress?: { done: number; total: number };
+  /** For features and milestones: how much of their work is checked off, and of what. */
+  progress?: { done: number; total: number; of?: "requirements" | "tasks" };
 }
 
 export type RelationType =

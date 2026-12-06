@@ -104,3 +104,20 @@ describe("classifyDoc", () => {
     expect(r.reasons[0]).toMatch(/roadmap/);
   });
 });
+
+describe("spec folders and tooling", () => {
+  it("classes spec-kit files by their role in the feature folder", () => {
+    expect(
+      classify("specs/085-groups/tasks.md", "# Tasks: Groups\n\n## Phase 1\n\n- [ ] T001\n").kind,
+    ).toBe("plan");
+    expect(classify("specs/085-groups/spec.md", "# Feature Specification: Groups\n").kind).toBe(
+      "spec",
+    );
+  });
+
+  it("classes spec-kit tooling as agent instructions", () => {
+    expect(
+      classify(".specify/extensions/bug/commands/fix.md", "# User Input\n\nFix it.\n").kind,
+    ).toBe("agent-instructions");
+  });
+});

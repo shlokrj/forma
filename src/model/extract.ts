@@ -1,6 +1,7 @@
 import type { DocKind } from "../classify/classify.js";
 import type { DocListItem, ParsedDoc, Section, SourceAnchor } from "../parse/types.js";
 import { parseMermaidFlowchart } from "./mermaid.js";
+import { featureFolder, isTemplate, titleSubject } from "./folders.js";
 import { cleanName } from "./normalize.js";
 import type { DocTable } from "../parse/types.js";
 import type {
@@ -38,6 +39,8 @@ export interface Candidate {
   ownsSection: boolean;
   /** Extra text used for mention matching (for example the section a task sits in). */
   context: string;
+  /** Candidates with the same group are one entity (every doc of a feature folder). */
+  group?: string;
 }
 
 export interface CandidateEdge {
@@ -109,6 +112,28 @@ const GENERIC_HEADINGS = new Set(
     "non-functional requirements",
     "acceptance criteria",
     "user stories",
+    "user scenarios",
+    "user scenarios & testing",
+    "user scenarios and testing",
+    "acceptance scenarios",
+    "edge cases",
+    "success criteria",
+    "measurable outcomes",
+    "key entities",
+    "clarifications",
+    "technical context",
+    "constitution check",
+    "project structure",
+    "complexity tracking",
+    "review & acceptance checklist",
+    "execution flow",
+    "research",
+    "data model",
+    "quickstart",
+    "contracts",
+    "open issues",
+    "test scope",
+    "test plan",
     "glossary",
     "terminology",
     "definitions",
@@ -205,12 +230,6 @@ const statusOf = (checked: boolean | null): WorkStatus =>
 const shorten = (text: string, max = 140) =>
   text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 
-const titleCase = (s: string) =>
-  s
-    .replace(/[-_]+/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase())
-    .trim();
-
 /** "Key: value" or "**Key:** value" list items. */
 function keyValue(text: string): [string, string] | null {
   const m = text.match(/^\**([A-Za-z][\w /&-]{0,40}?)\**\s*:\**\s+(.+)$/);
@@ -266,6 +285,18 @@ export function extractDoc(doc: ExtractInputDoc): DocExtraction {
         ),
       );
 
+  /** Every table row of the doc as a fact. */
+  const allFacts = (): Fact[] =>
+    doc.tables.flatMap((t) =>
+      t.header.length >= 2
+        ? t.rows.map((r, i) => ({
+            key: r[0] ?? "",
+            value: r.slice(1).join(" | "),
+            anchor: rowAnchor(t, i),
+          }))
+        : [],
+    );
+
   /** The first paragraph of a section, as `attrs.description`. */
   const description = (s: Section): Record<string, string> => {
     const p = doc.paragraphs.find((p) => p.sectionId === s.id);
@@ -273,7 +304,9 @@ export function extractDoc(doc: ExtractInputDoc): DocExtraction {
   };
 
   const kind = doc.classification.kind;
-  const kiro = doc.path.match(/(?:^|\/)\.kiro\/specs\/([^/]+)\//);
+  // Templates describe no project: nothing to extract.
+  if (isTemplate(doc.path)) return out;
+  const folder = featureFolder(doc.path);
 
   // ---- Features and requirements (specs) ----
   const extractRequirements = (scope: Section | null, feature: Candidate) => {
@@ -337,32 +370,71 @@ export function extractDoc(doc: ExtractInputDoc): DocExtraction {
     }
   };
 
-  if (kind === "spec" || (kiro && /requirements/i.test(doc.path))) {
-    const featureSections = kiro ? [] : contentSections(doc).filter((s) => !isGeneric(s.heading));
+  // ---- Feature folders (spec-kit, kiro): every doc in the folder is about one feature ----
+  if (folder) {
+    const subject = titleSubject(doc.title);
+    const name = folder.role === "spec" ? (subject ?? folder.name) : folder.name;
+    const feature = add({
+      type: "feature",
+      name,
+      aliases: [...new Set([folder.name, subject ?? ""])].filter((a) => a && a !== name),
+      sectionId: doc.sections[0]?.id ?? null,
+      anchor: { path: doc.path, startLine: 1, endLine: Math.max(1, doc.lineCount) },
+      parent: null,
+      parentRelation: null,
+      status: "unknown",
+      confidence: folder.role === "spec" ? 0.9 : 0.5,
+      evidence:
+        folder.role === "spec"
+          ? `spec of the ${folder.dir} feature folder`
+          : `${folder.role === "other" ? "doc" : folder.role} in the ${folder.dir} feature folder`,
+      ownsSection: folder.role === "spec",
+      group: folder.dir,
+    });
+    if (folder.role === "spec") {
+      feature.facts = allFacts();
+      extractRequirements(null, feature);
+      extractUiSections(all, feature);
+      out.docEntity = feature.key;
+    } else if (folder.role === "tasks" || folder.role === "plan") {
+      for (const item of doc.listItems) {
+        if (item.checked === null || !item.text) continue;
+        consumedItems.add(item);
+        const heading = all.find((s) => s.id === item.sectionId)?.heading ?? "";
+        add({
+          type: "task",
+          name: shorten(item.text),
+          sectionId: item.sectionId,
+          anchor: item.anchor,
+          parent: feature.key,
+          parentRelation: "tracks",
+          status: statusOf(item.checked),
+          confidence: 0.8,
+          evidence: `checkbox in the ${folder.dir} ${folder.role} file`,
+          ownsSection: false,
+          attrs: heading && heading !== doc.title ? { phase: cleanName(heading) } : {},
+          context: heading,
+        });
+      }
+    }
+  }
+
+  if (!folder && kind === "spec") {
+    const featureSections = contentSections(doc).filter((s) => !isGeneric(s.heading));
     if (featureSections.length === 0) {
-      const name = kiro ? titleCase(kiro[1]!) : cleanName(doc.title);
       const feature = add({
         type: "feature",
-        name,
-        aliases: kiro ? [kiro[1]!] : [],
+        name: titleSubject(doc.title) ?? cleanName(doc.title),
         sectionId: doc.sections[0]?.id ?? null,
         anchor: { path: doc.path, startLine: 1, endLine: Math.max(1, doc.lineCount) },
         parent: null,
         parentRelation: null,
         status: "unknown",
-        confidence: kiro ? 0.9 : 0.6,
-        evidence: kiro ? `kiro spec folder "${kiro[1]}"` : "spec doc about one feature",
+        confidence: 0.6,
+        evidence: "spec doc about one feature",
         ownsSection: true,
       });
-      feature.facts = doc.tables.flatMap((t) =>
-        t.header.length >= 2
-          ? t.rows.map((r, i) => ({
-              key: r[0] ?? "",
-              value: r.slice(1).join(" | "),
-              anchor: rowAnchor(t, i),
-            }))
-          : [],
-      );
+      feature.facts = allFacts();
       extractRequirements(null, feature);
       extractUiSections(all, feature);
       out.docEntity = feature.key;
@@ -484,7 +556,7 @@ export function extractDoc(doc: ExtractInputDoc): DocExtraction {
   }
 
   // ---- Milestones and tasks (roadmaps and plans) ----
-  if (kind === "roadmap" || kind === "plan") {
+  if (!folder && (kind === "roadmap" || kind === "plan")) {
     const candidates = all.filter((s) => s.depth > 1 || doc.sections.length > 1);
     let order = 0;
     for (const s of candidates) {
@@ -625,8 +697,8 @@ export function extractDoc(doc: ExtractInputDoc): DocExtraction {
     }
   }
 
-  // ---- Any other checkbox is a task ----
-  for (const item of doc.listItems) {
+  // ---- Any other checkbox is a task (not in feature folders: there they are checklists) ----
+  for (const item of folder ? [] : doc.listItems) {
     if (item.checked === null || consumedItems.has(item) || !item.text) continue;
     const heading = all.find((s) => s.id === item.sectionId)?.heading ?? "";
     add({

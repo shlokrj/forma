@@ -184,3 +184,135 @@ describe("buildProjectModel on the medium fixture", () => {
     expect(rels(m, "decided_by")).toEqual(["component:database decided_by decision:use-postgres"]);
   });
 });
+
+describe("buildProjectModel: feature folders", () => {
+  const spec = `# Feature Specification: Groups
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Create a group (Priority: P1)
+
+1. **Given** a vault, **When** the user creates a group, **Then** it exists.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+- **FR-001**: System MUST let users create groups.
+- **FR-002**: System MUST refuse contacts of another vault.
+`;
+  const tasks = `# Tasks: Groups
+
+## Phase 1: Setup
+
+- [X] T001 Create the groups flag
+- [X] T002 Add the user actions
+
+## Phase 2: User Story 1
+
+- [ ] T003 Create groups from the vault page
+`;
+  const m = buildProjectModel([
+    doc("specs/085-groups/spec.md", "spec", spec),
+    doc("specs/085-groups/tasks.md", "roadmap", tasks),
+    doc(
+      "specs/085-groups/research.md",
+      "spec",
+      "# Research: Groups\n\n## Decision\n\nUse a pivot table.\n",
+    ),
+    doc(
+      "specs/086-tags/spec.md",
+      "spec",
+      "# Feature Specification: Tags\n\n## User Scenarios & Testing *(mandatory)*\n\n- Users tag contacts\n",
+    ),
+    doc(
+      ".specify/templates/spec-template.md",
+      "spec",
+      "# Feature Specification: [FEATURE NAME]\n\n- **FR-001**: System MUST [x]\n",
+    ),
+  ]);
+
+  it("makes one feature per folder, named from its spec", () => {
+    const features = m.entities.filter((e) => e.type === "feature");
+    expect(features.map((f) => f.name)).toEqual(["Groups", "Tags"]);
+    const groups = features[0]!;
+    expect(new Set(groups.sources.map((s) => s.anchor.path))).toEqual(
+      new Set([
+        "specs/085-groups/spec.md",
+        "specs/085-groups/tasks.md",
+        "specs/085-groups/research.md",
+      ]),
+    );
+  });
+
+  it("reads its requirements, and its tasks without inventing milestones", () => {
+    const groups = m.entities.find((e) => e.name === "Groups")!;
+    expect(rels(m, "part_of").filter((r) => r.endsWith(groups.id))).toHaveLength(2);
+    const tasksOf = m.relations.filter((r) => r.type === "tracks" && r.target === groups.id);
+    expect(tasksOf).toHaveLength(3);
+    expect(m.entities.some((e) => e.type === "milestone")).toBe(false);
+    const t3 = m.entities.find((e) => e.name.startsWith("T003"))!;
+    expect(t3.attrs.phase).toBe("Phase 2: User Story 1");
+  });
+
+  it("measures progress by tasks when requirements are not ticked off", () => {
+    const groups = m.entities.find((e) => e.name === "Groups")!;
+    expect(groups.progress).toEqual({ done: 2, total: 3, of: "tasks" });
+    expect(groups.status).toBe("in-progress");
+  });
+
+  it("ignores templates", () => {
+    expect(m.entities.some((e) => e.sources.some((s) => s.anchor.path.includes("template")))).toBe(
+      false,
+    );
+  });
+});
+
+describe("buildProjectModel: separate feature folders", () => {
+  it("keeps two folders apart even when their names are alike, and still joins a roadmap item", () => {
+    const m = buildProjectModel([
+      doc(
+        "specs/085-groups/spec.md",
+        "spec",
+        "# Feature Specification: Groups\n\n- System MUST store groups\n",
+      ),
+      doc(
+        "specs/109-group-page/spec.md",
+        "spec",
+        "# Feature Specification: Group page\n\n- System MUST show a group\n",
+      ),
+      doc(
+        "specs/110-group/spec.md",
+        "spec",
+        "# Feature Specification: Group\n\n- System MUST work\n",
+      ),
+      doc("docs/roadmap.md", "roadmap", "# Roadmap\n\n## v1\n\n- [ ] Groups\n"),
+    ]);
+    const features = m.entities.filter((e) => e.type === "feature").map((f) => f.name);
+    expect(features.sort()).toEqual(["Group", "Group page", "Groups"]);
+  });
+});
+
+describe("buildProjectModel: folder tasks", () => {
+  it("does not attach one folder's tasks to another feature by name", () => {
+    const m = buildProjectModel([
+      doc(
+        "specs/085-groups/spec.md",
+        "spec",
+        "# Feature Specification: Groups\n\n- System MUST store groups\n",
+      ),
+      doc(
+        "specs/001-admin/spec.md",
+        "spec",
+        "# Feature Specification: Admin\n\n- System MUST work\n",
+      ),
+      doc(
+        "specs/001-admin/tasks.md",
+        "plan",
+        "# Tasks: Admin\n\n- [ ] T014 Open the admin route group\n",
+      ),
+    ]);
+    const tracked = m.relations.filter((r) => r.type === "tracks").map((r) => r.target);
+    expect(tracked).toEqual(["feature:admin"]);
+  });
+});

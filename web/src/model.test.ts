@@ -27,7 +27,7 @@ beforeAll(async () => {
 describe("featureWorkspace", () => {
   it("gathers everything the docs say about authentication", () => {
     const ws = featureWorkspace(ix, "feature:authentication")!;
-    expect(ws.feature.progress).toEqual({ done: 3, total: 5 });
+    expect(ws.feature.progress).toEqual({ done: 3, total: 5, of: "requirements" });
     expect(ws.requirements.map((r) => [r.requirement.name, r.requirement.status])).toEqual([
       ["Users can sign in with email and password", "done"],
       ["Passwords are hashed with argon2", "done"],

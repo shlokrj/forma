@@ -1,4 +1,5 @@
 import type { ParsedDoc, Section } from "../parse/types.js";
+import { featureFolder } from "../model/folders.js";
 
 export const DOC_KINDS = [
   "readme",
@@ -168,11 +169,19 @@ export function classifyDoc(doc: ParsedDoc, content = ""): Classification {
     s.add("agent-instructions", 10, "github instructions file");
   if (dirs.includes(".claude")) s.add("agent-instructions", 8, "in .claude/");
 
+  if (dirs.includes(".specify")) s.add("agent-instructions", 8, "spec-kit tooling in .specify/");
+
   // Kiro-style spec folders: .kiro/specs/<feature>/{requirements,design,tasks}.md
   if (dirs.includes(".kiro")) {
     if (stem === "requirements") s.add("spec", 8, "kiro requirements file");
     if (stem === "design") s.add("architecture", 8, "kiro design file");
     if (stem === "tasks") s.add("plan", 8, "kiro tasks file");
+  } else {
+    // spec-kit style: specs/<feature>/{spec,plan,tasks}.md
+    const folder = featureFolder(filePath);
+    if (folder?.role === "spec") s.add("spec", 8, "spec file in a feature folder");
+    if (folder?.role === "tasks" || folder?.role === "plan")
+      s.add("plan", 8, `${folder.role} file in a feature folder`);
   }
 
   const words = new Set([stem, ...stem.split(/[\s_.-]+/)]);

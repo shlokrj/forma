@@ -87,7 +87,12 @@ Generic intro, not a feature.
       "spec",
       "# Requirements\n\n### Requirement 1\n\n#### Acceptance Criteria\n\n1. WHEN a user signs in THEN the system SHALL create a session\n",
     );
-    expect(x.candidates[0]).toMatchObject({ type: "feature", name: "User Auth", confidence: 0.9 });
+    expect(x.candidates[0]).toMatchObject({
+      type: "feature",
+      name: "User auth",
+      confidence: 0.9,
+      group: ".kiro/specs/user-auth",
+    });
     expect(x.candidates[1]?.type).toBe("requirement");
   });
 });

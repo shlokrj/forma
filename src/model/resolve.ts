@@ -106,6 +106,27 @@ export function buildProjectModel(docs: ExtractInputDoc[]): ProjectModel {
     if (list) list.push(c);
     else byType.set(c.type, [c]);
   }
+  // Docs of one feature folder describe one feature, whatever each calls it.
+  const firstOfGroup = new Map<string, string>();
+  for (const c of candidates) {
+    if (!c.group) continue;
+    const first = firstOfGroup.get(c.group);
+    if (first) uf.union(first, c.key);
+    else firstOfGroup.set(c.group, c.key);
+  }
+
+  // A merged group may hold at most one feature folder: two folders are two features.
+  const folderOf = new Map<string, string>();
+  for (const c of candidates) if (c.group) folderOf.set(uf.find(c.key), c.group);
+  const join = (a: string, b: string) => {
+    const fa = folderOf.get(uf.find(a));
+    const fb = folderOf.get(uf.find(b));
+    if (fa && fb && fa !== fb) return;
+    uf.union(a, b);
+    const folder = fa ?? fb;
+    if (folder) folderOf.set(uf.find(a), folder);
+  };
+
   for (const [type, list] of byType) {
     if (!MERGEABLE.has(type)) continue;
     const index = tokenIndex(list, (c) => nameTokens.get(c.key)!);
@@ -115,8 +136,7 @@ export function buildProjectModel(docs: ExtractInputDoc[]): ProjectModel {
         if (b.key <= a.key || uf.find(a.key) === uf.find(b.key)) continue;
         if (a.docPath === b.docPath && a.ownsSection && b.ownsSection) continue;
         const bSets = nameTokens.get(b.key)!;
-        if (aSets.some((x) => bSets.some((y) => setSimilarity(x, y) >= 0.8)))
-          uf.union(a.key, b.key);
+        if (aSets.some((x) => bSets.some((y) => setSimilarity(x, y) >= 0.8))) join(a.key, b.key);
       }
     }
   }
@@ -325,7 +345,8 @@ export function buildProjectModel(docs: ExtractInputDoc[]): ProjectModel {
   );
 
   for (const task of entities.filter((e) => e.type === "task")) {
-    if (inSpec.has(task.id)) continue;
+    // Tasks that already know their feature (a feature folder's tasks file) are not guessed at.
+    if (inSpec.has(task.id) || candidateOf.get(task)!.parentRelation === "tracks") continue;
     const text = tokenSet(`${task.name} ${candidateOf.get(task)!.context}`);
     const own = tokenSet(task.name);
     const source: EntitySource = {
@@ -462,13 +483,14 @@ export function buildProjectModel(docs: ExtractInputDoc[]): ProjectModel {
     const tasks = [
       ...new Set([...incoming(f, "tracks"), ...reqs.flatMap((r) => incoming(r, "tracks"))]),
     ];
-    const r = tally(reqs);
+    // Requirements count towards progress only when the docs tick them off.
+    const r = tally(reqs.filter((x) => x.status !== "unknown"));
     const t = tally(tasks);
     if (r.total) {
-      f.progress = r;
+      f.progress = { ...r, of: "requirements" };
       f.status = r.done === r.total ? "done" : r.done > 0 || t.done > 0 ? "in-progress" : "open";
     } else if (t.total) {
-      f.progress = t;
+      f.progress = { ...t, of: "tasks" };
       f.status = t.done === t.total ? "done" : t.done > 0 ? "in-progress" : "planned";
     }
   }

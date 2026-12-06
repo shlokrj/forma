@@ -10,6 +10,12 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-06
 
+- Feature folders (`src/model/folders.ts`), found by testing on a real spec-kit repo (monicahq/monica: 2,025 docs, about 220 spec folders). Before this, template headings such as "User Scenarios & Testing _(mandatory)_" became features and merged across every spec, and task phases became 800 global milestones.
+  - `specs/<NNN-name>/` and `.kiro/specs/<name>/` folders are one feature each. The spec file (`spec.md`, `requirements.md`) gives its name ("Feature Specification: Groups" → Groups), requirements, facts and UI sections. `tasks.md` and `plan.md` checkboxes become the feature's tasks with their phase, not milestones. Other docs in the folder (research, data model, contracts, checklists) count as describing it.
+  - Two folders never merge into one feature, even with similar names, and a folder's tasks are not matched to other features by name.
+  - Requirements without checkboxes (spec-kit's "FR-001: System MUST …") no longer count as not done: progress then comes from tasks, and `progress.of` says which.
+  - Templates (`templates/` folders, `*-template.md`) are skipped. spec-kit's `.specify/` tooling is classed as agent instructions, and a folder's tasks and plan files as plans. More spec-kit section headings count as generic.
+  - Result on monica: 250 features (218 confident) instead of 2,173, 1 milestone instead of 808, and Groups reads as one feature from its 8 docs with 43 of 45 tasks done. Scanning takes about 9 s.
 - Default view per entity and doc (`entityRoute` and `docRoute` in `web/src/model.ts`):
   - Every link to an entity opens it where it is shown best. Features go to their workspace, a requirement to its feature, roadmap tasks, milestones and progress entries to the timeline, and components, design components and decisions to the architecture view. A task outside any milestone opens the feature it tracks, and anything else opens its source line.
   - The doc panel has a "Show in …" button for docs that feed a model view, starting from the doc's main entity: a spec opens on its first feature, a roadmap on its first milestone, an ADR on its decision. A doc's own kind decides the view when it contributes to it; otherwise the view it contributes most to wins.
