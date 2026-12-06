@@ -92,10 +92,8 @@ export function cleanName(heading: string): string {
     .trim();
 }
 
-/** Similarity of two names: 1 for the same tokens, containment-based otherwise. */
-export function nameSimilarity(a: string, b: string): number {
-  const A = tokenSet(a);
-  const B = tokenSet(b);
+/** Similarity of two token sets: 1 for the same tokens, containment-based otherwise. */
+export function setSimilarity(A: Set<string>, B: Set<string>): number {
   if (A.size === 0 || B.size === 0) return 0;
   let shared = 0;
   for (const t of A) if (B.has(t)) shared++;
@@ -106,6 +104,9 @@ export function nameSimilarity(a: string, b: string): number {
   if (containment === 1 && Math.abs(A.size - B.size) <= 1) return 0.8;
   return jaccard;
 }
+
+/** Similarity of two names. */
+export const nameSimilarity = (a: string, b: string) => setSimilarity(tokenSet(a), tokenSet(b));
 
 /** Same thing, for merging entities of the same type across docs. */
 export const sameName = (a: string, b: string) => nameSimilarity(a, b) >= 0.8;

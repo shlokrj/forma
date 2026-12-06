@@ -10,6 +10,12 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-06
 
+- Project model (`src/model/resolve.ts`), included in `scan`, `--json` and `/api/scan`:
+  - Merges same-named features, components, UI components and milestones across docs (never two sections of the same doc), including diagram ids such as `db` → Database.
+  - Relates entities through nesting (`part_of`, `scheduled_in`), diagram arrows, links into another doc's section (`depends_on`, `designed_in`, `decided_by`, `tracks`, `references`) and name mentions. Roadmap tasks track features and requirements, and progress entries mention what they touched.
+  - Rolls up status and progress for features and milestones. A feature that other docs point at gains confidence.
+  - Every entity and relation keeps its sources (file, lines, evidence) and a confidence. Comparisons are indexed by token: a synthetic repo with 600 specs, 3,000 features and 12,000 requirements scans in about 2 s.
+  - The cli prints a model summary with each feature's status and progress, flagging low-confidence ones as possible features.
 - Entity extraction (`src/model/extract.ts`), rule-based and per doc:
   - Spec sections become features, and their checkboxes and requirement bullets become requirements (low confidence if a feature has no requirements). Tables become facts. A spec with only generic sections, or a `.kiro/specs/<name>/` folder, is one feature.
   - Architecture docs give components from sections under a Components heading and from Mermaid flowchart boxes, with arrows as `depends_on`.

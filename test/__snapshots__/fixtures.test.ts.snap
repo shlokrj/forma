@@ -73,6 +73,11 @@ README.md  [readme]  Taskflow
 
 doc graph  13 connections between docs · 1 unlinked doc
   unlinked: .cursor/rules/style.mdc
+
+project model  3 features · 9 requirements · 5 components · 2 design components · 1 decision · 3 milestones · 7 tasks · 2 progress entries
+  Authentication  in-progress 3/5   docs/spec.md
+  Tasks           in-progress 2/4   docs/spec.md
+  Notifications   planned     0/1   docs/spec.md
 "
 `;
 
@@ -130,6 +135,9 @@ windows.md  [other]  Windows file
 doc graph  2 connections between docs · 8 unlinked docs
   unlinked: .cursorrules, bad-frontmatter.md, component.mdx, diagrams.md, dupes.md, empty.md, no-headings.md, windows.md
 
+project model  1 feature · 2 tasks
+  Deep spec  unknown           notes/deep/deeper/spec.md
+
 2 broken internal links
   README.markdown:9  → docs/nope.md
   README.markdown:9  → ../../etc/passwd
@@ -153,5 +161,8 @@ README.md  [readme]  notes-app
     ## Getting started L5–7
 
 doc graph  1 connection between docs · 0 unlinked docs
+
+project model  1 feature · 2 requirements
+  Features  in-progress 1/2   docs/spec.md
 "
 `;

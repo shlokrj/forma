@@ -90,6 +90,38 @@ export function formatScan(result: ScanResult, options: FormatOptions = {}): str
   if (graph.orphans.length) out.push(s("dim", `  unlinked: ${graph.orphans.join(", ")}`));
   out.push("");
 
+  const { model } = result;
+  const count = (type: string) => model.entities.filter((e) => e.type === type).length;
+  const parts = (
+    [
+      ["feature", "feature"],
+      ["requirement", "requirement"],
+      ["component", "component"],
+      ["ui-component", "design component"],
+      ["decision", "decision"],
+      ["milestone", "milestone"],
+      ["task", "task"],
+      ["event", "progress entry"],
+    ] as const
+  )
+    .map(([type, word]) => [count(type), word] as const)
+    .filter(([n]) => n > 0)
+    .map(([n, word]) =>
+      word === "progress entry" && n !== 1 ? `${n} progress entries` : plural(n, word),
+    );
+  out.push(`${s("bold", "project model")}  ${s("dim", parts.join(" · ") || "nothing found yet")}`);
+  const features = model.entities.filter((e) => e.type === "feature");
+  const width = Math.max(0, ...features.map((f) => f.name.length));
+  for (const f of features) {
+    const docs = [...new Set(f.sources.map((x) => x.anchor.path))];
+    const progress = f.progress ? `${f.progress.done}/${f.progress.total}` : "";
+    const unsure = f.confidence < 0.6 ? s("yellow", " (possible feature)") : "";
+    out.push(
+      `  ${f.name.padEnd(width)}  ${s("dim", f.status.padEnd(11))} ${progress.padEnd(5)} ${s("dim", docs.join(", "))}${unsure}`,
+    );
+  }
+  out.push("");
+
   if (result.brokenLinks.length) {
     out.push(s(["bold", "yellow"], `${plural(result.brokenLinks.length, "broken internal link")}`));
     for (const { from, link } of result.brokenLinks) {
