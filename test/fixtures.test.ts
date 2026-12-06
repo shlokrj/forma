@@ -117,3 +117,26 @@ describe("fixture: messy", () => {
     expect((await scanFixture("messy")).text).toMatchSnapshot();
   });
 });
+
+describe("doc graph on fixtures", () => {
+  it("connects the medium repo's docs", async () => {
+    const { result } = await scanFixture("medium");
+    const docEdges = result.graph.edges.map((e) => `${e.source} -> ${e.target}`).sort();
+    expect(docEdges).toContain("docs/spec.md -> docs/design-system.md");
+    expect(docEdges).toContain("docs/spec.md -> docs/architecture.md");
+    expect(docEdges).toContain("docs/architecture.md -> docs/adr/001-use-postgres.md");
+    expect(docEdges).toHaveLength(13);
+    expect(result.graph.orphans).toEqual([".cursor/rules/style.mdc"]);
+  });
+
+  it("puts broken links in the messy repo on missing nodes", async () => {
+    const { result } = await scanFixture("messy");
+    const missing = result.graph.nodes.filter((n) => n.type === "missing").map((n) => n.id);
+    expect(missing.sort()).toEqual(["missing:../../etc/passwd", "missing:docs/nope.md"]);
+    expect(
+      result.graph.edges.some(
+        (e) => e.source === "notes/deep/deeper/spec.md" && e.target === "README.markdown",
+      ),
+    ).toBe(true);
+  });
+});

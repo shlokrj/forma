@@ -3,6 +3,7 @@ import path from "node:path";
 import { ingest, type SourceInfo } from "./ingest/index.js";
 import type { GithubIngestOptions } from "./ingest/github.js";
 import { classifyDoc, type Classification } from "./classify/classify.js";
+import { buildDocGraph, type DocGraph, type PathStatus } from "./graph/docgraph.js";
 import { parseMarkdown } from "./parse/markdown.js";
 import type { DocLink, ParsedDoc } from "./parse/types.js";
 
@@ -19,6 +20,8 @@ export interface ScanResult {
   source: SourceInfo;
   root: string;
   docs: ScannedDoc[];
+  /** Docs and the explicit links between them. */
+  graph: DocGraph;
   /** Internal links whose target does not exist under the root. */
   brokenLinks: BrokenLink[];
   skipped: { path: string; reason: string }[];
@@ -38,33 +41,39 @@ export async function scan(input: string, options: ScanOptions = {}): Promise<Sc
       return { ...parsed, classification: classifyDoc(parsed, d.content) };
     });
 
-    const exists = new Map<string, Promise<boolean>>();
-    const check = (rel: string) => {
-      let p = exists.get(rel);
-      if (!p) {
-        p = stat(path.join(ingested.root, rel)).then(
-          () => true,
-          () => false,
-        );
-        exists.set(rel, p);
+    // Resolve every internal link target on disk once.
+    const status = new Map<string, PathStatus>();
+    const docPaths = new Set(docs.map((d) => d.path));
+    for (const doc of docs) {
+      for (const link of doc.links) {
+        const target = link.targetPath;
+        if (link.kind !== "internal" || target === null || status.has(target)) continue;
+        if (docPaths.has(target)) {
+          status.set(target, "file");
+          continue;
+        }
+        const st = await stat(path.join(ingested.root, target)).catch(() => null);
+        status.set(target, st ? (st.isDirectory() ? "dir" : "file") : "missing");
       }
-      return p;
-    };
+    }
 
     const brokenLinks: BrokenLink[] = [];
     for (const doc of docs) {
       for (const link of doc.links) {
         if (link.kind !== "internal") continue;
-        if (link.targetPath === null || !(await check(link.targetPath))) {
+        if (link.targetPath === null || status.get(link.targetPath) === "missing") {
           brokenLinks.push({ from: doc.path, link });
         }
       }
     }
 
+    const graph = buildDocGraph(docs, (p) => status.get(p) ?? "missing");
+
     return {
       source: ingested.source,
       root: ingested.root,
       docs,
+      graph,
       brokenLinks,
       skipped: ingested.skipped,
     };

@@ -77,6 +77,19 @@ export function formatScan(result: ScanResult, options: FormatOptions = {}): str
     out.push("");
   }
 
+  const { graph } = result;
+  const docLinks = graph.edges.filter(
+    (e) => graph.nodes.find((n) => n.id === e.target)?.type === "doc",
+  ).length;
+  out.push(
+    `${s("bold", "doc graph")}  ${s(
+      "dim",
+      `${plural(docLinks, "connection")} between docs · ${plural(graph.orphans.length, "unlinked doc")}`,
+    )}`,
+  );
+  if (graph.orphans.length) out.push(s("dim", `  unlinked: ${graph.orphans.join(", ")}`));
+  out.push("");
+
   if (result.brokenLinks.length) {
     out.push(s(["bold", "yellow"], `${plural(result.brokenLinks.length, "broken internal link")}`));
     for (const { from, link } of result.brokenLinks) {

@@ -70,6 +70,9 @@ README.md  [readme]  Taskflow
   16 lines · 6 links · 1 code block
   # Taskflow L1–16
     ## Development L11–16
+
+doc graph  13 connections between docs · 1 unlinked doc
+  unlinked: .cursor/rules/style.mdc
 "
 `;
 
@@ -117,6 +120,9 @@ windows.md  [other]  Windows file
   # Windows file L1–7
     ## Second L5–7
 
+doc graph  2 connections between docs · 7 unlinked docs
+  unlinked: .cursorrules, bad-frontmatter.md, component.mdx, dupes.md, empty.md, no-headings.md, windows.md
+
 2 broken internal links
   README.markdown:9  → docs/nope.md
   README.markdown:9  → ../../etc/passwd
@@ -138,5 +144,7 @@ README.md  [readme]  notes-app
   7 lines · 1 link
   # notes-app L1–7
     ## Getting started L5–7
+
+doc graph  1 connection between docs · 0 unlinked docs
 "
 `;

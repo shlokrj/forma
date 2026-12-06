@@ -51,6 +51,15 @@ describe("cli", () => {
     expect(stdout).toContain("### Deep");
     expect(stdout).toContain("1 broken internal link");
     expect(stdout).toContain("README.md:3  → docs/gone.md");
+    expect(stdout).toContain("1 connection between docs · 0 unlinked docs");
+  });
+
+  it("prints a mermaid doc map", async () => {
+    const { code, stdout } = await capture([root, "--mermaid"]);
+    expect(code).toBe(0);
+    expect(stdout.startsWith("flowchart LR\n")).toBe(true);
+    expect(stdout).toContain(" --> ");
+    expect((await capture([root, "--mermaid", "--json"])).code).toBe(2);
   });
 
   it("respects --depth", async () => {

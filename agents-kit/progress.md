@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-05
 
+- Doc graph (`src/graph/docgraph.ts`): docs are nodes and explicit links are edges. Repeated links between the same pair of docs are merged into one edge that keeps each link's text, fragment, section and source lines. Folder links resolve to the folder's `README.md`/`index.md`. Non-doc targets become `file` nodes and broken targets become `missing` nodes. Docs with no doc-to-doc links are listed as orphans. `forma --mermaid` prints the doc map as a Mermaid flowchart grouped by folder, and the default output gains a graph summary.
 - Doc classification (`src/classify/classify.ts`): rule-based, no LLM. Kinds: readme, spec, plan, roadmap, architecture, design-system, progress, adr, agent-instructions, changelog, guide, other. Signals: exact file names, name words, folders (`adr/`, `specs/`, `.kiro/specs/`, `.cursor/rules/`, `.claude/`), and content (ADR headings, milestone/phase headings, dated entries, requirement headings, diagram blocks, design tokens and hex colors, task density). Front matter `kind`, `type` or `forma.kind` overrides the rules. Every result has a confidence and the reasons behind it. The cli shows each doc's kind and a count per kind.
 
 ### 2026-12-03

@@ -15,7 +15,7 @@ Phases build on each other. Each phase should ship something usable on its own.
 ## Phase 1: doc map (read-only visualization)
 
 - [x] Classify documents (spec, plan, roadmap, design system, progress, ADR, agent instructions)
-- [ ] Graph of documents and the explicit links between them
+- [x] Graph of documents and the explicit links between them
 - [ ] Web UI: canvas showing the doc map, click a node to open the source
 - [ ] Render existing Mermaid blocks inline
 

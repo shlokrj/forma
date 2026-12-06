@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { parseArgs } from "node:util";
 import { formatScan } from "./format.js";
+import { docGraphToMermaid } from "./graph/docgraph.js";
 import { scan } from "./scan.js";
 import { VERSION } from "./index.js";
 
@@ -18,6 +19,7 @@ examples
 
 options
   --json              print the full scan as json
+  --mermaid           print the doc map as a mermaid flowchart
   --depth <n>         deepest heading level in outlines (default 3)
   --exclude <glob>    gitignore-style pattern to skip (repeatable)
   --no-gitignore      do not respect .gitignore files
@@ -36,6 +38,7 @@ export async function main(argv: string[]): Promise<number> {
       allowNegative: true,
       options: {
         json: { type: "boolean", default: false },
+        mermaid: { type: "boolean", default: false },
         depth: { type: "string" },
         exclude: { type: "string", multiple: true },
         gitignore: { type: "boolean", default: true },
@@ -76,7 +79,13 @@ export async function main(argv: string[]): Promise<number> {
       respectGitignore: values.gitignore,
       keepClone: values["keep-clone"],
     });
-    if (values.json) {
+    if (values.json && values.mermaid) {
+      process.stderr.write("forma: use either --json or --mermaid, not both\n");
+      return 2;
+    }
+    if (values.mermaid) {
+      process.stdout.write(docGraphToMermaid(result.graph));
+    } else if (values.json) {
       process.stdout.write(JSON.stringify(result, null, 2) + "\n");
     } else {
       const color = values.color ?? (Boolean(process.stdout.isTTY) && !process.env.NO_COLOR);
