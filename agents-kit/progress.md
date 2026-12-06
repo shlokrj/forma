@@ -10,6 +10,15 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-06
 
+- Entity extraction (`src/model/extract.ts`), rule-based and per doc:
+  - Spec sections become features, and their checkboxes and requirement bullets become requirements (low confidence if a feature has no requirements). Tables become facts. A spec with only generic sections, or a `.kiro/specs/<name>/` folder, is one feature.
+  - Architecture docs give components from sections under a Components heading and from Mermaid flowchart boxes, with arrows as `depends_on`.
+  - Design systems give UI components with their bullets.
+  - Roadmaps and plans give milestones with tasks and exit criteria.
+  - Progress logs and changelogs give dated or versioned entries.
+  - ADRs and decision logs give decisions with status and date. Leftover checkboxes become tasks.
+  - Every candidate keeps its file, lines, section and the rule that produced it.
+  - Name matching (`normalize.ts`: stop words, stemming, aliases like auth→authentication and db→database) and a small Mermaid flowchart parser (`mermaid.ts`) support this.
 - Parser now also records every list item (text without nested lists, checked state, depth, ordered, section, lines) and every paragraph outside lists, so model extraction can read requirements, statuses and dates.
 
 ### 2026-12-05

@@ -23,7 +23,7 @@ Phases build on each other. Each phase should ship something usable on its own.
 
 ## Phase 2: project model
 
-- [ ] Entity extraction (features, components, requirements, tasks, decisions, milestones)
+- [x] Entity extraction (features, components, requirements, tasks, decisions, milestones)
 - [ ] Cross-document entity resolution (same feature across many files)
 - [ ] Typed project model with sources and confidence on every node and edge
 - [ ] Architecture view and dependency graph view
