@@ -8,14 +8,18 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Log
 
-### 2026-12-07
+### 2026-12-06
 
+- Component preview (`web/src/uiSpec.ts`, `web/src/components/UiPreview.tsx`):
+  - Bullets that describe a UI component are read as UI elements, for example `Heading: "Welcome back"`, `Email address field`, `Primary button: "Sign in"` and `Link: "Forgot password?"`. Checkboxes, toggles, dropdowns, text areas, images and tabs are covered too. Sentences that describe behaviour are kept as notes instead of being drawn.
+  - Components without such bullets are drawn from their name and description ("Button: primary and secondary variants" gives two buttons).
+  - The sketch uses the design system's own tokens (accent color, corner radius, font) and says which ones. Clicking a sketched element opens its source line.
+  - Shown in the feature workspace's Design column and in the details of any design component.
+  - Specs now count too: a UI-named section of a feature ("Sign-in screen", "Checkout page") with bullets becomes a UI component that the feature is designed in. Design components keep their section's first paragraph as a description.
 - Project model additions:
   - A component section that names a feature or another component now relates them. For example, "API server … Handles auth and tasks" gives Authentication and Tasks a `depends_on` on API server (confidence 0.5, citing the line).
   - Design tokens: token tables in design-system docs (a token/name column and a value column, or keys like `color.primary` and `--color-bg`) become `model.tokens`, each with its own line. The cli counts them.
   - Table facts now cite their own row's line instead of the table's first line.
-
-### 2026-12-06
 
 - Phase 2 exit criteria met: in `forma serve`, clicking "Authentication" in the features view shows everything the docs say about it, each line linked to its source. The features view is a first version of the phase 3 feature workspace.
 - Timeline view in the web app (`web/src/components/TimelineView.tsx`):

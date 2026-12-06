@@ -1,7 +1,9 @@
 import type { Entity } from "../api";
 import { ENTITY_COLORS, ENTITY_LABELS } from "../kinds";
 import { connections, displayName, impact, type ModelIndex } from "../model";
+import { sketchOf } from "../uiSpec";
 import { SourceLink } from "./SourceLink";
+import { UiPreview } from "./UiPreview";
 import { ProgressBar, StatusBadge } from "./StatusBadge";
 
 interface Props {
@@ -62,6 +64,20 @@ export function EntityDetails({ ix, entity, onEntity, onSource, onClose, showImp
           <p className="details-aliases muted">Also called {e.aliases.join(", ")}.</p>
         )}
       </header>
+
+      {e.type === "ui-component" && sketchOf(e).drawable && (
+        <section className="details-section">
+          <h3>Preview</h3>
+          <UiPreview entity={e} tokens={ix.model.tokens} onSource={onSource} />
+        </section>
+      )}
+
+      {e.attrs.description && (
+        <section className="details-section">
+          <h3>Description</h3>
+          <p>{e.attrs.description}</p>
+        </section>
+      )}
 
       {(e.items.length > 0 || e.facts.length > 0) && (
         <section className="details-section">

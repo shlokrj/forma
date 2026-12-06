@@ -34,7 +34,7 @@ Phases build on each other. Each phase should ship something usable on its own.
 ## Phase 3: feature workspace
 
 - [ ] Feature workspace view (status, requirements, dependencies, tasks, sources)
-- [ ] Component preview from design-system and spec descriptions
+- [x] Component preview from design-system and spec descriptions
 - [ ] Automatic choice of the default view per entity type
 
 **Exit:** The "Authentication" workspace from [vision.md](vision.md) works on a real repo.

@@ -279,3 +279,46 @@ describe("design tokens", () => {
     expect(rowAnchor(t, 0)).toEqual(t.anchor);
   });
 });
+
+describe("extractDoc: UI described in specs", () => {
+  const spec = `# Spec
+
+## Authentication
+
+### Requirements
+
+- [ ] Users can sign in
+
+### Sign-in screen
+
+The first screen people see.
+
+- Heading: "Welcome back"
+- Email field
+- Primary button: "Sign in"
+`;
+
+  it("turns a UI-named section of a feature into a UI component the feature is designed in", () => {
+    const x = extract("spec.md", "spec", spec);
+    const ui = x.candidates.find((c) => c.type === "ui-component")!;
+    expect(ui).toMatchObject({
+      name: "Sign-in screen",
+      attrs: { description: "The first screen people see." },
+      evidence: "UI section of a spec",
+    });
+    expect(ui.items.map((i) => i.text)).toEqual([
+      'Heading: "Welcome back"',
+      "Email field",
+      'Primary button: "Sign in"',
+    ]);
+    const feature = x.candidates.find((c) => c.type === "feature")!;
+    expect(x.edges).toContainEqual(
+      expect.objectContaining({ from: feature.key, to: ui.key, type: "designed_in" }),
+    );
+  });
+
+  it("ignores UI-named sections without bullets", () => {
+    const x = extract("spec.md", "spec", "# Spec\n\n## Billing\n\n### Checkout page\n\nTBD.\n");
+    expect(x.candidates.some((c) => c.type === "ui-component")).toBe(false);
+  });
+});

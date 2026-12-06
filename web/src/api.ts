@@ -13,6 +13,7 @@ export type {
 } from "../../src/graph/docgraph";
 export type { Section, SourceAnchor } from "../../src/parse/types";
 export type {
+  DesignToken,
   Entity,
   EntitySource,
   EntityType,

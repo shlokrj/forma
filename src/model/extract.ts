@@ -176,6 +176,9 @@ const MILESTONE_HEADING =
 const ARCH_CONTAINER =
   /^(components?|services?|modules?|building blocks|containers|subsystems|system components|packages|layers)\b/i;
 const UI_CONTAINER = /^(components?|patterns|elements|widgets|ui components)\b/i;
+/** A spec section that describes a piece of UI: "Sign-in screen", "Checkout page". */
+const UI_SECTION =
+  /\b(screen|page|form|dialog|modal|view|panel|sheet|card|menu|sidebar|header|footer|toolbar|banner|widget|wireframe|mockup|layout|ui)$/i;
 const DATE = /\b(\d{4}-\d{2}-\d{2})\b/;
 const VERSION_HEADING = /^\[?v?(\d+\.\d+(\.\d+)?(-[\w.]+)?)\]?/i;
 const DECISION_ENTRY = /^(\d{3,4})[:.\s-]+\s*(.+)$/;
@@ -263,6 +266,12 @@ export function extractDoc(doc: ExtractInputDoc): DocExtraction {
         ),
       );
 
+  /** The first paragraph of a section, as `attrs.description`. */
+  const description = (s: Section): Record<string, string> => {
+    const p = doc.paragraphs.find((p) => p.sectionId === s.id);
+    return p ? { description: p.text } : {};
+  };
+
   const kind = doc.classification.kind;
   const kiro = doc.path.match(/(?:^|\/)\.kiro\/specs\/([^/]+)\//);
 
@@ -297,6 +306,37 @@ export function extractDoc(doc: ExtractInputDoc): DocExtraction {
     return count;
   };
 
+  /** Sections of a feature that describe its UI become UI components the feature is designed in. */
+  const extractUiSections = (sections: Section[], feature: Candidate) => {
+    for (const s of sections) {
+      if (!UI_SECTION.test(plain(s.heading)) || isGeneric(s.heading)) continue;
+      const items = directItemsIn(s);
+      if (items.length === 0) continue;
+      const ui = add({
+        type: "ui-component",
+        name: cleanName(s.heading),
+        sectionId: s.id,
+        anchor: s.anchor,
+        parent: null,
+        parentRelation: null,
+        status: "unknown",
+        confidence: 0.7,
+        evidence: "UI section of a spec",
+        ownsSection: true,
+        items: items.map((i) => ({ text: i.text, anchor: i.anchor })),
+        attrs: description(s),
+      });
+      out.edges.push({
+        from: feature.key,
+        to: ui.key,
+        type: "designed_in",
+        anchor: s.anchor,
+        evidence: `"${ui.name}" section of the ${feature.name} spec`,
+        confidence: 0.8,
+      });
+    }
+  };
+
   if (kind === "spec" || (kiro && /requirements/i.test(doc.path))) {
     const featureSections = kiro ? [] : contentSections(doc).filter((s) => !isGeneric(s.heading));
     if (featureSections.length === 0) {
@@ -316,14 +356,15 @@ export function extractDoc(doc: ExtractInputDoc): DocExtraction {
       });
       feature.facts = doc.tables.flatMap((t) =>
         t.header.length >= 2
-          ? t.rows.map((r) => ({
+          ? t.rows.map((r, i) => ({
               key: r[0] ?? "",
               value: r.slice(1).join(" | "),
-              anchor: t.anchor,
+              anchor: rowAnchor(t, i),
             }))
           : [],
       );
       extractRequirements(null, feature);
+      extractUiSections(all, feature);
       out.docEntity = feature.key;
     } else {
       for (const s of featureSections) {
@@ -344,6 +385,7 @@ export function extractDoc(doc: ExtractInputDoc): DocExtraction {
           feature.confidence = 0.8;
           feature.evidence = "spec section with requirements";
         }
+        extractUiSections(flatten(s.children), feature);
       }
     }
   }
@@ -436,6 +478,7 @@ export function extractDoc(doc: ExtractInputDoc): DocExtraction {
         ownsSection: true,
         facts: factsIn(s),
         items: itemsIn(s).map((i) => ({ text: i.text, anchor: i.anchor })),
+        attrs: description(s),
       });
     }
   }

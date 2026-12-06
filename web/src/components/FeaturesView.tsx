@@ -3,7 +3,9 @@ import type { Entity, ScanPayload } from "../api";
 import { ENTITY_COLORS, ENTITY_LABELS } from "../kinds";
 import { featureWorkspace, type ModelIndex, type TrackedTask } from "../model";
 import { viewForEntity, type Route } from "../route";
+import { sketchOf } from "../uiSpec";
 import { SourceLink } from "./SourceLink";
+import { UiPreview } from "./UiPreview";
 import { ProgressBar, StatusBadge } from "./StatusBadge";
 
 interface Props {
@@ -253,12 +255,18 @@ export function FeaturesView({ ix, route, navigate, query, onMatchCount }: Props
                         />
                         {d.name}
                       </button>
-                      {d.items.length > 0 && (
-                        <ul className="design-items">
-                          {d.items.slice(0, 8).map((it, i) => (
-                            <li key={i}>{it.text}</li>
-                          ))}
-                        </ul>
+                      {sketchOf(d).drawable ? (
+                        <UiPreview entity={d} tokens={ix.model.tokens} onSource={openSource} />
+                      ) : (
+                        d.items.length > 0 && (
+                          <ul className="design-items">
+                            {d.items.slice(0, 8).map((it, i) => (
+                              <li key={i}>
+                                {it.text} <SourceLink anchor={it.anchor} onOpen={openSource} />
+                              </li>
+                            ))}
+                          </ul>
+                        )
                       )}
                     </div>
                   ))}
