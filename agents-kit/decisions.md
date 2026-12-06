@@ -54,3 +54,19 @@ Template:
 - context: Decision 003 planned to split into `core`/`web`/`cli` workspaces when the web UI arrived. In practice the web app only needs the scanner's types and a few pure helpers, and `forma serve` needs the built app next to the cli.
 - decision: Keep one package. The React app lives in `web/` (Vite, React 19, React Flow, dagre, react-markdown) and builds to `dist/web`, which `forma serve` serves. The web code imports types (and pure modules with no node imports) from `src/`. Web-only libraries are devDependencies because they are bundled.
 - consequences: One install, one version, one test run. Web code must never import modules that use `node:*`. Revisit the split if `core` gets published on its own.
+
+## 006: rule-based extraction before any LLM
+
+- date: 2026-12-06
+- status: accepted
+- context: The architecture plans an LLM for classification, entity resolution and relations. Rules already cover the common doc shapes (spec sections and checkboxes, Mermaid diagrams, design-system components, roadmaps, progress logs, ADRs, spec-kit and Kiro folders), and they are fast: about 8 s for a 2,025-doc repo. They are also free, deterministic and testable. Every claim can cite the exact line that produced it.
+- decision: The project model is built by rules only. Each entity and relation records the rule that produced it (`evidence`) and a confidence. An LLM may be added later for what rules can't do, always behind source anchors (decision 002).
+- consequences: Free-form prose is understood less well. Mention matching on single words is fuzzy, so features below 0.6 confidence are shown as "possible features". Tests against real repos (monicahq/monica) guide the rules.
+
+## 007: one feature per spec folder
+
+- date: 2026-12-06
+- status: accepted
+- context: spec-kit (`specs/085-groups/{spec,plan,tasks,research,…}.md`) and Kiro (`.kiro/specs/<name>/`) write a folder per feature. Read doc by doc, their template headings became features shared by every spec, and task phases became hundreds of global milestones.
+- decision: Every doc in such a folder describes one feature. The spec file names it and gives its requirements, tasks and plan files give its tasks (with their phase), and other docs count as describing it. Two folders never merge into one feature.
+- consequences: Task phases are not milestones on the timeline. Progress comes from tasks when requirements carry no checkboxes. A loose `specs/foo.md` file is still read section by section.

@@ -1,6 +1,18 @@
-# Architecture (proposed)
+# Architecture
 
-> Status: proposed design. No code has been written yet. Update this file as decisions are made.
+> Status: components 1–4 and 6 are built (phases 0–3); 5, 7 and 8 are still the proposed design. "Built" notes under each component say what the code does today. Update this file as decisions are made.
+
+## Where the code is
+
+| Stage                  | Code                                                                            |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| Ingestion              | `src/ingest/` (local folders, GitHub clones)                                    |
+| Parsing                | `src/parse/markdown.ts`                                                         |
+| Classification         | `src/classify/classify.ts`                                                      |
+| Doc graph              | `src/graph/docgraph.ts`                                                         |
+| Extraction and merging | `src/model/extract.ts`, `src/model/resolve.ts`, `src/model/folders.ts`          |
+| cli and server         | `src/cli.ts`, `src/format.ts`, `src/server/server.ts`                           |
+| Views                  | `web/src/` (doc map, features, architecture, timeline), served by `forma serve` |
 
 ## Pipeline overview
 
@@ -41,6 +53,7 @@ flowchart LR
 - **Cross-document linking:** merges mentions of the same entity across files (for example "auth", "Authentication", "login flow") into one node.
 - Uses a mix of deterministic rules (headings, checkboxes, links, front matter) and an LLM for classification, entity resolution and relationships.
 - LLM output is always tied to source anchors. Uncited claims are discarded.
+- **Built:** extraction is rule-based only, with no LLM yet (decision 006). Each doc kind has its own rules: spec sections and their checkboxes or MUST/SHALL bullets, architecture "Components" sections and Mermaid flowcharts, design-system components and token tables, roadmap milestones, dated progress and changelog entries, and ADRs. Merging uses normalized names (stemming, aliases such as auth → authentication) through a token index. Feature folders (`specs/<name>/`, `.kiro/specs/<name>/`) are one feature each (decision 007). Headings that recur across many specs are treated as template structure, not features.
 
 ### 4. Project model
 
@@ -67,6 +80,8 @@ A typed graph that is the single source of truth for every view.
 
 Each node and edge carries `sources[]` (file + line range) and `confidence`.
 
+**Built** (`src/model/types.ts`): entity types are feature, requirement, task, component, ui-component, decision, milestone and event. Relation types are `part_of`, `scheduled_in`, `depends_on`, `designed_in`, `decided_by`, `tracks`, `mentions` and `references`. `describes` is covered by each entity's sources. `implements` and `conflicts_with` arrive with verification in phase 4. The model also holds design tokens. Feature and milestone status and progress roll up from checkboxes, from requirements when they are ticked off and from tasks otherwise.
+
 ### 5. Code index and verification
 
 - Lightweight code indexing: file tree, symbols, routes, schemas and config values. Not full architecture analysis.
@@ -90,6 +105,15 @@ All views are projections of the project model:
 
 The system picks a default view for each entity or document type. Users can switch freely.
 
+**Built:** four views share one URL scheme (`#/view?entity=&doc=&line=`):
+
+- **Docs:** the doc map.
+- **Features:** the feature workspace, with UI component sketches drawn from design-system or spec bullets and themed by design tokens.
+- **Architecture:** a dependency graph with impact highlighting.
+- **Timeline:** milestones on a rail plus the progress log.
+
+Every entity link opens the view that suits it (`entityRoute`), and docs offer "Show in …" (`docRoute`). Workflow views are not built yet.
+
 ### 7. Query layer
 
 - Natural-language questions over the project model ("Which design requirements aren't implemented?").
@@ -101,7 +125,7 @@ The system picks a default view for each entity or document type. Users can swit
 - Shown as a diff for approval before writing. Can be committed or opened as a PR.
 - Never rewrites whole files or reformats content the user did not touch.
 
-## Tech direction (tentative)
+## Tech direction
 
 | Area       | Leaning                                                              |
 | ---------- | -------------------------------------------------------------------- |
@@ -113,4 +137,4 @@ The system picks a default view for each entity or document type. Users can swit
 | Storage    | Local-first. The model is cached as JSON per commit.                 |
 | Delivery   | Web app first. CLI (`forma ./repo`) and GitHub App later.            |
 
-These are not final. Record real decisions as ADR-style entries in `decisions.md`.
+The LLM and tree-sitter rows are still plans; the rest is in use (see decisions 003–005). Record real decisions as ADR-style entries in `decisions.md`.
