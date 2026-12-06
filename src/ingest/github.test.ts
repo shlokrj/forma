@@ -96,7 +96,7 @@ describe("ingestGithub", () => {
     });
     try {
       expect(result.docs.map((d) => d.path)).toEqual(["next.md", "spec.md"]);
-      expect(result.source).toMatchObject({ ref: "next" });
+      expect(result.source).toMatchObject({ ref: "next", subpath: "docs" });
     } finally {
       await result.dispose();
     }

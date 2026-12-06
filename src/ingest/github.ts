@@ -135,6 +135,7 @@ export async function ingestGithub(
         repo: ref.repo,
         ...(ref.ref ? { ref: ref.ref } : {}),
         commit,
+        ...(ref.subpath ? { subpath: ref.subpath } : {}),
       },
       dispose,
     };

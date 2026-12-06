@@ -1,21 +1,27 @@
 #!/usr/bin/env node
+import { execFile } from "node:child_process";
+import { realpathSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { formatScan } from "./format.js";
 import { docGraphToMermaid } from "./graph/docgraph.js";
 import { scan } from "./scan.js";
+import { serve } from "./server/server.js";
 import { VERSION } from "./index.js";
 
 const HELP = `forma: visualize the markdown docs of a repo
 
 usage
-  forma <path | github-url> [options]
+  forma <path | github-url> [options]        print a summary of every doc
+  forma serve <path | github-url> [options]  open the interactive doc map
 
 examples
   forma .
   forma ./docs --json > docs.json
-  forma https://github.com/owner/repo
+  forma . --mermaid > docs-map.mmd
   forma https://github.com/owner/repo/tree/main/docs
-  forma github:owner/repo#v2
+  forma serve . --open
+  forma serve github:owner/repo#v2 --port 5000
 
 options
   --json              print the full scan as json
@@ -27,6 +33,10 @@ options
   --no-color          disable colors (also respects NO_COLOR)
   -h, --help          show this help
   -v, --version       show the version
+
+serve options
+  --port <n>          port to listen on (default 4321, next free port if taken)
+  --open              open the doc map in your browser
 `;
 
 export async function main(argv: string[]): Promise<number> {
@@ -43,6 +53,8 @@ export async function main(argv: string[]): Promise<number> {
         exclude: { type: "string", multiple: true },
         gitignore: { type: "boolean", default: true },
         "keep-clone": { type: "boolean", default: false },
+        port: { type: "string" },
+        open: { type: "boolean", default: false },
         color: { type: "boolean" },
         help: { type: "boolean", short: "h", default: false },
         version: { type: "boolean", short: "v", default: false },
@@ -62,6 +74,24 @@ export async function main(argv: string[]): Promise<number> {
     process.stdout.write(`${VERSION}\n`);
     return 0;
   }
+  if (positionals[0] === "serve") {
+    if (positionals.length !== 2) {
+      process.stderr.write(`forma: serve expects exactly one path or github url\n\n${HELP}`);
+      return 2;
+    }
+    const port = values.port === undefined ? 4321 : Number(values.port);
+    if (!Number.isInteger(port) || port < 0 || port > 65535) {
+      process.stderr.write("forma: --port must be a whole number from 0 to 65535\n");
+      return 2;
+    }
+    return runServe(positionals[1]!, {
+      port,
+      open: values.open,
+      exclude: values.exclude,
+      respectGitignore: values.gitignore,
+    });
+  }
+
   if (positionals.length !== 1) {
     process.stderr.write(`forma: expected exactly one path or github url\n\n${HELP}`);
     return 2;
@@ -101,8 +131,42 @@ export async function main(argv: string[]): Promise<number> {
   }
 }
 
-import { realpathSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+function openInBrowser(url: string) {
+  const [cmd, args] =
+    process.platform === "darwin"
+      ? ["open", [url]]
+      : process.platform === "win32"
+        ? ["cmd", ["/c", "start", "", url]]
+        : ["xdg-open", [url]];
+  execFile(cmd, args as string[], () => {});
+}
+
+async function runServe(
+  input: string,
+  opts: { port: number; open: boolean; exclude?: string[]; respectGitignore: boolean },
+): Promise<number> {
+  process.stderr.write(`forma: scanning ${input}…\n`);
+  let running;
+  try {
+    running = await serve({
+      input,
+      port: opts.port,
+      scanOptions: { exclude: opts.exclude, respectGitignore: opts.respectGitignore },
+    });
+  } catch (err) {
+    process.stderr.write(`forma: ${(err as Error).message}\n`);
+    return 1;
+  }
+  process.stdout.write(`forma doc map running at ${running.url}\n(press ctrl+c to stop)\n`);
+  if (opts.open) openInBrowser(running.url);
+
+  await new Promise<void>((resolve) => {
+    process.once("SIGINT", resolve);
+    process.once("SIGTERM", resolve);
+  });
+  await running.close();
+  return 0;
+}
 
 const isEntry = (() => {
   try {

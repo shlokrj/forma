@@ -14,6 +14,8 @@ export interface BrokenLink {
 
 export interface ScannedDoc extends ParsedDoc {
   classification: Classification;
+  /** Raw file text. Only present when scanning with `includeContent`. */
+  content?: string;
 }
 
 export interface ScanResult {
@@ -30,6 +32,8 @@ export interface ScanResult {
 export type ScanOptions = GithubIngestOptions & {
   /** Keep a cloned GitHub checkout instead of deleting it after the scan. */
   keepClone?: boolean;
+  /** Keep each doc's raw text on `ScannedDoc.content`. */
+  includeContent?: boolean;
 };
 
 /** Ingest a local folder or GitHub repo, parse every doc and check internal links. */
@@ -38,7 +42,10 @@ export async function scan(input: string, options: ScanOptions = {}): Promise<Sc
   try {
     const docs: ScannedDoc[] = ingested.docs.map((d) => {
       const parsed = parseMarkdown(d.path, d.content);
-      return { ...parsed, classification: classifyDoc(parsed, d.content) };
+      const classification = classifyDoc(parsed, d.content);
+      return options.includeContent
+        ? { ...parsed, classification, content: d.content }
+        : { ...parsed, classification };
     });
 
     // Resolve every internal link target on disk once.

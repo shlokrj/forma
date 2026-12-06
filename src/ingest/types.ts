@@ -1,7 +1,16 @@
 /** Where a set of documents came from. */
 export type SourceInfo =
   | { type: "local"; root: string }
-  | { type: "github"; url: string; owner: string; repo: string; ref?: string; commit?: string };
+  | {
+      type: "github";
+      url: string;
+      owner: string;
+      repo: string;
+      ref?: string;
+      commit?: string;
+      /** Sub-folder of the repo that was scanned, if not the whole repo. */
+      subpath?: string;
+    };
 
 /** One Markdown (or agent-instruction) file found during ingestion. */
 export interface IngestedDoc {

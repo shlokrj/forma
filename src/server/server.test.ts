@@ -1,0 +1,104 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { serve, type DocPayload, type RunningServer, type ScanPayload } from "./server.js";
+
+const medium = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../test/fixtures/medium",
+);
+
+describe("serve", () => {
+  let web: string;
+  let app: RunningServer;
+
+  beforeAll(async () => {
+    web = await mkdtemp(path.join(tmpdir(), "forma-web-"));
+    await mkdir(path.join(web, "assets"));
+    await writeFile(path.join(web, "index.html"), "<!doctype html><title>app</title>");
+    await writeFile(path.join(web, "assets", "app.js"), "console.log(1)");
+    await writeFile(path.join(tmpdir(), "forma-secret.txt"), "secret");
+    app = await serve({ input: medium, webDir: web, port: 0 });
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await rm(web, { recursive: true, force: true });
+  });
+
+  const get = (p: string, init?: RequestInit) => fetch(app.url + p, init);
+
+  it("binds to loopback", () => {
+    expect(app.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+  });
+
+  it("serves the scan without doc contents", async () => {
+    const res = await get("/api/scan");
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as ScanPayload & { docs: { content?: string }[] };
+    expect(body.docs).toHaveLength(10);
+    expect(body.docs[0]?.content).toBeUndefined();
+    expect(body.graph.edges.length).toBe(13);
+    expect(new Date(body.scannedAt).getTime()).not.toBeNaN();
+  });
+
+  it("serves one doc with its content", async () => {
+    const res = await get(`/api/doc?path=${encodeURIComponent("docs/spec.md")}`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as DocPayload;
+    expect(body.doc.classification.kind).toBe("spec");
+    expect(body.content).toContain("# Taskflow spec");
+  });
+
+  it("404s for unknown docs and endpoints", async () => {
+    expect((await get("/api/doc?path=../../etc/passwd")).status).toBe(404);
+    expect((await get("/api/nope")).status).toBe(404);
+  });
+
+  it("rescans on POST", async () => {
+    const res = await get("/api/rescan", { method: "POST" });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as ScanPayload).docs).toHaveLength(10);
+  });
+
+  it("serves static files with cache headers and falls back to the app shell", async () => {
+    const asset = await get("/assets/app.js");
+    expect(asset.headers.get("content-type")).toMatch(/javascript/);
+    expect(asset.headers.get("cache-control")).toMatch(/immutable/);
+
+    const deep = await get("/doc/docs/spec.md");
+    expect(await deep.text()).toContain("<title>app</title>");
+  });
+
+  it("does not serve files outside the web folder", async () => {
+    const res = await get("/..%2f..%2fforma-secret.txt");
+    expect([403, 200]).toContain(res.status);
+    expect(await res.text()).not.toContain("secret");
+  });
+
+  it("rejects writes to static paths", async () => {
+    expect((await get("/", { method: "POST" })).status).toBe(405);
+  });
+});
+
+describe("serve without a built web app", () => {
+  it("shows a hint page but keeps the api working", async () => {
+    const app = await serve({ input: medium, webDir: null, port: 0 });
+    try {
+      expect(await (await fetch(app.url)).text()).toContain("has not been built");
+      expect((await fetch(app.url + "/api/scan")).status).toBe(200);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe("serve errors", () => {
+  it("fails for a missing input", async () => {
+    await expect(serve({ input: "/definitely/not/here", webDir: null, port: 0 })).rejects.toThrow(
+      "does not exist",
+    );
+  });
+});
