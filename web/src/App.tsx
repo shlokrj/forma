@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchScan, rescan, type ScanPayload } from "./api";
 import { clearDocCache, DocPanel } from "./components/DocPanel";
+import { ArchitectureView } from "./components/ArchitectureView";
 import { cx, DocMapView } from "./components/DocMapView";
 import { FeaturesView } from "./components/FeaturesView";
 import { TopBar } from "./components/TopBar";
@@ -147,6 +148,8 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
       <div className="workspace">
         {route.view === "features" ? (
           <FeaturesView {...viewProps} ix={ix} />
+        ) : route.view === "architecture" ? (
+          <ArchitectureView {...viewProps} ix={ix} submitNonce={submitNonce} />
         ) : (
           <DocMapView {...viewProps} submitNonce={submitNonce} />
         )}

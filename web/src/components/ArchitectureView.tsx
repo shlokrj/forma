@@ -1,0 +1,278 @@
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  MarkerType,
+  ReactFlow,
+  useReactFlow,
+  type EdgeTypes,
+  type NodeTypes,
+} from "@xyflow/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Entity, EntityType, RelationType } from "../api";
+import { architectureGraph, layoutArchitecture, type ArchNode } from "../archGraph";
+import { ENTITY_COLORS, ENTITY_LABELS } from "../kinds";
+import { impact, type ModelIndex } from "../model";
+import { viewForEntity, type Route } from "../route";
+import { ArchEdge } from "./ArchEdge";
+import { cx, reduceMotion } from "./DocMapView";
+import { EntityDetails } from "./EntityDetails";
+import { EntityNode } from "./EntityNode";
+import { GroupLabel } from "./GroupLabel";
+
+const nodeTypes: NodeTypes = { entity: EntityNode, label: GroupLabel };
+const edgeTypes: EdgeTypes = { arch: ArchEdge };
+
+const TYPE_ORDER: EntityType[] = ["feature", "component", "ui-component", "decision"];
+const RELATION_KEYS: { type: RelationType; label: string }[] = [
+  { type: "depends_on", label: "uses" },
+  { type: "designed_in", label: "designed in" },
+  { type: "decided_by", label: "decided by" },
+];
+
+interface Props {
+  ix: ModelIndex;
+  route: Route;
+  navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
+  query: string;
+  submitNonce: number;
+  onMatchCount: (n: number | null) => void;
+}
+
+export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMatchCount }: Props) {
+  const rf = useReactFlow();
+  const graph = useMemo(() => architectureGraph(ix), [ix]);
+  const [hidden, setHidden] = useState<ReadonlySet<EntityType>>(new Set());
+  const [hovered, setHovered] = useState<string | null>(null);
+  const layout = useMemo(() => layoutArchitecture(graph, hidden), [graph, hidden]);
+
+  const inGraph = (id: string | null) => !!id && layout.nodes.some((n) => n.id === id);
+  const selected = inGraph(route.entity) ? route.entity : null;
+  const selectedEntity = selected ? ix.byId.get(selected) : undefined;
+
+  /** Fit the entity and everything its impact reaches, to the right of the inspector. */
+  const frame = useCallback(
+    (id: string) => {
+      const { dependents, dependencies } = impact(ix, id);
+      const shown = new Set(layout.nodes.map((n) => n.id));
+      const ids = [
+        id,
+        ...dependents.map((r) => r.entity.id),
+        ...dependencies.map((r) => r.entity.id),
+      ];
+      const narrow = window.matchMedia("(max-width: 760px)").matches;
+      void rf.fitView({
+        nodes: ids.filter((x) => shown.has(x)).map((x) => ({ id: x })),
+        padding: narrow
+          ? { top: "40px", right: "24px", bottom: "56%", left: "24px" }
+          : { top: "56px", right: "56px", bottom: "96px", left: "400px" },
+        maxZoom: 1,
+        duration: reduceMotion() ? 0 : 450,
+      });
+    },
+    [ix, layout.nodes, rf],
+  );
+
+  // The inspector opens on the left, so always bring the selection and its reach into view.
+  useEffect(() => {
+    if (selected) frame(selected);
+  }, [selected, frame]);
+
+  // Impact of the hovered or selected entity: what would change with it, and what it relies on.
+  const focus = hovered ?? selected;
+  const reach = useMemo(() => {
+    if (!focus) return null;
+    const { dependents, dependencies } = impact(ix, focus);
+    return {
+      affected: new Set(dependents.map((r) => r.entity.id)),
+      upstream: new Set(dependencies.map((r) => r.entity.id)),
+    };
+  }, [focus, ix]);
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return null;
+    return layout.nodes.filter(
+      (n): n is Extract<ArchNode, { type: "entity" }> =>
+        n.type === "entity" &&
+        [n.data.entity.name, ...n.data.entity.aliases].some((s) => s.toLowerCase().includes(q)),
+    );
+  }, [query, layout.nodes]);
+  const matchIds = useMemo(() => (matches ? new Set(matches.map((m) => m.id)) : null), [matches]);
+  useEffect(() => onMatchCount(matches ? matches.length : null), [matches, onMatchCount]);
+
+  const firstSubmit = useRef(submitNonce);
+  useEffect(() => {
+    if (submitNonce === firstSubmit.current) return;
+    const first = matches?.[0];
+    if (first) navigate({ entity: first.id }, { replace: true });
+    // Only new submissions trigger this; matches are read at that moment.
+  }, [submitNonce]);
+
+  const select = useCallback(
+    (id: string) => {
+      navigate({ entity: id }, { replace: true });
+    },
+    [navigate],
+  );
+
+  const nodes = useMemo(
+    () =>
+      layout.nodes.map((n) => {
+        if (n.type === "label") return n;
+        const affected = reach?.affected.has(n.id) ?? false;
+        const upstream = reach?.upstream.has(n.id) ?? false;
+        const inReach = n.id === focus || affected || upstream;
+        const dim = (reach !== null && !inReach) || (matchIds !== null && !matchIds.has(n.id));
+        return {
+          ...n,
+          className: cx(
+            n.id === selected && "is-selected",
+            affected && "is-lit",
+            dim && "is-dim",
+            matchIds?.has(n.id) && "is-match",
+          ),
+          data: { ...n.data, onOpen: select },
+        } as ArchNode;
+      }),
+    [layout.nodes, reach, focus, matchIds, selected, select],
+  );
+
+  const edges = useMemo(
+    () =>
+      layout.edges.map((e) => {
+        // A change travels against the arrow: from the target to whatever points at it.
+        const lit =
+          reach !== null &&
+          reach.affected.has(e.source) &&
+          (e.target === focus || reach.affected.has(e.target));
+        const upstream =
+          reach !== null &&
+          reach.upstream.has(e.target) &&
+          (e.source === focus || reach.upstream.has(e.source));
+        return {
+          ...e,
+          className: cx(lit && "is-lit", reach !== null && !lit && !upstream && "is-dim"),
+          markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: "#3A4558" },
+        };
+      }),
+    [layout.edges, reach, focus],
+  );
+
+  const counts = useMemo(() => {
+    const m = new Map<EntityType, number>();
+    for (const e of graph.entities) m.set(e.type, (m.get(e.type) ?? 0) + 1);
+    return m;
+  }, [graph]);
+
+  if (graph.entities.length === 0) {
+    return (
+      <main className="view-empty">
+        <h1>No architecture found yet</h1>
+        <p>
+          Forma reads components from architecture docs: sections under a "Components" heading and
+          the boxes of a Mermaid flowchart, with its arrows as dependencies. Design-system docs add
+          UI components, and ADRs add decisions.
+        </p>
+      </main>
+    );
+  }
+
+  const openEntity = (e: Entity) => {
+    if (inGraph(e.id)) navigate({ entity: e.id }, { replace: true });
+    else {
+      const view = viewForEntity(e.type);
+      if (view) navigate({ view, entity: e.id });
+    }
+  };
+
+  return (
+    <main className="canvas" aria-label="Architecture">
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        onNodeMouseEnter={(_, n) => n.type !== "label" && setHovered(n.id)}
+        onNodeMouseLeave={() => setHovered(null)}
+        onPaneClick={() => navigate({ entity: null }, { replace: true })}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        elementsSelectable={false}
+        fitView
+        fitViewOptions={{
+          padding: { top: "40px", right: "48px", bottom: "88px", left: "48px" },
+          maxZoom: 1,
+        }}
+        onInit={() => {
+          if (selected) requestAnimationFrame(() => frame(selected));
+        }}
+        minZoom={0.15}
+        maxZoom={2}
+        proOptions={{ hideAttribution: true }}
+      >
+        <Background id="minor" variant={BackgroundVariant.Lines} gap={24} color="#e1e6ed" />
+        <Background id="major" variant={BackgroundVariant.Lines} gap={120} color="#d2d9e3" />
+        <Controls showInteractive={false} position="bottom-right" />
+      </ReactFlow>
+
+      {selectedEntity && (
+        <div className="inspector">
+          <EntityDetails
+            ix={ix}
+            entity={selectedEntity}
+            onEntity={openEntity}
+            onSource={(doc, line) => navigate({ doc, line })}
+            onClose={() => navigate({ entity: null }, { replace: true })}
+            showImpact
+          />
+        </div>
+      )}
+
+      <aside className="legend" aria-label="Entity types and arrows">
+        <ul className="legend-kinds">
+          {TYPE_ORDER.filter((t) => counts.has(t)).map((type) => {
+            const off = hidden.has(type);
+            const label = ENTITY_LABELS[type];
+            return (
+              <li key={type}>
+                <button
+                  type="button"
+                  className="legend-kind"
+                  aria-pressed={!off}
+                  title={off ? `Show ${label}s` : `Hide ${label}s`}
+                  onClick={() =>
+                    setHidden((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(type)) next.delete(type);
+                      else next.add(type);
+                      return next;
+                    })
+                  }
+                >
+                  <span className="legend-swatch" style={{ background: ENTITY_COLORS[type] }} />
+                  <span className="legend-name">{label}s</span>
+                  <span className="legend-count">{counts.get(type)}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <ul className="legend-footer legend-lines">
+          {RELATION_KEYS.map((k) => (
+            <li key={k.type}>
+              <svg width="28" height="8" aria-hidden="true">
+                <line x1="0" y1="4" x2="28" y2="4" className={`legend-line rel-${k.type}`} />
+              </svg>
+              {k.label}
+            </li>
+          ))}
+          <li>
+            <span className="legend-mark" aria-hidden="true" />
+            affected by a change
+          </li>
+        </ul>
+      </aside>
+    </main>
+  );
+}

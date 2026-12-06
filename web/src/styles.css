@@ -1454,6 +1454,198 @@ code {
   margin-top: 16px;
 }
 
+/* Architecture: entity cards, relation lines, inspector */
+
+.arch-node {
+  --kind: var(--muted);
+  position: relative;
+  width: 208px;
+  height: 84px;
+  padding-top: 20px;
+  transition: opacity 160ms ease;
+}
+.arch-card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 64px;
+  padding: 9px 12px 8px;
+  border: 1px solid var(--rule);
+  border-top: 2px solid var(--kind);
+  border-radius: 0 6px 6px 6px;
+  background: var(--card);
+  text-align: left;
+  cursor: pointer;
+}
+.arch-card:hover {
+  border-color: var(--ink-2);
+  border-top-color: var(--kind);
+}
+.react-flow__node.is-selected .arch-card {
+  border: 2px solid var(--ink);
+  border-top-color: var(--kind);
+  padding: 8px 11px 7px;
+}
+.arch-card .doc-title {
+  -webkit-line-clamp: 1;
+  font-size: 14px;
+}
+.arch-meta {
+  margin-top: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Relation line styles, shared by the canvas and the legend */
+.rel-designed_in .edge-ink,
+.legend-line.rel-designed_in {
+  stroke-dasharray: 6 4;
+}
+.rel-decided_by .edge-ink,
+.legend-line.rel-decided_by {
+  stroke-dasharray: 1.5 3.5;
+  stroke-linecap: round;
+  stroke-width: 1.8;
+}
+.legend-line {
+  stroke: var(--ink-2);
+  stroke-width: 1.4;
+}
+
+.legend-lines {
+  margin: 0;
+  list-style: none;
+  color: var(--ink-2);
+}
+.legend-lines li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.legend-mark {
+  width: 22px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--highlighter);
+}
+
+.inspector {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 6;
+  width: 360px;
+  max-height: calc(100% - 92px);
+  overflow-y: auto;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  background: var(--card);
+  overscroll-behavior: contain;
+}
+
+.details {
+  padding: 14px 18px 18px;
+}
+.details-tabrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.details-tab {
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 5px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 22px;
+}
+.details-head h2 {
+  margin: 10px 0 4px;
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.details-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 13px;
+}
+.details-status:empty {
+  display: none;
+}
+.details-aliases {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+.details-section {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+.details-section h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.details-section > p {
+  margin: 0;
+  font-size: 13px;
+}
+.details-note {
+  margin-bottom: 6px !important;
+  color: var(--ink-2);
+}
+.details-notes {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.details-notes li + li {
+  margin-top: 4px;
+}
+.details-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.details-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.details-list .rail-entity {
+  flex: 1;
+  min-width: 0;
+  margin-left: -6px;
+}
+.details-list .rail-entity:hover {
+  background: var(--wash);
+}
+.details-list .rail-entity > span:nth-child(2) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.details-list .rail-entity .muted {
+  flex: none;
+  font-size: 12px;
+  font-weight: 400;
+}
+.details-depth {
+  flex: none;
+  font-size: 12px;
+  color: var(--muted);
+}
+
 /* Small screens: the panel becomes a bottom sheet */
 
 @media (max-width: 1100px) {
@@ -1475,15 +1667,32 @@ code {
   .ws {
     padding: 20px 16px 48px;
   }
+  /* Two rows: wordmark, search and rescan, then the view tabs. */
+  .topbar {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 8px 12px;
+    padding: 8px 12px 0;
+  }
+  .topbar-source {
+    display: none;
+  }
   .tabs {
-    margin-left: 0;
+    order: 1;
+    flex-basis: calc(100% + 24px);
+    margin: 0 -12px;
+    padding: 0 4px;
+    overflow-x: auto;
+    border-top: 1px solid var(--rule);
+    scrollbar-width: none;
   }
   .tab {
-    padding: 0 8px;
+    flex: none;
+    height: 40px;
+    padding: 0 10px;
   }
-  .topbar {
-    gap: 12px;
-    padding: 0 12px;
+  .tab[aria-current="page"]::after {
+    bottom: 0;
   }
   .wordmark {
     padding-right: 12px;
@@ -1494,6 +1703,7 @@ code {
   .topbar-search {
     width: auto;
     flex: 1;
+    min-width: 0;
   }
   .topbar-search input {
     padding-right: 10px;
@@ -1522,6 +1732,17 @@ code {
     }
   }
   .has-panel .legend {
+    display: none;
+  }
+  .inspector {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    width: auto;
+    max-height: 55%;
+  }
+  .inspector ~ .legend {
     display: none;
   }
   .legend {

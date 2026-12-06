@@ -10,6 +10,12 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-06
 
+- Architecture view in the web app (`web/src/components/ArchitectureView.tsx`, `web/src/archGraph.ts`):
+  - A canvas of components, design components and decisions, plus the features that point at them, laid out left to right. Line styles tell the relations apart: solid for "uses", dashed for "designed in", dotted for "decided by". Entities with no relations sit below the map.
+  - Selecting or hovering an entity marks everything a change to it would affect with the highlighter, keeps what it relies on visible and dims the rest. Impact follows `depends_on`, `designed_in` and `decided_by`, so changing ADR 001 reaches Database, API server and Web app.
+  - The inspector (`EntityDetails.tsx`) shows what the docs say about the entity, what a change affects, every direct relation under a plain verb ("Used by", "Decided by", "Mentioned in"), and where it comes from, each with a `file:line` link.
+  - The legend filters entity types. Search matches names and aliases, and Enter selects the first match. Links from the features view open entities here.
+  - On small screens the top bar puts the view tabs on a second row and the inspector becomes a bottom sheet.
 - Features view in the web app (`web/src/components/FeaturesView.tsx`, `web/src/model.ts`):
   - Lists features with progress bars, with low-confidence ones under "Possible features".
   - Clicking a feature shows its status, progress and the docs that describe it, its requirements with the tasks that plan them and the progress entries that mention them, the facts the docs state, the progress log, design (UI components), components it depends on (with their decisions) and the milestones it is planned in.

@@ -2,7 +2,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { scan } from "../../src/scan";
-import { featureWorkspace, impact, indexModel, timeline, type ModelIndex } from "./model";
+import {
+  connections,
+  displayName,
+  featureWorkspace,
+  impact,
+  indexModel,
+  timeline,
+  type ModelIndex,
+} from "./model";
 
 let ix: ModelIndex;
 
@@ -67,7 +75,16 @@ describe("impact", () => {
       ["API server", 1],
       ["Web app", 2],
     ]);
-    expect(dependencies).toEqual([]);
+    expect(dependencies.map((r) => r.entity.name)).toEqual(["use Postgres"]);
+  });
+
+  it("spreads a change to a decision through the components it decided", () => {
+    const { dependents } = impact(ix, "decision:use-postgres");
+    expect(dependents.map((r) => [r.entity.name, r.depth])).toEqual([
+      ["Database", 1],
+      ["API server", 2],
+      ["Web app", 3],
+    ]);
   });
 
   it("follows dependencies the other way", () => {
@@ -101,5 +118,26 @@ describe("timeline", () => {
       ["2026-11-20", ["Database", "Users can reset a forgotten password"]],
       ["2026-11-10", []],
     ]);
+  });
+});
+
+describe("connections", () => {
+  it("groups direct relations under plain verbs", () => {
+    const groups = connections(ix, "component:database");
+    const byVerb = Object.fromEntries(
+      groups.map((g) => [g.verb, g.items.map((c) => c.entity.name)]),
+    );
+    expect(byVerb["Used by"]).toEqual(["API server"]);
+    expect(byVerb["Decided by"]).toEqual(["use Postgres"]);
+    expect(byVerb["Mentioned in"]).toEqual(["2026-11-20"]);
+  });
+});
+
+describe("displayName", () => {
+  it("capitalizes names that start in lower case, but not ones like iOS", () => {
+    const e = ix.byId.get("decision:use-postgres")!;
+    expect(displayName(e)).toBe("Use Postgres");
+    expect(displayName({ ...e, name: "iOS app" })).toBe("iOS app");
+    expect(displayName({ ...e, name: "API server" })).toBe("API server");
   });
 });

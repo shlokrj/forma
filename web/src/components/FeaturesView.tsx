@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import type { Entity, ScanPayload } from "../api";
 import { ENTITY_COLORS, ENTITY_LABELS } from "../kinds";
 import { featureWorkspace, type ModelIndex, type TrackedTask } from "../model";
-import type { Route } from "../route";
+import { viewForEntity, type Route } from "../route";
 import { SourceLink } from "./SourceLink";
 import { ProgressBar, StatusBadge } from "./StatusBadge";
 
@@ -43,11 +43,8 @@ export function FeaturesView({ ix, route, navigate, query, onMatchCount }: Props
 
   const openSource = (doc: string, line: number) => navigate({ doc, line });
   const openEntity = (e: Entity) => {
-    if (e.type === "feature") navigate({ view: "features", entity: e.id });
-    else if (e.type === "milestone" || e.type === "task" || e.type === "event")
-      navigate({ view: "timeline", entity: e.id });
-    else if (e.type === "component" || e.type === "ui-component" || e.type === "decision")
-      navigate({ view: "architecture", entity: e.id });
+    const view = viewForEntity(e.type);
+    if (view) navigate({ view, entity: e.id });
     else openSource(e.sources[0]!.anchor.path, e.sources[0]!.anchor.startLine);
   };
 

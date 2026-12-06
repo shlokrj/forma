@@ -160,7 +160,8 @@ export interface Reach {
   depth: number;
 }
 
-const IMPACT_TYPES: RelationType[] = ["depends_on", "designed_in"];
+/** Relations along which a change spreads: from the target to whatever points at it. */
+export const IMPACT_TYPES: RelationType[] = ["depends_on", "designed_in", "decided_by"];
 
 function walk(ix: ModelIndex, start: string, dir: "out" | "in"): Reach[] {
   const seen = new Map<string, number>([[start, 0]]);
@@ -224,4 +225,51 @@ export function timeline(ix: ModelIndex): Timeline {
     .map(({ event }) => ({ event, mentions: linked(ix, event.id, ["mentions"], "out") }));
 
   return { milestones, events };
+}
+
+/** Entity names as written in the docs, with a capital first letter ("use Postgres" → "Use Postgres"). */
+export function displayName(e: Entity): string {
+  const [first, second] = e.name;
+  if (
+    !first ||
+    first === first.toUpperCase() ||
+    (second && second === second.toUpperCase() && /[a-z]/i.test(second))
+  )
+    return e.name;
+  return first.toUpperCase() + e.name.slice(1);
+}
+
+const VERBS: Record<RelationType, { out: string; in: string }> = {
+  part_of: { out: "Part of", in: "Includes" },
+  scheduled_in: { out: "Planned in", in: "Plans" },
+  depends_on: { out: "Uses", in: "Used by" },
+  designed_in: { out: "Designed in", in: "Design for" },
+  decided_by: { out: "Decided by", in: "Decides" },
+  tracks: { out: "Tracks", in: "Tracked by" },
+  mentions: { out: "Mentions", in: "Mentioned in" },
+  references: { out: "Links to", in: "Linked from" },
+};
+
+export interface Connection {
+  entity: Entity;
+  relation: Relation;
+}
+
+/** Every direct relation of an entity, grouped under a verb such as "Uses" or "Used by". */
+export function connections(ix: ModelIndex, id: string): { verb: string; items: Connection[] }[] {
+  const groups = new Map<string, Connection[]>();
+  const add = (verb: string, c: Connection) => {
+    const list = groups.get(verb);
+    if (!list) groups.set(verb, [c]);
+    else if (!list.some((x) => x.entity.id === c.entity.id)) list.push(c);
+  };
+  for (const r of ix.out.get(id) ?? []) {
+    const entity = ix.byId.get(r.target);
+    if (entity) add(VERBS[r.type].out, { entity, relation: r });
+  }
+  for (const r of ix.in.get(id) ?? []) {
+    const entity = ix.byId.get(r.source);
+    if (entity) add(VERBS[r.type].in, { entity, relation: r });
+  }
+  return [...groups.entries()].map(([verb, items]) => ({ verb, items }));
 }

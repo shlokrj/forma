@@ -1,3 +1,5 @@
+import type { EntityType } from "./api";
+
 /** App location, kept in the URL hash so links and the back button work. */
 
 export const VIEWS = ["docs", "features", "architecture", "timeline"] as const;
@@ -43,4 +45,12 @@ export function formatHash(route: Route): string {
   if (route.doc && route.line) params.set("line", String(route.line));
   const q = params.toString();
   return `#/${route.view}${q ? `?${q}` : ""}`;
+}
+
+/** The view that shows an entity of this type best. Requirements live in their feature. */
+export function viewForEntity(type: EntityType): View | null {
+  if (type === "feature") return "features";
+  if (type === "milestone" || type === "task" || type === "event") return "timeline";
+  if (type === "component" || type === "ui-component" || type === "decision") return "architecture";
+  return null;
 }

@@ -30,6 +30,7 @@ function sourceName(scan: ScanPayload): { name: string; detail: string } {
 const TABS: { view: View; label: string; placeholder: string }[] = [
   { view: "docs", label: "Docs", placeholder: "Find a doc by title or path" },
   { view: "features", label: "Features", placeholder: "Find a feature" },
+  { view: "architecture", label: "Architecture", placeholder: "Find a component or decision" },
 ];
 
 export function TopBar({
