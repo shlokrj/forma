@@ -4,9 +4,13 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 1: doc map** is done. Next: **phase 2, project model** (extract features, components, requirements and tasks, and merge mentions of the same feature across docs).
+**Phase 2: project model**, in progress.
 
 ## Log
+
+### 2026-12-06
+
+- Parser now also records every list item (text without nested lists, checked state, depth, ordered, section, lines) and every paragraph outside lists, so model extraction can read requirements, statuses and dates.
 
 ### 2026-12-05
 

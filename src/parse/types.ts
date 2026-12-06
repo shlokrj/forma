@@ -41,6 +41,24 @@ export interface DocTask {
   anchor: SourceAnchor;
 }
 
+export interface DocListItem {
+  /** Text of the item's first block, without nested lists. */
+  text: string;
+  /** true/false for task checkboxes, null for plain bullets. */
+  checked: boolean | null;
+  /** 1 for top-level items, 2 for items nested one level, … */
+  depth: number;
+  ordered: boolean;
+  sectionId: string | null;
+  anchor: SourceAnchor;
+}
+
+export interface DocParagraph {
+  text: string;
+  sectionId: string | null;
+  anchor: SourceAnchor;
+}
+
 export interface DocCodeBlock {
   lang: string | null;
   meta: string | null;
@@ -68,6 +86,10 @@ export interface ParsedDoc {
   sections: Section[];
   links: DocLink[];
   tasks: DocTask[];
+  /** Every list item (tasks included), in document order. */
+  listItems: DocListItem[];
+  /** Paragraphs outside lists, in document order. */
+  paragraphs: DocParagraph[];
   codeBlocks: DocCodeBlock[];
   tables: DocTable[];
 }

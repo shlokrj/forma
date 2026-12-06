@@ -7,10 +7,13 @@ import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
 import { visit } from "unist-util-visit";
+import { visitParents } from "unist-util-visit-parents";
 import { parse as parseYaml } from "yaml";
 import type {
   DocCodeBlock,
   DocLink,
+  DocListItem,
+  DocParagraph,
   DocTable,
   DocTask,
   LinkKind,
@@ -153,6 +156,31 @@ export function parseMarkdown(docPath: string, content: string): ParsedDoc {
     definitions.set(node.identifier.toLowerCase(), node);
   });
 
+  const listItems: DocListItem[] = [];
+  const paragraphs: DocParagraph[] = [];
+  visitParents(tree, (node, ancestors) => {
+    if (node.type === "listItem") {
+      const parentList = ancestors[ancestors.length - 1];
+      const first = node.children[0];
+      const anchor = anchorOf(node);
+      listItems.push({
+        text: first && first.type !== "list" ? toString(first).trim() : "",
+        checked: typeof node.checked === "boolean" ? node.checked : null,
+        depth: ancestors.filter((a) => a.type === "list").length,
+        ordered: parentList?.type === "list" ? Boolean(parentList.ordered) : false,
+        sectionId: sectionAt(anchor.startLine),
+        anchor,
+      });
+    } else if (node.type === "paragraph" && !ancestors.some((a) => a.type === "listItem")) {
+      const anchor = anchorOf(node);
+      paragraphs.push({
+        text: toString(node).trim(),
+        sectionId: sectionAt(anchor.startLine),
+        anchor,
+      });
+    }
+  });
+
   const links: DocLink[] = [];
   const tasks: DocTask[] = [];
   const codeBlocks: DocCodeBlock[] = [];
@@ -237,6 +265,8 @@ export function parseMarkdown(docPath: string, content: string): ParsedDoc {
     sections: roots,
     links,
     tasks,
+    listItems,
+    paragraphs,
     codeBlocks,
     tables,
   };

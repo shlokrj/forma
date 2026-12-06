@@ -104,6 +104,25 @@ describe("parseMarkdown", () => {
     ]);
   });
 
+  it("extracts every list item with depth and checked state", () => {
+    expect(
+      parsed.listItems.map((i) => [i.text, i.checked, i.depth, i.sectionId, i.anchor.startLine]),
+    ).toEqual([
+      ["Login endpoint", true, 1, "requirements", 14],
+      ["Password reset", false, 1, "requirements", 15],
+      ["plain item", null, 1, "requirements", 16],
+    ]);
+  });
+
+  it("extracts paragraphs outside lists", () => {
+    expect(parsed.paragraphs.map((p) => [p.text.slice(0, 20), p.sectionId])).toEqual([
+      ["Intro before any hea", null],
+      ["Users sign in with e", "authentication"],
+      ["See external docs an", "flow"],
+      ["Duplicate heading te", "requirements-1"],
+    ]);
+  });
+
   it("extracts code blocks with language", () => {
     expect(parsed.codeBlocks).toHaveLength(1);
     expect(parsed.codeBlocks[0]).toMatchObject({
@@ -150,6 +169,18 @@ describe("front matter errors", () => {
   it("rejects non-mapping front matter", () => {
     const parsed = parseMarkdown("a.md", "---\n- a\n- b\n---\n");
     expect(parsed.frontmatterError).toMatch(/mapping/);
+  });
+});
+
+describe("nested lists", () => {
+  it("records depth and order, and keeps nested items out of the parent's text", () => {
+    const parsed = parseMarkdown("a.md", "1. one\n   - inner [x]\n   - [ ] sub task\n2. two\n");
+    expect(parsed.listItems.map((i) => [i.text, i.depth, i.ordered, i.checked])).toEqual([
+      ["one", 1, true, null],
+      ["inner [x]", 2, false, null],
+      ["sub task", 2, false, false],
+      ["two", 1, true, null],
+    ]);
   });
 });
 
