@@ -16,7 +16,7 @@ Phases build on each other. Each phase should ship something usable on its own.
 
 - [x] Classify documents (spec, plan, roadmap, design system, progress, ADR, agent instructions)
 - [x] Graph of documents and the explicit links between them
-- [ ] Web UI: canvas showing the doc map, click a node to open the source
+- [x] Web UI: canvas showing the doc map, click a node to open the source
 - [ ] Render existing Mermaid blocks inline
 
 **Exit:** Point Forma at a repo and see how its docs connect.

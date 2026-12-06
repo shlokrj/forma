@@ -46,3 +46,11 @@ Template:
 - context: npm kept dropping vitest's platform-specific native binding (`@rolldown/binding-darwin-arm64`) on later installs (npm/cli#4828), which broke the test runner.
 - decision: Use pnpm (pinned through `packageManager`). Build scripts must be approved explicitly in `pnpm-workspace.yaml` (`allowBuilds`). Only esbuild is approved so far.
 - consequences: Contributors need pnpm. Its workspaces make the later split into `core`/`web`/`cli` packages easy.
+
+## 005: web app lives in `web/` inside the single package
+
+- date: 2026-12-05
+- status: accepted
+- context: Decision 003 planned to split into `core`/`web`/`cli` workspaces when the web UI arrived. In practice the web app only needs the scanner's types and a few pure helpers, and `forma serve` needs the built app next to the cli.
+- decision: Keep one package. The React app lives in `web/` (Vite, React 19, React Flow, dagre, react-markdown) and builds to `dist/web`, which `forma serve` serves. The web code imports types (and pure modules with no node imports) from `src/`. Web-only libraries are devDependencies because they are bundled.
+- consequences: One install, one version, one test run. Web code must never import modules that use `node:*`. Revisit the split if `core` gets published on its own.

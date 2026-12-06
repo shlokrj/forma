@@ -4,12 +4,24 @@ A visual workspace that turns a repo's Markdown docs into a living model of the 
 
 Status: early development (phase 0). See [agents-kit/](agents-kit/) for the vision, architecture and roadmap.
 
+## Usage
+
+```sh
+pnpm build
+node dist/cli.js serve . --open              # interactive doc map in the browser
+node dist/cli.js .                           # summary of every doc in the terminal
+node dist/cli.js . --mermaid                 # doc map as a mermaid flowchart
+node dist/cli.js https://github.com/owner/repo/tree/main/docs
+```
+
 ## Development
 
 ```sh
 pnpm install
 pnpm dev <path-or-github-url>         # run the cli from source
+pnpm dev serve <path>                 # api on :4321 (serves dist/web if built)
+pnpm dev:web                          # vite dev server on :5173, proxies /api to :4321
 pnpm test                             # run tests
 pnpm lint && pnpm typecheck
-pnpm build                            # compile to dist/
+pnpm build                            # compile cli to dist/ and web app to dist/web
 ```
