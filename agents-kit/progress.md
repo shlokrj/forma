@@ -4,12 +4,14 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 1: doc map**, in progress.
+**Phase 1: doc map** is done. Next: **phase 2, project model** (extract features, components, requirements and tasks, and merge mentions of the same feature across docs).
 
 ## Log
 
 ### 2026-12-05
 
+- Mermaid diagrams render inside the doc panel (`web/src/mermaid.ts`, `MermaidBlock.tsx`). Mermaid loads on demand in its own chunk, runs in `securityLevel: "strict"` and is themed to match the map. Each diagram has show-source and open-full-size buttons. Broken diagrams show the parse error with the source instead of a blank. Added `test/fixtures/messy/diagrams.md` (one valid diagram, one broken, one non-mermaid block).
+- Phase 1 exit criteria met: `forma serve <repo>` shows how its docs connect.
 - Web doc map (`web/`, decision 005): React Flow canvas on a graph-paper background. Docs are cards with a colored tab for their kind, laid out left to right with dagre, and unlinked docs sit in a grid below. Hovering or selecting a doc marks its connections with a yellow highlighter. Clicking a doc opens a side panel (a bottom sheet on mobile) with an open-in-VS-Code or view-on-GitHub link, line/word/task stats, why the doc got its kind, links to and from it, a clickable outline, front matter and the rendered doc. Internal links in the rendered doc navigate the map, including `#section` jumps. The legend doubles as a kind filter, with a toggle for linked non-doc files, and broken links show in red. Also has search, rescan, deep links (`#doc=path`), keyboard focus and reduced-motion support. Checked with headless Chrome screenshots at desktop and phone sizes.
 - `forma serve <path | github-url>` (`src/server/server.ts`): scans once, then serves `GET /api/scan` (docs without text, graph, broken links), `GET /api/doc?path=` (one doc with its raw text) and `POST /api/rescan`, plus the built web app from `dist/web` with an app-shell fallback. Binds to `127.0.0.1` only, uses the next free port if 4321 is taken, blocks path traversal, and supports `--port` and `--open`. GitHub sources now record their `subpath`, so links back to GitHub can be built.
 - Doc graph (`src/graph/docgraph.ts`): docs are nodes and explicit links are edges. Repeated links between the same pair of docs are merged into one edge that keeps each link's text, fragment, section and source lines. Folder links resolve to the folder's `README.md`/`index.md`. Non-doc targets become `file` nodes and broken targets become `missing` nodes. Docs with no doc-to-doc links are listed as orphans. `forma --mermaid` prints the doc map as a Mermaid flowchart grouped by folder, and the default output gains a graph summary.

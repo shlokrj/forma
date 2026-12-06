@@ -78,8 +78,8 @@ doc graph  13 connections between docs · 1 unlinked doc
 
 exports[`fixture: messy > matches snapshot 1`] = `
 "forma · <fixtures>/messy
-9 docs, 52 lines
-6 other, 1 agent instructions, 1 readme, 1 spec
+10 docs, 77 lines
+7 other, 1 agent instructions, 1 readme, 1 spec
 
 .cursorrules  [agent instructions]  .cursorrules
   1 line · 0 links
@@ -92,6 +92,13 @@ bad-frontmatter.md  [other]  Still parses
 component.mdx  [other]  MDX doc
   7 lines · 0 links · tasks 0/1
   # MDX doc L3–7
+
+diagrams.md  [other]  Diagrams
+  25 lines · 0 links · 3 code blocks
+  # Diagrams L1–25
+    ## Login sequence L3–11
+    ## Broken diagram L13–19
+    ## Not a diagram L21–25
 
 dupes.md  [other]  Notes
   13 lines · 0 links
@@ -120,8 +127,8 @@ windows.md  [other]  Windows file
   # Windows file L1–7
     ## Second L5–7
 
-doc graph  2 connections between docs · 7 unlinked docs
-  unlinked: .cursorrules, bad-frontmatter.md, component.mdx, dupes.md, empty.md, no-headings.md, windows.md
+doc graph  2 connections between docs · 8 unlinked docs
+  unlinked: .cursorrules, bad-frontmatter.md, component.mdx, diagrams.md, dupes.md, empty.md, no-headings.md, windows.md
 
 2 broken internal links
   README.markdown:9  → docs/nope.md

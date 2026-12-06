@@ -4,7 +4,9 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeSlug from "rehype-slug";
 import remarkFrontmatter from "remark-frontmatter";
 import remarkGfm from "remark-gfm";
+import { mermaidSource } from "../mermaidSource";
 import { resolveHref } from "../paths";
+import { MermaidBlock } from "./MermaidBlock";
 
 /** Front matter is shown separately, so drop it from the rendered body. */
 function remarkDropFrontmatter() {
@@ -45,6 +47,11 @@ function MarkdownImpl({ path, content, onInternalLink, onAnchor }: Props) {
           {children}
         </a>
       );
+    },
+    pre({ node, children, ...rest }) {
+      const diagram = mermaidSource(node);
+      if (diagram !== null) return <MermaidBlock code={diagram} />;
+      return <pre {...rest}>{children}</pre>;
     },
     img({ alt }) {
       return <span className="md-image">{alt ? `Image: ${alt}` : "Image"}</span>;
