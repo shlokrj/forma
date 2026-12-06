@@ -31,6 +31,7 @@ const TABS: { view: View; label: string; placeholder: string }[] = [
   { view: "docs", label: "Docs", placeholder: "Find a doc by title or path" },
   { view: "features", label: "Features", placeholder: "Find a feature" },
   { view: "architecture", label: "Architecture", placeholder: "Find a component or decision" },
+  { view: "timeline", label: "Timeline", placeholder: "Find a task or progress note" },
 ];
 
 export function TopBar({

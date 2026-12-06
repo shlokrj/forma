@@ -192,7 +192,29 @@ export interface TimelineMilestone {
 export interface Timeline {
   milestones: TimelineMilestone[];
   /** Progress entries, newest first. Undated entries come last in doc order. */
-  events: { event: Entity; mentions: Entity[] }[];
+  events: TimelineEvent[];
+}
+
+export interface TimelineEvent {
+  event: Entity;
+  mentions: Entity[];
+  /** Each bullet of the entry with the entities it mentions. */
+  items: { item: EventItem; mentions: Entity[] }[];
+}
+
+function eventItems(ix: ModelIndex, event: Entity): TimelineEvent["items"] {
+  const byLine = new Map<number, Entity[]>();
+  for (const r of ix.out.get(event.id) ?? []) {
+    if (r.type !== "mentions") continue;
+    const target = ix.byId.get(r.target);
+    if (!target) continue;
+    for (const s of r.sources) {
+      const list = byLine.get(s.anchor.startLine) ?? [];
+      if (!list.includes(target)) list.push(target);
+      byLine.set(s.anchor.startLine, list);
+    }
+  }
+  return event.items.map((item) => ({ item, mentions: byLine.get(item.anchor.startLine) ?? [] }));
 }
 
 export function timeline(ix: ModelIndex): Timeline {
@@ -222,21 +244,23 @@ export function timeline(ix: ModelIndex): Timeline {
       if (da || db) return da ? -1 : 1;
       return a.i - b.i;
     })
-    .map(({ event }) => ({ event, mentions: linked(ix, event.id, ["mentions"], "out") }));
+    .map(({ event }) => ({
+      event,
+      mentions: linked(ix, event.id, ["mentions"], "out"),
+      items: eventItems(ix, event),
+    }));
 
   return { milestones, events };
 }
 
-/** Entity names as written in the docs, with a capital first letter ("use Postgres" → "Use Postgres"). */
+/**
+ * Entity names as written in the docs, with a capital first letter when the first word is
+ * an ordinary lower-case word ("use Postgres" → "Use Postgres", but "v0.1" and "iOS app" stay).
+ */
 export function displayName(e: Entity): string {
-  const [first, second] = e.name;
-  if (
-    !first ||
-    first === first.toUpperCase() ||
-    (second && second === second.toUpperCase() && /[a-z]/i.test(second))
-  )
-    return e.name;
-  return first.toUpperCase() + e.name.slice(1);
+  const first = e.name.split(/\s/, 1)[0] ?? "";
+  if (!/^[a-z]+$/.test(first)) return e.name;
+  return e.name[0]!.toUpperCase() + e.name.slice(1);
 }
 
 const VERBS: Record<RelationType, { out: string; in: string }> = {

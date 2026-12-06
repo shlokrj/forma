@@ -118,6 +118,10 @@ describe("timeline", () => {
       ["2026-11-20", ["Database", "Users can reset a forgotten password"]],
       ["2026-11-10", []],
     ]);
+    expect(t.events[0]!.items.map((i) => [i.item.text, i.mentions.map((m) => m.name)])).toEqual([
+      ["Finished session storage in Postgres.", ["Database"]],
+      ["Started on password reset.", ["Users can reset a forgotten password"]],
+    ]);
   });
 });
 
@@ -139,5 +143,6 @@ describe("displayName", () => {
     expect(displayName(e)).toBe("Use Postgres");
     expect(displayName({ ...e, name: "iOS app" })).toBe("iOS app");
     expect(displayName({ ...e, name: "API server" })).toBe("API server");
+    expect(displayName({ ...e, name: "v0.1: private alpha" })).toBe("v0.1: private alpha");
   });
 });

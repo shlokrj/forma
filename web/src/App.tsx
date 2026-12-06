@@ -4,6 +4,7 @@ import { clearDocCache, DocPanel } from "./components/DocPanel";
 import { ArchitectureView } from "./components/ArchitectureView";
 import { cx, DocMapView } from "./components/DocMapView";
 import { FeaturesView } from "./components/FeaturesView";
+import { TimelineView } from "./components/TimelineView";
 import { TopBar } from "./components/TopBar";
 import { indexModel } from "./model";
 import { formatHash, parseHash, type Route } from "./route";
@@ -150,6 +151,8 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
           <FeaturesView {...viewProps} ix={ix} />
         ) : route.view === "architecture" ? (
           <ArchitectureView {...viewProps} ix={ix} submitNonce={submitNonce} />
+        ) : route.view === "timeline" ? (
+          <TimelineView {...viewProps} ix={ix} submitNonce={submitNonce} />
         ) : (
           <DocMapView {...viewProps} submitNonce={submitNonce} />
         )}

@@ -1,0 +1,239 @@
+import { useEffect, useMemo, useRef } from "react";
+import type { Entity } from "../api";
+import { ENTITY_COLORS } from "../kinds";
+import { displayName, timeline, type ModelIndex } from "../model";
+import { viewForEntity, type Route } from "../route";
+import { cx, reduceMotion } from "./DocMapView";
+import { EntityDetails } from "./EntityDetails";
+import { SourceLink } from "./SourceLink";
+import { ProgressBar, StatusBadge } from "./StatusBadge";
+
+interface Props {
+  ix: ModelIndex;
+  route: Route;
+  navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
+  query: string;
+  submitNonce: number;
+  onMatchCount: (n: number | null) => void;
+}
+
+const TIMELINE_TYPES = new Set(["milestone", "task", "event"]);
+
+export function TimelineView({ ix, route, navigate, query, submitNonce, onMatchCount }: Props) {
+  const t = useMemo(() => timeline(ix), [ix]);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const selected = route.entity && ix.byId.get(route.entity);
+  const selectedEntity = selected && TIMELINE_TYPES.has(selected.type) ? selected : undefined;
+
+  // Milestones grouped by the roadmap doc they come from.
+  const roadmaps = useMemo(() => {
+    const m = new Map<string, typeof t.milestones>();
+    for (const ms of t.milestones) {
+      const path = ms.milestone.sources[0]!.anchor.path;
+      m.set(path, [...(m.get(path) ?? []), ms]);
+    }
+    return [...m.entries()];
+  }, [t]);
+
+  // Search: tasks by name, progress bullets by text.
+  const q = query.trim().toLowerCase();
+  const matches = useMemo(() => {
+    if (!q) return null;
+    const ids: string[] = [];
+    for (const ms of t.milestones)
+      for (const { task } of ms.tasks) if (task.name.toLowerCase().includes(q)) ids.push(task.id);
+    for (const ev of t.events)
+      if (ev.event.items.some((i) => i.text.toLowerCase().includes(q))) ids.push(ev.event.id);
+    return ids;
+  }, [q, t]);
+  const matchSet = useMemo(() => (matches ? new Set(matches) : null), [matches]);
+  useEffect(() => onMatchCount(matches ? matches.length : null), [matches, onMatchCount]);
+
+  const firstSubmit = useRef(submitNonce);
+  useEffect(() => {
+    if (submitNonce === firstSubmit.current) return;
+    const first = matches?.[0];
+    if (first) navigate({ entity: first }, { replace: true });
+    // Only new submissions trigger this; matches are read at that moment.
+  }, [submitNonce]);
+
+  // Bring the selected item into view when it was opened from elsewhere.
+  useEffect(() => {
+    if (!selectedEntity) return;
+    const el = rootRef.current?.querySelector(`[data-entity="${CSS.escape(selectedEntity.id)}"]`);
+    el?.scrollIntoView({
+      block: "nearest",
+      inline: "nearest",
+      behavior: reduceMotion() ? "auto" : "smooth",
+    });
+  }, [selectedEntity]);
+
+  const openSource = (doc: string, line: number) => navigate({ doc, line });
+  const select = (id: string) => navigate({ entity: id }, { replace: true });
+  const openEntity = (e: Entity) => {
+    if (TIMELINE_TYPES.has(e.type)) return select(e.id);
+    const view = viewForEntity(e.type);
+    if (view) navigate({ view, entity: e.id });
+    else if (e.type === "requirement") {
+      const feature = ix.out.get(e.id)?.find((r) => r.type === "part_of")?.target;
+      if (feature) navigate({ view: "features", entity: feature });
+    }
+  };
+  const itemClass = (id: string) =>
+    cx(
+      id === selectedEntity?.id && "is-selected",
+      matchSet && (matchSet.has(id) ? "is-match" : "is-dim"),
+    );
+
+  if (t.milestones.length === 0 && t.events.length === 0) {
+    return (
+      <main className="view-empty">
+        <h1>No timeline found yet</h1>
+        <p>
+          Forma reads milestones from roadmap and plan docs (headings like "v0.2" or "Phase 1" with
+          checkboxes under them) and dated entries from progress logs and changelogs (headings like
+          "2026-11-20" or "1.2.0").
+        </p>
+      </main>
+    );
+  }
+
+  return (
+    <div className="split timeline-split">
+      <main className="tl" ref={rootRef} aria-label="Timeline">
+        {roadmaps.map(([path, milestones]) => (
+          <section key={path} className="tl-section" aria-label={`Roadmap in ${path}`}>
+            <header className="tl-head">
+              <h1>Roadmap</h1>
+              <button
+                type="button"
+                className="inline-link"
+                onClick={() => navigate({ doc: path, line: null })}
+              >
+                {path}
+              </button>
+            </header>
+            <ol className="tl-track">
+              {milestones.map(({ milestone: m, tasks }) => (
+                <li
+                  key={m.id}
+                  className={cx("tl-milestone", `tl-${m.status}`, itemClass(m.id))}
+                  data-entity={m.id}
+                  style={
+                    {
+                      "--done": m.progress
+                        ? `${(m.progress.done / Math.max(1, m.progress.total)) * 100}%`
+                        : "0%",
+                    } as React.CSSProperties
+                  }
+                >
+                  <span className="tl-marker" aria-hidden="true" />
+                  <button type="button" className="tl-title" onClick={() => select(m.id)}>
+                    {displayName(m)}
+                  </button>
+                  <div className="tl-status">
+                    <StatusBadge status={m.status} />
+                    <SourceLink anchor={m.sources[0]!.anchor} onOpen={openSource} />
+                  </div>
+                  {m.progress && (
+                    <ProgressBar done={m.progress.done} total={m.progress.total} label="done" />
+                  )}
+                  <ul className="tl-tasks">
+                    {tasks.map(({ task, tracks }) => (
+                      <li
+                        key={task.id}
+                        className={cx("tl-task", `req-${task.status}`, itemClass(task.id))}
+                        data-entity={task.id}
+                      >
+                        <span className="req-check" aria-hidden="true" />
+                        <div className="tl-task-body">
+                          <button
+                            type="button"
+                            className="tl-task-name"
+                            onClick={() => select(task.id)}
+                          >
+                            <span className="sr-only">
+                              {task.status === "done" ? "Done: " : "Not done: "}
+                            </span>
+                            {task.name}
+                          </button>
+                          {tracks.length > 0 && (
+                            <span className="req-trace">
+                              {tracks.map((e) => (
+                                <EntityChip key={e.id} entity={e} onOpen={openEntity} />
+                              ))}
+                            </span>
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))}
+
+        {t.events.length > 0 && (
+          <section className="tl-section" aria-labelledby="tl-log">
+            <header className="tl-head">
+              <h1 id="tl-log">Progress log</h1>
+              <span className="muted">Newest first</span>
+            </header>
+            <ol className="tl-log">
+              {t.events.map(({ event, items }) => (
+                <li
+                  key={event.id}
+                  className={cx("tl-entry", itemClass(event.id))}
+                  data-entity={event.id}
+                >
+                  <button type="button" className="tl-date" onClick={() => select(event.id)}>
+                    {event.attrs.date ?? event.attrs.version ?? event.name}
+                  </button>
+                  <ul>
+                    {items.map(({ item, mentions }, i) => (
+                      <li key={i}>
+                        <span>{item.text}</span>{" "}
+                        {mentions.map((e) => (
+                          <EntityChip key={e.id} entity={e} onOpen={openEntity} />
+                        ))}{" "}
+                        <SourceLink anchor={item.anchor} onOpen={openSource} />
+                      </li>
+                    ))}
+                    {items.length === 0 && (
+                      <li className="muted">
+                        No bullet points.{" "}
+                        <SourceLink anchor={event.sources[0]!.anchor} onOpen={openSource} />
+                      </li>
+                    )}
+                  </ul>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+      </main>
+
+      {selectedEntity && (
+        <aside className="tl-details" aria-label="Details">
+          <EntityDetails
+            ix={ix}
+            entity={selectedEntity}
+            onEntity={openEntity}
+            onSource={openSource}
+            onClose={() => navigate({ entity: null }, { replace: true })}
+          />
+        </aside>
+      )}
+    </div>
+  );
+}
+
+function EntityChip({ entity, onOpen }: { entity: Entity; onOpen: (e: Entity) => void }) {
+  return (
+    <button type="button" className="chip entity-chip" onClick={() => onOpen(entity)}>
+      <span className="rail-swatch" style={{ background: ENTITY_COLORS[entity.type] }} />
+      {displayName(entity)}
+    </button>
+  );
+}

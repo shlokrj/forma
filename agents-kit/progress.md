@@ -4,12 +4,18 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 2: project model**, in progress.
+**Phase 3: feature workspace**, next. Phase 2 is done.
 
 ## Log
 
 ### 2026-12-06
 
+- Phase 2 exit criteria met: in `forma serve`, clicking "Authentication" in the features view shows everything the docs say about it, each line linked to its source. The features view is a first version of the phase 3 feature workspace.
+- Timeline view in the web app (`web/src/components/TimelineView.tsx`):
+  - Roadmap milestones are columns along a rail, in roadmap order and grouped by roadmap doc. The rail and its markers show each milestone's status and how much of it is done. Each column lists its tasks with their checkbox state and the features or requirements they track.
+  - Below it, the progress log runs newest first. Each bullet shows the entities it mentions as chips, plus its source line.
+  - Selecting a milestone, task or entry opens its details (planned in, tracks, mentions, sources). Chips for features and components open them in their own views, and a requirement opens its feature.
+  - Search matches task names and progress bullets.
 - Architecture view in the web app (`web/src/components/ArchitectureView.tsx`, `web/src/archGraph.ts`):
   - A canvas of components, design components and decisions, plus the features that point at them, laid out left to right. Line styles tell the relations apart: solid for "uses", dashed for "designed in", dotted for "decided by". Entities with no relations sit below the map.
   - Selecting or hovering an entity marks everything a change to it would affect with the highlighter, keeps what it relies on visible and dims the rest. Impact follows `depends_on`, `designed_in` and `decided_by`, so changing ADR 001 reaches Database, API server and Web app.

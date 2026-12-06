@@ -27,7 +27,7 @@ Phases build on each other. Each phase should ship something usable on its own.
 - [x] Cross-document entity resolution (same feature across many files)
 - [x] Typed project model with sources and confidence on every node and edge
 - [x] Architecture view and dependency graph view
-- [ ] Timeline view from roadmaps and progress files
+- [x] Timeline view from roadmaps and progress files
 
 **Exit:** Click "Authentication" and see everything the docs say about it.
 
