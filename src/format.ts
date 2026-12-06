@@ -1,4 +1,5 @@
 import { styleText } from "node:util";
+import { DOC_KIND_LABELS } from "./classify/classify.js";
 import type { Section } from "./parse/types.js";
 import type { ScanResult } from "./scan.js";
 
@@ -26,9 +27,19 @@ export function formatScan(result: ScanResult, options: FormatOptions = {}): str
       ? `${src.url}${src.ref ? `#${src.ref}` : ""}${src.commit ? ` @ ${src.commit.slice(0, 7)}` : ""}`
       : src.root;
   const totalLines = result.docs.reduce((n, d) => n + d.lineCount, 0);
+  const kindCounts = new Map<string, number>();
+  for (const d of result.docs) {
+    const label = DOC_KIND_LABELS[d.classification.kind];
+    kindCounts.set(label, (kindCounts.get(label) ?? 0) + 1);
+  }
+  const kinds = [...kindCounts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([k, n]) => `${n} ${k}`)
+    .join(", ");
   out.push(
     `${s("bold", "forma")} ${s("dim", "·")} ${where}`,
     s("dim", `${plural(result.docs.length, "doc")}, ${plural(totalLines, "line")}`),
+    ...(kinds ? [s("dim", kinds)] : []),
     "",
   );
 
@@ -54,7 +65,9 @@ export function formatScan(result: ScanResult, options: FormatOptions = {}): str
       doc.codeBlocks.length ? plural(doc.codeBlocks.length, "code block") : null,
       doc.tables.length ? plural(doc.tables.length, "table") : null,
     ].filter(Boolean);
-    out.push(`${s(["bold", "cyan"], doc.path)}  ${doc.title}`);
+    out.push(
+      `${s(["bold", "cyan"], doc.path)}  ${s("magenta", `[${DOC_KIND_LABELS[doc.classification.kind]}]`)}  ${doc.title}`,
+    );
     out.push(`  ${s("dim", stats.join(" · "))}`);
     if (doc.frontmatter)
       out.push(`  ${s("dim", `front matter: ${Object.keys(doc.frontmatter).join(", ")}`)}`);

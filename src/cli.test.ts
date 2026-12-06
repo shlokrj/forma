@@ -45,9 +45,9 @@ describe("cli", () => {
     const { code, stdout } = await capture([root, "--no-color"]);
     expect(code).toBe(0);
     expect(stdout).toContain("2 docs, 14 lines");
-    expect(stdout).toContain("README.md  Demo");
+    expect(stdout).toContain("README.md  [readme]  Demo");
     expect(stdout).toContain("tasks 1/2");
-    expect(stdout).toContain("docs/spec.md  Spec");
+    expect(stdout).toContain("docs/spec.md  [spec]  Spec");
     expect(stdout).toContain("### Deep");
     expect(stdout).toContain("1 broken internal link");
     expect(stdout).toContain("README.md:3  → docs/gone.md");

@@ -4,9 +4,13 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 0: foundations** is done. Next: **phase 1, doc map** (classify docs, graph of doc links, web canvas).
+**Phase 1: doc map**, in progress.
 
 ## Log
+
+### 2026-12-05
+
+- Doc classification (`src/classify/classify.ts`): rule-based, no LLM. Kinds: readme, spec, plan, roadmap, architecture, design-system, progress, adr, agent-instructions, changelog, guide, other. Signals: exact file names, name words, folders (`adr/`, `specs/`, `.kiro/specs/`, `.cursor/rules/`, `.claude/`), and content (ADR headings, milestone/phase headings, dated entries, requirement headings, diagram blocks, design tokens and hex colors, task density). Front matter `kind`, `type` or `forma.kind` overrides the rules. Every result has a confidence and the reasons behind it. The cli shows each doc's kind and a count per kind.
 
 ### 2026-12-03
 

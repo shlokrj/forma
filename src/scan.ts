@@ -2,6 +2,7 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 import { ingest, type SourceInfo } from "./ingest/index.js";
 import type { GithubIngestOptions } from "./ingest/github.js";
+import { classifyDoc, type Classification } from "./classify/classify.js";
 import { parseMarkdown } from "./parse/markdown.js";
 import type { DocLink, ParsedDoc } from "./parse/types.js";
 
@@ -10,10 +11,14 @@ export interface BrokenLink {
   link: DocLink;
 }
 
+export interface ScannedDoc extends ParsedDoc {
+  classification: Classification;
+}
+
 export interface ScanResult {
   source: SourceInfo;
   root: string;
-  docs: ParsedDoc[];
+  docs: ScannedDoc[];
   /** Internal links whose target does not exist under the root. */
   brokenLinks: BrokenLink[];
   skipped: { path: string; reason: string }[];
@@ -28,7 +33,10 @@ export type ScanOptions = GithubIngestOptions & {
 export async function scan(input: string, options: ScanOptions = {}): Promise<ScanResult> {
   const ingested = await ingest(input, options);
   try {
-    const docs = ingested.docs.map((d) => parseMarkdown(d.path, d.content));
+    const docs: ScannedDoc[] = ingested.docs.map((d) => {
+      const parsed = parseMarkdown(d.path, d.content);
+      return { ...parsed, classification: classifyDoc(parsed, d.content) };
+    });
 
     const exists = new Map<string, Promise<boolean>>();
     const check = (rel: string) => {
