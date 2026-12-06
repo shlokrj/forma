@@ -12,6 +12,17 @@ export type {
   MissingNode,
 } from "../../src/graph/docgraph";
 export type { Section, SourceAnchor } from "../../src/parse/types";
+export type {
+  Entity,
+  EntitySource,
+  EntityType,
+  EventItem,
+  Fact,
+  ProjectModel,
+  Relation,
+  RelationType,
+  WorkStatus,
+} from "../../src/model/types";
 export type { SourceInfo } from "../../src/ingest/types";
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {

@@ -1,0 +1,105 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { beforeAll, describe, expect, it } from "vitest";
+import { scan } from "../../src/scan";
+import { featureWorkspace, impact, indexModel, timeline, type ModelIndex } from "./model";
+
+let ix: ModelIndex;
+
+beforeAll(async () => {
+  const root = path.join(
+    path.dirname(fileURLToPath(import.meta.url)),
+    "../../test/fixtures/medium",
+  );
+  ix = indexModel((await scan(root)).model);
+});
+
+describe("featureWorkspace", () => {
+  it("gathers everything the docs say about authentication", () => {
+    const ws = featureWorkspace(ix, "feature:authentication")!;
+    expect(ws.feature.progress).toEqual({ done: 3, total: 5 });
+    expect(ws.requirements.map((r) => [r.requirement.name, r.requirement.status])).toEqual([
+      ["Users can sign in with email and password", "done"],
+      ["Passwords are hashed with argon2", "done"],
+      ["Sessions are stored server-side", "done"],
+      ["Users can reset a forgotten password", "open"],
+      ["Rate-limit failed sign-in attempts", "open"],
+    ]);
+
+    const reset = ws.requirements[3]!;
+    expect(reset.tasks.map((t) => [t.task.name, t.milestone?.name])).toEqual([
+      ["Password reset", "v0.1: private alpha"],
+    ]);
+    expect(reset.mentionedIn.map((e) => e.name)).toEqual(["2026-11-20"]);
+
+    expect(ws.tasks.map((t) => t.task.name)).toEqual(["Authentication (sign in, sessions)"]);
+    expect(ws.milestones.map((m) => m.name)).toEqual(["v0.1: private alpha"]);
+    expect(ws.designs.map((d) => d.name)).toEqual(["Login form"]);
+    expect(ws.events.map((e) => [e.event.name, e.items.map((i) => i.text)])).toEqual([
+      ["2026-11-20", ["Started on password reset."]],
+    ]);
+    expect(ws.docs.sort()).toEqual([
+      "docs/design-system.md",
+      "docs/progress.md",
+      "docs/roadmap.md",
+      "docs/spec.md",
+    ]);
+  });
+
+  it("shows components a feature depends on, with the decisions behind them", () => {
+    const ws = featureWorkspace(ix, "feature:notifications")!;
+    expect(ws.components.map((c) => [c.component.name, c.evidence])).toEqual([
+      ["Job queue", 'link "job queue"'],
+    ]);
+    expect(ws.tasks.map((t) => t.task.name)).toEqual(["Email notifications"]);
+  });
+
+  it("returns null for unknown ids and non-features", () => {
+    expect(featureWorkspace(ix, "feature:nope")).toBeNull();
+    expect(featureWorkspace(ix, "component:database")).toBeNull();
+  });
+});
+
+describe("impact", () => {
+  it("finds everything that would be affected by changing the database", () => {
+    const { dependents, dependencies } = impact(ix, "component:database");
+    expect(dependents.map((r) => [r.entity.name, r.depth])).toEqual([
+      ["API server", 1],
+      ["Web app", 2],
+    ]);
+    expect(dependencies).toEqual([]);
+  });
+
+  it("follows dependencies the other way", () => {
+    const { dependencies } = impact(ix, "feature:notifications");
+    expect(dependencies.map((r) => [r.entity.name, r.depth])).toEqual([
+      ["Job queue", 1],
+      ["Mailer", 2],
+    ]);
+  });
+});
+
+describe("timeline", () => {
+  it("orders milestones and lists their tasks with what they track", () => {
+    const t = timeline(ix);
+    expect(t.milestones.map((m) => [m.milestone.name, m.tasks.length])).toEqual([
+      ["v0.1: private alpha", 3],
+      ["v0.2: beta", 3],
+      ["v1.0", 1],
+    ]);
+    const first = t.milestones[0]!.tasks.map((x) => [x.task.name, x.tracks.map((e) => e.name)]);
+    expect(first).toEqual([
+      ["Authentication (sign in, sessions)", ["Authentication"]],
+      ["Basic tasks", ["Tasks"]],
+      ["Password reset", ["Users can reset a forgotten password"]],
+    ]);
+  });
+
+  it("lists progress entries newest first with what they mention", () => {
+    const t = timeline(ix);
+    expect(t.events.map((e) => [e.event.attrs.date, e.mentions.map((m) => m.name)])).toEqual([
+      ["2026-11-20", ["Database", "Users can reset a forgotten password"]],
+      ["2026-11-10", []],
+    ]);
+  });
+});

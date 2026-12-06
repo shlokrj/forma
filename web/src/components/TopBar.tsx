@@ -1,7 +1,11 @@
 import type { ScanPayload } from "../api";
+import type { View } from "../route";
 
 interface Props {
   scan: ScanPayload;
+  view: View;
+  onView: (view: View) => void;
+  featureCount: number;
   query: string;
   onQuery: (q: string) => void;
   onSubmitQuery: () => void;
@@ -23,8 +27,16 @@ function sourceName(scan: ScanPayload): { name: string; detail: string } {
   return { name: parts[parts.length - 1] ?? s.root, detail: s.root };
 }
 
+const TABS: { view: View; label: string; placeholder: string }[] = [
+  { view: "docs", label: "Docs", placeholder: "Find a doc by title or path" },
+  { view: "features", label: "Features", placeholder: "Find a feature" },
+];
+
 export function TopBar({
   scan,
+  view,
+  onView,
+  featureCount,
   query,
   onQuery,
   onSubmitQuery,
@@ -47,6 +59,22 @@ export function TopBar({
           {scan.docs.length} docs, {docEdges} connections
         </span>
       </div>
+      <nav className="tabs" aria-label="Views">
+        {TABS.map((t) => (
+          <button
+            key={t.view}
+            type="button"
+            className="tab"
+            aria-current={t.view === view ? "page" : undefined}
+            onClick={() => onView(t.view)}
+          >
+            {t.label}
+            {t.view === "features" && featureCount > 0 && (
+              <span className="tab-count">{featureCount}</span>
+            )}
+          </button>
+        ))}
+      </nav>
       <form
         className="topbar-search"
         role="search"
@@ -56,12 +84,12 @@ export function TopBar({
         }}
       >
         <label htmlFor="search" className="sr-only">
-          Find a doc
+          {TABS.find((t) => t.view === view)?.placeholder ?? "Search"}
         </label>
         <input
           id="search"
           type="search"
-          placeholder="Find a doc by title or path"
+          placeholder={TABS.find((t) => t.view === view)?.placeholder ?? "Search"}
           value={query}
           onChange={(e) => onQuery(e.target.value)}
           autoComplete="off"

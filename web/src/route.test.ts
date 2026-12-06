@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { EMPTY_ROUTE, formatHash, parseHash } from "./route";
+
+describe("route", () => {
+  it("round-trips every field", () => {
+    const r = {
+      view: "features" as const,
+      doc: "docs/my spec.md",
+      line: 14,
+      entity: "feature:auth",
+    };
+    expect(parseHash(formatHash(r))).toEqual(r);
+    expect(formatHash(r)).toBe("#/features?entity=feature%3Aauth&doc=docs%2Fmy+spec.md&line=14");
+  });
+
+  it("reads phase 1 links", () => {
+    expect(parseHash("#doc=docs%2Fspec.md")).toEqual({ ...EMPTY_ROUTE, doc: "docs/spec.md" });
+  });
+
+  it("falls back to the doc map for anything unknown", () => {
+    expect(parseHash("")).toEqual(EMPTY_ROUTE);
+    expect(parseHash("#/nope")).toEqual(EMPTY_ROUTE);
+    expect(parseHash("#/timeline?line=abc")).toEqual({ ...EMPTY_ROUTE, view: "timeline" });
+  });
+
+  it("drops a line without a doc", () => {
+    expect(formatHash({ ...EMPTY_ROUTE, line: 3 })).toBe("#/docs");
+  });
+});

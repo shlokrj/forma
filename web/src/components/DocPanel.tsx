@@ -8,6 +8,8 @@ import { Markdown } from "./Markdown";
 interface Props {
   scan: ScanPayload;
   docId: string;
+  /** Source line to scroll to and mark. */
+  line?: number | null;
   onNavigate: (docId: string) => void;
   onClose: () => void;
 }
@@ -50,7 +52,7 @@ function formatValue(v: unknown): string {
   return String(v);
 }
 
-export function DocPanel({ scan, docId, onNavigate, onClose }: Props) {
+export function DocPanel({ scan, docId, line = null, onNavigate, onClose }: Props) {
   const [state, setState] = useState<
     | { status: "loading" }
     | { status: "ready"; data: DocPayload }
@@ -87,6 +89,24 @@ export function DocPanel({ scan, docId, onNavigate, onClose }: Props) {
       bodyRef.current?.querySelector(`#${CSS.escape(id)}`)?.scrollIntoView({ block: "start" });
     });
   }, [state]);
+
+  // Scroll to a source line ("spec.md:14") and mark the block it belongs to.
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (state.status !== "ready" || !body) return;
+    body.querySelectorAll(".is-flash").forEach((el) => el.classList.remove("is-flash"));
+    if (!line) return;
+    let target: Element | null = null;
+    for (const el of body.querySelectorAll<HTMLElement>(".prose [data-line]")) {
+      if (Number(el.dataset.line) <= line) target = el;
+      else break;
+    }
+    if (!target) return;
+    target.classList.add("is-flash");
+    requestAnimationFrame(() =>
+      target!.scrollIntoView({ block: "center", behavior: reduceMotion() ? "auto" : "smooth" }),
+    );
+  }, [state, line]);
 
   const outgoing = scan.graph.edges.filter((e) => e.source === docId);
   const incoming = scan.graph.edges.filter((e) => e.target === docId);

@@ -1,0 +1,389 @@
+import { useEffect, useMemo } from "react";
+import type { Entity, ScanPayload } from "../api";
+import { ENTITY_COLORS, ENTITY_LABELS } from "../kinds";
+import { featureWorkspace, type ModelIndex, type TrackedTask } from "../model";
+import type { Route } from "../route";
+import { SourceLink } from "./SourceLink";
+import { ProgressBar, StatusBadge } from "./StatusBadge";
+
+interface Props {
+  scan: ScanPayload;
+  ix: ModelIndex;
+  route: Route;
+  navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
+  query: string;
+  onMatchCount: (n: number | null) => void;
+}
+
+/** Features below this confidence are probably narrative sections, not features. */
+const SURE = 0.6;
+
+export function FeaturesView({ ix, route, navigate, query, onMatchCount }: Props) {
+  const features = useMemo(() => ix.model.entities.filter((e) => e.type === "feature"), [ix]);
+  const q = query.trim().toLowerCase();
+  const shown = useMemo(
+    () =>
+      q
+        ? features.filter(
+            (f) =>
+              f.name.toLowerCase().includes(q) ||
+              f.aliases.some((a) => a.toLowerCase().includes(q)),
+          )
+        : features,
+    [features, q],
+  );
+  useEffect(() => onMatchCount(q ? shown.length : null), [q, shown.length, onMatchCount]);
+
+  const sure = shown.filter((f) => f.confidence >= SURE);
+  const possible = shown.filter((f) => f.confidence < SURE);
+  const selectedId = route.entity?.startsWith("feature:")
+    ? route.entity
+    : (sure[0] ?? possible[0])?.id;
+  const ws = selectedId ? featureWorkspace(ix, selectedId) : null;
+
+  const openSource = (doc: string, line: number) => navigate({ doc, line });
+  const openEntity = (e: Entity) => {
+    if (e.type === "feature") navigate({ view: "features", entity: e.id });
+    else if (e.type === "milestone" || e.type === "task" || e.type === "event")
+      navigate({ view: "timeline", entity: e.id });
+    else if (e.type === "component" || e.type === "ui-component" || e.type === "decision")
+      navigate({ view: "architecture", entity: e.id });
+    else openSource(e.sources[0]!.anchor.path, e.sources[0]!.anchor.startLine);
+  };
+
+  if (features.length === 0) {
+    return (
+      <main className="view-empty">
+        <h1>No features found yet</h1>
+        <p>
+          Forma reads features from spec docs: each section of a spec becomes a feature, and its
+          checkboxes or bullets under a "Requirements" heading become its requirements. Add a spec,
+          or set <code>kind: spec</code> in a doc's front matter.
+        </p>
+      </main>
+    );
+  }
+
+  const item = (f: Entity) => (
+    <li key={f.id}>
+      <button
+        type="button"
+        className="entity-item"
+        aria-current={f.id === selectedId ? "true" : undefined}
+        onClick={() => navigate({ entity: f.id })}
+      >
+        <span className="entity-item-name">{f.name}</span>
+        {f.progress ? (
+          <span className="entity-item-meta">
+            <span className="mini-bar" aria-hidden="true">
+              <span style={{ width: `${(f.progress.done / f.progress.total) * 100}%` }} />
+            </span>
+            {f.progress.done}/{f.progress.total}
+          </span>
+        ) : null}
+      </button>
+    </li>
+  );
+
+  return (
+    <div className="split">
+      <nav className="entity-list" aria-label="Features">
+        <h2>Features</h2>
+        {sure.length ? <ul>{sure.map(item)}</ul> : <p className="muted">None match.</p>}
+        {possible.length > 0 && (
+          <>
+            <h2>Possible features</h2>
+            <p className="entity-list-note">
+              Spec sections with no requirements that no other doc points to.
+            </p>
+            <ul>{possible.map(item)}</ul>
+          </>
+        )}
+      </nav>
+      <main className="entity-main" aria-label="Feature">
+        {ws ? (
+          <article className="ws">
+            <header className="ws-head">
+              <span className="ws-tab" style={{ background: ENTITY_COLORS.feature }}>
+                feature
+              </span>
+              <div className="ws-titlerow">
+                <h1>{ws.feature.name}</h1>
+                <StatusBadge status={ws.feature.status} />
+              </div>
+              {ws.feature.progress && (
+                <ProgressBar
+                  done={ws.feature.progress.done}
+                  total={ws.feature.progress.total}
+                  label={ws.requirements.length ? "requirements done" : "tasks done"}
+                />
+              )}
+              <p className="ws-meta">
+                {ws.feature.aliases.length > 0 && (
+                  <>Also called {ws.feature.aliases.join(", ")}. </>
+                )}
+                Described in {ws.docs.length} {ws.docs.length === 1 ? "doc" : "docs"}:{" "}
+                {ws.docs.map((d, i) => (
+                  <span key={d}>
+                    {i > 0 && ", "}
+                    <button
+                      type="button"
+                      className="inline-link"
+                      onClick={() => navigate({ doc: d, line: null })}
+                    >
+                      {d}
+                    </button>
+                  </span>
+                ))}
+                {ws.feature.confidence < SURE && (
+                  <>
+                    {" "}
+                    This may not be a feature: it has no requirements and no other doc mentions it.
+                  </>
+                )}
+              </p>
+            </header>
+
+            <div className="ws-grid">
+              <div className="ws-col">
+                <section className="ws-section" aria-labelledby="ws-req">
+                  <h2 id="ws-req">Requirements</h2>
+                  {ws.requirements.length === 0 ? (
+                    <p className="muted">
+                      No requirements found. Forma reads checkboxes, and bullets under a heading
+                      like "Requirements" or "Acceptance criteria".
+                    </p>
+                  ) : (
+                    <ul className="req-list">
+                      {ws.requirements.map(({ requirement, tasks, mentionedIn }) => (
+                        <li key={requirement.id} className={`req req-${requirement.status}`}>
+                          <span className="req-check" aria-hidden="true" />
+                          <div className="req-body">
+                            <p className="req-text">
+                              <span className="sr-only">
+                                {requirement.status === "done"
+                                  ? "Done: "
+                                  : requirement.status === "open"
+                                    ? "Not done: "
+                                    : ""}
+                              </span>
+                              {requirement.name}
+                            </p>
+                            {(tasks.length > 0 || mentionedIn.length > 0) && (
+                              <p className="req-trace">
+                                {tasks.map((t) => (
+                                  <TaskTrace key={t.task.id} t={t} onEntity={openEntity} />
+                                ))}
+                                {mentionedIn.map((e) => (
+                                  <button
+                                    key={e.id}
+                                    type="button"
+                                    className="chip"
+                                    onClick={() => openEntity(e)}
+                                  >
+                                    Mentioned {e.attrs.date ?? e.name}
+                                  </button>
+                                ))}
+                              </p>
+                            )}
+                          </div>
+                          <SourceLink anchor={requirement.sources[0]!.anchor} onOpen={openSource} />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+
+                {ws.feature.facts.length > 0 && (
+                  <section className="ws-section" aria-labelledby="ws-facts">
+                    <h2 id="ws-facts">What the docs state</h2>
+                    <table className="facts">
+                      <tbody>
+                        {ws.feature.facts.map((f, i) => (
+                          <tr key={i}>
+                            <th scope="row">{f.key}</th>
+                            <td>{f.value}</td>
+                            <td className="facts-src">
+                              <SourceLink anchor={f.anchor} onOpen={openSource} />
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </section>
+                )}
+
+                {ws.events.length > 0 && (
+                  <section className="ws-section" aria-labelledby="ws-log">
+                    <h2 id="ws-log">Progress log</h2>
+                    <ol className="log">
+                      {ws.events.map(({ event, items }) => (
+                        <li key={event.id}>
+                          <span className="log-date">{event.attrs.date ?? event.name}</span>
+                          <ul>
+                            {(items.length ? items : event.items.slice(0, 1)).map((it, i) => (
+                              <li key={i}>
+                                {it.text} <SourceLink anchor={it.anchor} onOpen={openSource} />
+                              </li>
+                            ))}
+                          </ul>
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
+                )}
+
+                <section className="ws-section" aria-labelledby="ws-src">
+                  <h2 id="ws-src">Where this comes from</h2>
+                  <ul className="src-list">
+                    {ws.feature.sources.map((s, i) => (
+                      <li key={i}>
+                        <SourceLink anchor={s.anchor} onOpen={openSource} /> {s.evidence}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              </div>
+
+              <aside className="ws-rail">
+                <RailGroup title="Design" empty="No design linked or mentioned.">
+                  {ws.designs.map((d) => (
+                    <div key={d.id} className="design-card">
+                      <button type="button" className="rail-entity" onClick={() => openEntity(d)}>
+                        <span
+                          className="rail-swatch"
+                          style={{ background: ENTITY_COLORS[d.type] }}
+                        />
+                        {d.name}
+                      </button>
+                      {d.items.length > 0 && (
+                        <ul className="design-items">
+                          {d.items.slice(0, 8).map((it, i) => (
+                            <li key={i}>{it.text}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  ))}
+                </RailGroup>
+                <RailGroup title="Depends on" empty="No components linked or mentioned.">
+                  {ws.components.map(({ component, decisions }) => (
+                    <div key={component.id}>
+                      <button
+                        type="button"
+                        className="rail-entity"
+                        onClick={() => openEntity(component)}
+                      >
+                        <span
+                          className="rail-swatch"
+                          style={{ background: ENTITY_COLORS.component }}
+                        />
+                        {component.name}
+                      </button>
+                      {decisions.map((d) => (
+                        <button
+                          key={d.id}
+                          type="button"
+                          className="rail-sub"
+                          onClick={() => openEntity(d)}
+                        >
+                          Decided in {d.aliases.find((a) => /^ADR/i.test(a)) ?? "a decision"}:{" "}
+                          {d.name}
+                        </button>
+                      ))}
+                    </div>
+                  ))}
+                  {ws.decisions.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      className="rail-entity"
+                      onClick={() => openEntity(d)}
+                    >
+                      <span
+                        className="rail-swatch"
+                        style={{ background: ENTITY_COLORS.decision }}
+                      />
+                      {d.name}
+                    </button>
+                  ))}
+                </RailGroup>
+                <RailGroup title="Planned in" empty="Not on a roadmap yet.">
+                  {ws.milestones.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className="rail-entity"
+                      onClick={() => openEntity(m)}
+                    >
+                      <span
+                        className="rail-swatch"
+                        style={{ background: ENTITY_COLORS.milestone }}
+                      />
+                      <span>{m.name}</span>
+                      <StatusBadge status={m.status} />
+                    </button>
+                  ))}
+                  {ws.tasks
+                    .filter((t) => !t.milestone)
+                    .map((t) => (
+                      <TaskTrace key={t.task.id} t={t} onEntity={openEntity} />
+                    ))}
+                </RailGroup>
+                {ws.related.length > 0 && (
+                  <RailGroup title="Related" empty="">
+                    {ws.related.map((e) => (
+                      <button
+                        key={e.id}
+                        type="button"
+                        className="rail-entity"
+                        onClick={() => openEntity(e)}
+                      >
+                        <span
+                          className="rail-swatch"
+                          style={{ background: ENTITY_COLORS[e.type] }}
+                        />
+                        {e.name}
+                        <span className="muted"> {ENTITY_LABELS[e.type]}</span>
+                      </button>
+                    ))}
+                  </RailGroup>
+                )}
+              </aside>
+            </div>
+          </article>
+        ) : (
+          <p className="view-empty">Pick a feature.</p>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function TaskTrace({ t, onEntity }: { t: TrackedTask; onEntity: (e: Entity) => void }) {
+  const done = t.task.status === "done";
+  return (
+    <button type="button" className="chip" onClick={() => onEntity(t.task)}>
+      {done ? "Done" : "Planned"}: {t.task.name}
+      {t.milestone ? ` (${t.milestone.name})` : ""}
+    </button>
+  );
+}
+
+function RailGroup({
+  title,
+  empty,
+  children,
+}: {
+  title: string;
+  empty: string;
+  children: React.ReactNode;
+}) {
+  const has = Array.isArray(children) ? children.flat().some(Boolean) : Boolean(children);
+  return (
+    <section className="rail-group">
+      <h2>{title}</h2>
+      {has ? children : empty ? <p className="muted">{empty}</p> : null}
+    </section>
+  );
+}

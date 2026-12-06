@@ -1,5 +1,5 @@
 import { DOC_KIND_LABELS, DOC_KINDS } from "../../src/classify/classify";
-import type { DocKind } from "./api";
+import type { DocKind, EntityType, WorkStatus } from "./api";
 
 /** Folder-tab colors. Each passes 4.5:1 contrast with white tab text. */
 export const KIND_COLORS: Record<DocKind, string> = {
@@ -21,3 +21,34 @@ export const kindLabel = (kind: DocKind) => DOC_KIND_LABELS[kind];
 
 /** Kinds in display order. */
 export const KIND_ORDER: readonly DocKind[] = DOC_KINDS;
+
+/** Entity tabs reuse the doc-kind colors of the docs they come from. */
+export const ENTITY_COLORS: Record<EntityType, string> = {
+  feature: KIND_COLORS.spec,
+  requirement: KIND_COLORS.spec,
+  component: KIND_COLORS.architecture,
+  "ui-component": KIND_COLORS["design-system"],
+  decision: KIND_COLORS.adr,
+  milestone: KIND_COLORS.roadmap,
+  task: KIND_COLORS.plan,
+  event: KIND_COLORS.progress,
+};
+
+export const ENTITY_LABELS: Record<EntityType, string> = {
+  feature: "feature",
+  requirement: "requirement",
+  component: "component",
+  "ui-component": "design component",
+  decision: "decision",
+  milestone: "milestone",
+  task: "task",
+  event: "progress entry",
+};
+
+export const STATUS_LABELS: Record<WorkStatus, string> = {
+  done: "Done",
+  "in-progress": "In progress",
+  planned: "Planned",
+  open: "Not started",
+  unknown: "No status",
+};

@@ -1,36 +1,11 @@
-import {
-  Background,
-  BackgroundVariant,
-  Controls,
-  MarkerType,
-  ReactFlow,
-  useReactFlow,
-  type EdgeTypes,
-  type NodeTypes,
-} from "@xyflow/react";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { fetchScan, rescan, type DocKind, type ScanPayload } from "./api";
-import { DocCard } from "./components/DocCard";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { fetchScan, rescan, type ScanPayload } from "./api";
 import { clearDocCache, DocPanel } from "./components/DocPanel";
-import { FileChip } from "./components/FileChip";
-import { GroupLabel } from "./components/GroupLabel";
-import { Legend } from "./components/Legend";
-import { LinkEdge } from "./components/LinkEdge";
+import { cx, DocMapView } from "./components/DocMapView";
+import { FeaturesView } from "./components/FeaturesView";
 import { TopBar } from "./components/TopBar";
-import { layoutGraph, type FlowNode } from "./layout";
-
-const nodeTypes: NodeTypes = { doc: DocCard, file: FileChip, label: GroupLabel };
-const edgeTypes: EdgeTypes = { doc: LinkEdge };
-
-const readHash = () => {
-  const m = location.hash.match(/^#doc=(.+)$/);
-  return m?.[1] ? decodeURIComponent(m[1]) : null;
-};
-
-const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-const cx = (...c: (string | false | null | undefined)[]) =>
-  c.filter(Boolean).join(" ") || undefined;
+import { indexModel } from "./model";
+import { formatHash, parseHash, type Route } from "./route";
 
 export function App() {
   const [scan, setScan] = useState<ScanPayload | null>(null);
@@ -80,128 +55,56 @@ export function App() {
       </main>
     );
   }
-  return <DocMap scan={scan} onScan={setScan} />;
+  return <Shell scan={scan} onScan={setScan} />;
 }
 
-function DocMap({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) => void }) {
-  const rf = useReactFlow();
-  const [selected, setSelected] = useState<string | null>(readHash);
-  const [hovered, setHovered] = useState<string | null>(null);
+function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) => void }) {
+  const [route, setRoute] = useState<Route>(() => parseHash(location.hash));
+  const routeRef = useRef(route);
+  routeRef.current = route;
   const [query, setQuery] = useState("");
-  const [hiddenKinds, setHiddenKinds] = useState<ReadonlySet<DocKind>>(new Set());
-  const [showFiles, setShowFiles] = useState(false);
+  const [submitNonce, setSubmitNonce] = useState(0);
+  const [matchCount, setMatchCount] = useState<number | null>(null);
   const [rescanning, setRescanning] = useState(false);
   const [rescanError, setRescanError] = useState<string | null>(null);
+  const ix = useMemo(() => indexModel(scan.model), [scan]);
 
   useEffect(() => {
-    const onHash = () => setSelected(readHash());
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
+    const sync = () => setRoute(parseHash(location.hash));
+    window.addEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
+    return () => {
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
+    };
   }, []);
 
-  const layout = useMemo(
-    () => layoutGraph(scan.graph, { hiddenKinds, showFiles }),
-    [scan, hiddenKinds, showFiles],
-  );
-
-  const centerOn = useCallback(
-    (id: string) => {
-      const n = layout.nodes.find((x) => x.id === id);
-      if (!n) return;
-      rf.setCenter(n.position.x + (n.width ?? 0) / 2, n.position.y + (n.height ?? 0) / 2, {
-        zoom: Math.max(rf.getZoom(), 0.9),
-        duration: reduceMotion() ? 0 : 450,
-      });
-    },
-    [layout.nodes, rf],
-  );
-
-  const select = useCallback(
-    (id: string | null, opts: { center?: boolean } = {}) => {
-      const hash = id ? `#doc=${encodeURIComponent(id)}` : " ";
-      history.replaceState(null, "", hash === " " ? location.pathname : hash);
-      setSelected(id);
-      if (id && opts.center) centerOn(id);
-    },
-    [centerOn],
-  );
+  const navigate = useCallback((next: Partial<Route>, opts: { replace?: boolean } = {}) => {
+    const current = routeRef.current;
+    const switching = next.view !== undefined && next.view !== current.view;
+    const r: Route = {
+      ...current,
+      // A new view starts without the previous view's selection.
+      ...(switching ? { entity: null } : {}),
+      ...next,
+    };
+    const hash = formatHash(r);
+    if (hash === formatHash(current)) return;
+    if (opts.replace) history.replaceState(null, "", hash);
+    else history.pushState(null, "", hash);
+    routeRef.current = r;
+    setRoute(r);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !(e.target instanceof HTMLInputElement)) select(null);
+      if (e.key !== "Escape" || e.target instanceof HTMLInputElement) return;
+      if (document.querySelector("dialog[open]")) return;
+      navigate({ doc: null, line: null }, { replace: true });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [select]);
-
-  const focus = hovered ?? selected;
-  const neighborhood = useMemo(() => {
-    if (!focus) return null;
-    const nodes = new Set([focus]);
-    const edges = new Set<string>();
-    for (const e of layout.edges) {
-      if (e.source === focus || e.target === focus) {
-        nodes.add(e.source);
-        nodes.add(e.target);
-        edges.add(e.id);
-      }
-    }
-    return { nodes, edges };
-  }, [focus, layout.edges]);
-
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return null;
-    return layout.nodes.filter(
-      (n): n is Extract<FlowNode, { type: "doc" }> =>
-        n.type === "doc" &&
-        (n.data.title.toLowerCase().includes(q) || n.data.path.toLowerCase().includes(q)),
-    );
-  }, [query, layout.nodes]);
-  const matchIds = useMemo(() => (matches ? new Set(matches.map((m) => m.id)) : null), [matches]);
-
-  const openDoc = useCallback((id: string) => select(id), [select]);
-
-  const nodes = useMemo(
-    () =>
-      layout.nodes.map((n) => {
-        if (n.type === "label") return n;
-        const lit = neighborhood?.nodes.has(n.id) ?? false;
-        const dim =
-          (neighborhood !== null && !lit) || (matchIds !== null && !matchIds.has(n.id) && !lit);
-        return {
-          ...n,
-          className: cx(
-            n.id === selected && "is-selected",
-            lit && n.id !== focus && "is-lit",
-            dim && "is-dim",
-            matchIds?.has(n.id) && "is-match",
-          ),
-          data: n.type === "doc" ? { ...n.data, onOpen: openDoc } : n.data,
-        } as FlowNode;
-      }),
-    [layout.nodes, neighborhood, matchIds, selected, focus, openDoc],
-  );
-
-  const edges = useMemo(
-    () =>
-      layout.edges.map((e) => {
-        const lit = neighborhood?.edges.has(e.id) ?? false;
-        return {
-          ...e,
-          className: cx(lit && "is-lit", neighborhood !== null && !lit && "is-dim"),
-          markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: "#3A4558" },
-        };
-      }),
-    [layout.edges, neighborhood],
-  );
-
-  const counts = useMemo(() => {
-    const m = new Map<DocKind, number>();
-    for (const d of scan.docs)
-      m.set(d.classification.kind, (m.get(d.classification.kind) ?? 0) + 1);
-    return m;
-  }, [scan]);
+  }, [navigate]);
 
   const doRescan = async () => {
     setRescanning(true);
@@ -217,19 +120,24 @@ function DocMap({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) 
     }
   };
 
+  const viewProps = { scan, route, navigate, query, onMatchCount: setMatchCount };
+
   return (
-    <div className={cx("app", selected && "has-panel")}>
+    <div className={cx("app", route.doc && "has-panel")}>
       <TopBar
         scan={scan}
+        view={route.view}
+        onView={(view) => {
+          setQuery("");
+          navigate({ view });
+        }}
+        featureCount={scan.model.entities.filter((e) => e.type === "feature").length}
         query={query}
         onQuery={setQuery}
-        onSubmitQuery={() => {
-          const first = matches?.[0];
-          if (first) select(first.id, { center: true });
-        }}
+        onSubmitQuery={() => setSubmitNonce((n) => n + 1)}
         onRescan={() => void doRescan()}
         rescanning={rescanning}
-        matchCount={matches ? matches.length : null}
+        matchCount={matchCount}
       />
       {rescanError && (
         <p className="banner" role="alert">
@@ -237,60 +145,20 @@ function DocMap({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) 
         </p>
       )}
       <div className="workspace">
-        <main className="canvas" aria-label="Doc map">
-          <ReactFlow
-            nodes={nodes}
-            edges={edges}
-            nodeTypes={nodeTypes}
-            edgeTypes={edgeTypes}
-            onNodeMouseEnter={(_, n) => n.type !== "label" && setHovered(n.id)}
-            onNodeMouseLeave={() => setHovered(null)}
-            onPaneClick={() => select(null)}
-            nodesDraggable={false}
-            nodesConnectable={false}
-            elementsSelectable={false}
-            fitView
-            fitViewOptions={{
-              padding: { top: "40px", right: "48px", bottom: "88px", left: "48px" },
-              maxZoom: 1,
-            }}
-            onInit={() => {
-              // Opened from a link like #doc=docs/spec.md: start on that doc.
-              const initial = readHash();
-              if (initial) requestAnimationFrame(() => centerOn(initial));
-            }}
-            minZoom={0.15}
-            maxZoom={2}
-            proOptions={{ hideAttribution: true }}
-          >
-            {/* Literal colors: React Flow sets them as SVG attributes, where CSS variables don't apply. */}
-            <Background id="minor" variant={BackgroundVariant.Lines} gap={24} color="#e1e6ed" />
-            <Background id="major" variant={BackgroundVariant.Lines} gap={120} color="#d2d9e3" />
-            <Controls showInteractive={false} position="bottom-right" />
-          </ReactFlow>
-          <Legend
-            counts={counts}
-            hidden={hiddenKinds}
-            onToggle={(kind) =>
-              setHiddenKinds((prev) => {
-                const next = new Set(prev);
-                if (next.has(kind)) next.delete(kind);
-                else next.add(kind);
-                return next;
-              })
-            }
-            showFiles={showFiles}
-            onShowFiles={setShowFiles}
-            fileCount={scan.graph.nodes.filter((n) => n.type === "file").length}
-            brokenCount={scan.brokenLinks.length}
-          />
-        </main>
-        {selected && (
+        {route.view === "features" ? (
+          <FeaturesView {...viewProps} ix={ix} />
+        ) : (
+          <DocMapView {...viewProps} submitNonce={submitNonce} />
+        )}
+        {route.doc && (
           <DocPanel
             scan={scan}
-            docId={selected}
-            onNavigate={(id) => select(id, { center: true })}
-            onClose={() => select(null)}
+            docId={route.doc}
+            line={route.line}
+            onNavigate={(id) =>
+              navigate({ doc: id, line: null }, { replace: route.view === "docs" })
+            }
+            onClose={() => navigate({ doc: null, line: null }, { replace: true })}
           />
         )}
       </div>

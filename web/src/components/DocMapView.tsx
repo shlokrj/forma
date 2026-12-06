@@ -1,0 +1,207 @@
+import {
+  Background,
+  BackgroundVariant,
+  Controls,
+  MarkerType,
+  ReactFlow,
+  useReactFlow,
+  type EdgeTypes,
+  type NodeTypes,
+} from "@xyflow/react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { DocKind, ScanPayload } from "../api";
+import { layoutGraph, type FlowNode } from "../layout";
+import type { Route } from "../route";
+import { DocCard } from "./DocCard";
+import { FileChip } from "./FileChip";
+import { GroupLabel } from "./GroupLabel";
+import { Legend } from "./Legend";
+import { LinkEdge } from "./LinkEdge";
+
+const nodeTypes: NodeTypes = { doc: DocCard, file: FileChip, label: GroupLabel };
+const edgeTypes: EdgeTypes = { doc: LinkEdge };
+
+export const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export const cx = (...c: (string | false | null | undefined)[]) =>
+  c.filter(Boolean).join(" ") || undefined;
+
+interface Props {
+  scan: ScanPayload;
+  route: Route;
+  navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
+  query: string;
+  submitNonce: number;
+  onMatchCount: (n: number | null) => void;
+}
+
+export function DocMapView({ scan, route, navigate, query, submitNonce, onMatchCount }: Props) {
+  const rf = useReactFlow();
+  const selected = route.doc;
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [hiddenKinds, setHiddenKinds] = useState<ReadonlySet<DocKind>>(new Set());
+  const [showFiles, setShowFiles] = useState(false);
+  /** Set when a card is clicked, so the camera doesn't jump to it. */
+  const clicked = useRef<string | null>(null);
+
+  const layout = useMemo(
+    () => layoutGraph(scan.graph, { hiddenKinds, showFiles }),
+    [scan, hiddenKinds, showFiles],
+  );
+
+  const centerOn = useCallback(
+    (id: string) => {
+      const n = layout.nodes.find((x) => x.id === id);
+      if (!n) return;
+      rf.setCenter(n.position.x + (n.width ?? 0) / 2, n.position.y + (n.height ?? 0) / 2, {
+        zoom: Math.max(rf.getZoom(), 0.9),
+        duration: reduceMotion() ? 0 : 450,
+      });
+    },
+    [layout.nodes, rf],
+  );
+
+  // Docs opened from the panel, search or a link: bring them into view.
+  useEffect(() => {
+    if (!selected) return;
+    if (clicked.current === selected) {
+      clicked.current = null;
+      return;
+    }
+    centerOn(selected);
+  }, [selected, centerOn]);
+
+  const focus = hovered ?? selected;
+  const neighborhood = useMemo(() => {
+    if (!focus) return null;
+    const nodes = new Set([focus]);
+    const edges = new Set<string>();
+    for (const e of layout.edges) {
+      if (e.source === focus || e.target === focus) {
+        nodes.add(e.source);
+        nodes.add(e.target);
+        edges.add(e.id);
+      }
+    }
+    return { nodes, edges };
+  }, [focus, layout.edges]);
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return null;
+    return layout.nodes.filter(
+      (n): n is Extract<FlowNode, { type: "doc" }> =>
+        n.type === "doc" &&
+        (n.data.title.toLowerCase().includes(q) || n.data.path.toLowerCase().includes(q)),
+    );
+  }, [query, layout.nodes]);
+  const matchIds = useMemo(() => (matches ? new Set(matches.map((m) => m.id)) : null), [matches]);
+
+  useEffect(() => onMatchCount(matches ? matches.length : null), [matches, onMatchCount]);
+
+  const firstSubmit = useRef(submitNonce);
+  useEffect(() => {
+    if (submitNonce === firstSubmit.current) return;
+    const first = matches?.[0];
+    if (first) navigate({ doc: first.id, line: null }, { replace: true });
+    // Only new submissions trigger this; matches are read at that moment.
+  }, [submitNonce]);
+
+  const openDoc = useCallback(
+    (id: string) => {
+      clicked.current = id;
+      navigate({ doc: id, line: null }, { replace: true });
+    },
+    [navigate],
+  );
+
+  const nodes = useMemo(
+    () =>
+      layout.nodes.map((n) => {
+        if (n.type === "label") return n;
+        const lit = neighborhood?.nodes.has(n.id) ?? false;
+        const dim =
+          (neighborhood !== null && !lit) || (matchIds !== null && !matchIds.has(n.id) && !lit);
+        return {
+          ...n,
+          className: cx(
+            n.id === selected && "is-selected",
+            lit && n.id !== focus && "is-lit",
+            dim && "is-dim",
+            matchIds?.has(n.id) && "is-match",
+          ),
+          data: n.type === "doc" ? { ...n.data, onOpen: openDoc } : n.data,
+        } as FlowNode;
+      }),
+    [layout.nodes, neighborhood, matchIds, selected, focus, openDoc],
+  );
+
+  const edges = useMemo(
+    () =>
+      layout.edges.map((e) => {
+        const lit = neighborhood?.edges.has(e.id) ?? false;
+        return {
+          ...e,
+          className: cx(lit && "is-lit", neighborhood !== null && !lit && "is-dim"),
+          markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: "#3A4558" },
+        };
+      }),
+    [layout.edges, neighborhood],
+  );
+
+  const counts = useMemo(() => {
+    const m = new Map<DocKind, number>();
+    for (const d of scan.docs)
+      m.set(d.classification.kind, (m.get(d.classification.kind) ?? 0) + 1);
+    return m;
+  }, [scan]);
+
+  return (
+    <main className="canvas" aria-label="Doc map">
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        onNodeMouseEnter={(_, n) => n.type !== "label" && setHovered(n.id)}
+        onNodeMouseLeave={() => setHovered(null)}
+        onPaneClick={() => navigate({ doc: null, line: null }, { replace: true })}
+        nodesDraggable={false}
+        nodesConnectable={false}
+        elementsSelectable={false}
+        fitView
+        fitViewOptions={{
+          padding: { top: "40px", right: "48px", bottom: "88px", left: "48px" },
+          maxZoom: 1,
+        }}
+        onInit={() => {
+          if (selected) requestAnimationFrame(() => centerOn(selected));
+        }}
+        minZoom={0.15}
+        maxZoom={2}
+        proOptions={{ hideAttribution: true }}
+      >
+        {/* Literal colors: React Flow sets them as SVG attributes, where CSS variables don't apply. */}
+        <Background id="minor" variant={BackgroundVariant.Lines} gap={24} color="#e1e6ed" />
+        <Background id="major" variant={BackgroundVariant.Lines} gap={120} color="#d2d9e3" />
+        <Controls showInteractive={false} position="bottom-right" />
+      </ReactFlow>
+      <Legend
+        counts={counts}
+        hidden={hiddenKinds}
+        onToggle={(kind) =>
+          setHiddenKinds((prev) => {
+            const next = new Set(prev);
+            if (next.has(kind)) next.delete(kind);
+            else next.add(kind);
+            return next;
+          })
+        }
+        showFiles={showFiles}
+        onShowFiles={setShowFiles}
+        fileCount={scan.graph.nodes.filter((n) => n.type === "file").length}
+        brokenCount={scan.brokenLinks.length}
+      />
+    </main>
+  );
+}

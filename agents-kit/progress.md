@@ -10,6 +10,11 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-06
 
+- Features view in the web app (`web/src/components/FeaturesView.tsx`, `web/src/model.ts`):
+  - Lists features with progress bars, with low-confidence ones under "Possible features".
+  - Clicking a feature shows its status, progress and the docs that describe it, its requirements with the tasks that plan them and the progress entries that mention them, the facts the docs state, the progress log, design (UI components), components it depends on (with their decisions) and the milestones it is planned in.
+  - Every item has a `file:line` link that opens the doc panel scrolled to that line and briefly highlights it.
+  - Views have their own URLs (`#/features?entity=…&doc=…&line=…`, `web/src/route.ts`). The old `#doc=` links still work, and back/forward move between views.
 - Project model (`src/model/resolve.ts`), included in `scan`, `--json` and `/api/scan`:
   - Merges same-named features, components, UI components and milestones across docs (never two sections of the same doc), including diagram ids such as `db` → Database.
   - Relates entities through nesting (`part_of`, `scheduled_in`), diagram arrows, links into another doc's section (`depends_on`, `designed_in`, `decided_by`, `tracks`, `references`) and name mentions. Roadmap tasks track features and requirements, and progress entries mention what they touched.

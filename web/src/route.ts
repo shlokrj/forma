@@ -1,0 +1,46 @@
+/** App location, kept in the URL hash so links and the back button work. */
+
+export const VIEWS = ["docs", "features", "architecture", "timeline"] as const;
+export type View = (typeof VIEWS)[number];
+
+export interface Route {
+  view: View;
+  /** Doc open in the side panel. */
+  doc: string | null;
+  /** Line of that doc to scroll to. */
+  line: number | null;
+  /** Selected entity in the features, architecture or timeline view. */
+  entity: string | null;
+}
+
+export const EMPTY_ROUTE: Route = { view: "docs", doc: null, line: null, entity: null };
+
+const isView = (v: string): v is View => (VIEWS as readonly string[]).includes(v);
+
+export function parseHash(hash: string): Route {
+  const h = hash.replace(/^#/, "");
+  // Links from phase 1: #doc=path
+  const legacy = h.match(/^doc=(.+)$/);
+  if (legacy?.[1]) return { ...EMPTY_ROUTE, doc: decodeURIComponent(legacy[1]) };
+
+  const m = h.match(/^\/([a-z]+)(?:\?(.*))?$/);
+  if (!m) return { ...EMPTY_ROUTE };
+  const view = isView(m[1]!) ? m[1]! : "docs";
+  const params = new URLSearchParams(m[2] ?? "");
+  const line = Number(params.get("line"));
+  return {
+    view,
+    doc: params.get("doc"),
+    line: Number.isInteger(line) && line > 0 ? line : null,
+    entity: params.get("entity"),
+  };
+}
+
+export function formatHash(route: Route): string {
+  const params = new URLSearchParams();
+  if (route.entity) params.set("entity", route.entity);
+  if (route.doc) params.set("doc", route.doc);
+  if (route.doc && route.line) params.set("line", String(route.line));
+  const q = params.toString();
+  return `#/${route.view}${q ? `?${q}` : ""}`;
+}

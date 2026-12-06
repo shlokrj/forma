@@ -1,9 +1,11 @@
+import type { Element, Root as HastRoot } from "hast";
 import type { Root } from "mdast";
 import { memo } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import rehypeSlug from "rehype-slug";
 import remarkFrontmatter from "remark-frontmatter";
 import remarkGfm from "remark-gfm";
+import { visit } from "unist-util-visit";
 import { mermaidSource } from "../mermaidSource";
 import { resolveHref } from "../paths";
 import { MermaidBlock } from "./MermaidBlock";
@@ -12,6 +14,32 @@ import { MermaidBlock } from "./MermaidBlock";
 function remarkDropFrontmatter() {
   return (tree: Root) => {
     tree.children = tree.children.filter((n) => n.type !== "yaml");
+  };
+}
+
+const BLOCKS = new Set([
+  "p",
+  "li",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "pre",
+  "blockquote",
+  "table",
+  "tr",
+  "hr",
+]);
+
+/** Tag block elements with their source line, so the panel can scroll to "spec.md:14". */
+function rehypeSourceLines() {
+  return (tree: HastRoot) => {
+    visit(tree, "element", (node: Element) => {
+      if (node.position && BLOCKS.has(node.tagName))
+        node.properties.dataLine = node.position.start.line;
+    });
   };
 }
 
@@ -61,7 +89,7 @@ function MarkdownImpl({ path, content, onInternalLink, onAnchor }: Props) {
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm, remarkFrontmatter, remarkDropFrontmatter]}
-      rehypePlugins={[rehypeSlug]}
+      rehypePlugins={[rehypeSlug, rehypeSourceLines]}
       components={components}
     >
       {content}
