@@ -81,7 +81,16 @@ export interface Relation {
   sources: EntitySource[];
 }
 
+/** A named design value, such as `color.primary = #2f5bea`, from a design-system doc. */
+export interface DesignToken {
+  name: string;
+  value: string;
+  anchor: SourceAnchor;
+}
+
 export interface ProjectModel {
   entities: Entity[];
   relations: Relation[];
+  /** Design tokens from design-system docs, in doc order. */
+  tokens: DesignToken[];
 }

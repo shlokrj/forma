@@ -394,6 +394,33 @@ export function buildProjectModel(docs: ExtractInputDoc[]): ProjectModel {
     }
   }
 
+  // Components whose own section names a feature or another component: the feature (or the
+  // other component's user) relies on it. "API server: handles auth" → Authentication uses it.
+  for (const comp of entities.filter((e) => e.type === "component")) {
+    for (const src of comp.sources) {
+      if (!src.sectionId) continue;
+      const doc = docByPath.get(src.anchor.path)!;
+      const texts = [
+        ...doc.paragraphs.filter((p) => p.sectionId === src.sectionId),
+        ...doc.listItems.filter((i) => i.sectionId === src.sectionId),
+      ];
+      for (const t of texts) {
+        const tokens = tokenSet(t.text);
+        for (const f of neighbours(featureIndex, [tokens])) {
+          if (f.entity === comp || f.entity.type === "ui-component") continue;
+          if (!f.names.some((n) => mentions(tokens, n))) continue;
+          const source: EntitySource = {
+            anchor: t.anchor,
+            sectionId: t.sectionId,
+            evidence: `${comp.name} section mentions "${f.entity.name}"`,
+          };
+          if (f.entity.type === "feature") relate("depends_on", f.entity, comp, 0.5, source);
+          else relate("depends_on", comp, f.entity, 0.5, source);
+        }
+      }
+    }
+  }
+
   // 4. Roll up status and progress.
   const all = [...relations.values()];
   const byId = new Map(entities.map((e) => [e.id, e]));
@@ -447,5 +474,6 @@ export function buildProjectModel(docs: ExtractInputDoc[]): ProjectModel {
   }
 
   entities.sort((a, b) => TYPE_ORDER.indexOf(a.type) - TYPE_ORDER.indexOf(b.type));
-  return { entities, relations: all };
+  const tokens = [...extractions.values()].flatMap((x) => x.tokens);
+  return { entities, relations: all, tokens };
 }

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { DocKind } from "../classify/classify.js";
 import { parseMarkdown } from "../parse/markdown.js";
-import { extractDoc } from "./extract.js";
+import type { DocTable } from "../parse/types.js";
+import { extractDoc, rowAnchor, tokensIn } from "./extract.js";
 
 const extract = (path: string, kind: DocKind, content: string) =>
   extractDoc({ ...parseMarkdown(path, content), classification: { kind } });
@@ -55,7 +56,7 @@ Generic intro, not a feature.
       {
         key: "Session expiry",
         value: "24 hours",
-        anchor: expect.objectContaining({ startLine: 12 }),
+        anchor: expect.objectContaining({ startLine: 14, endLine: 14 }),
       },
     ]);
     expect(auth.confidence).toBe(0.8);
@@ -231,5 +232,50 @@ describe("extractDoc: other docs", () => {
     );
     expect(summary(x)).toEqual(["task: Write docs (open)"]);
     expect(x.candidates[0]!.context).toBe("Todo");
+  });
+});
+
+describe("design tokens", () => {
+  const table = (header: string[], rows: string[][], startLine = 5): DocTable => ({
+    header,
+    rows,
+    sectionId: null,
+    anchor: { path: "ds.md", startLine, endLine: startLine + rows.length + 1 },
+  });
+
+  it("reads token tables with each row's own line", () => {
+    const tokens = tokensIn([
+      table(
+        ["Token", "Value"],
+        [
+          ["color.primary", "#2f5bea"],
+          ["`radius.default`", "`8px`"],
+        ],
+      ),
+    ]);
+    expect(tokens).toEqual([
+      {
+        name: "color.primary",
+        value: "#2f5bea",
+        anchor: expect.objectContaining({ startLine: 7 }),
+      },
+      { name: "radius.default", value: "8px", anchor: expect.objectContaining({ startLine: 8 }) },
+    ]);
+  });
+
+  it("recognizes token-like keys without a token header", () => {
+    expect(tokensIn([table(["", ""], [["--color-bg", "#fff"]])])).toHaveLength(1);
+  });
+
+  it("ignores ordinary tables", () => {
+    expect(tokensIn([table(["Rule", "Value"], [["Session expiry", "24 hours"]])])).toEqual([]);
+  });
+
+  it("falls back to the table's lines when rows span several lines", () => {
+    const t = {
+      ...table(["Token", "Value"], [["a.b", "1"]]),
+      anchor: { path: "ds.md", startLine: 5, endLine: 12 },
+    };
+    expect(rowAnchor(t, 0)).toEqual(t.anchor);
   });
 });

@@ -109,6 +109,7 @@ export function formatScan(result: ScanResult, options: FormatOptions = {}): str
     .map(([n, word]) =>
       word === "progress entry" && n !== 1 ? `${n} progress entries` : plural(n, word),
     );
+  if (model.tokens.length) parts.push(plural(model.tokens.length, "design token"));
   out.push(`${s("bold", "project model")}  ${s("dim", parts.join(" · ") || "nothing found yet")}`);
   const features = model.entities.filter((e) => e.type === "feature");
   const width = Math.max(0, ...features.map((f) => f.name.length));

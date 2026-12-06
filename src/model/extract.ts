@@ -2,7 +2,15 @@ import type { DocKind } from "../classify/classify.js";
 import type { DocListItem, ParsedDoc, Section, SourceAnchor } from "../parse/types.js";
 import { parseMermaidFlowchart } from "./mermaid.js";
 import { cleanName } from "./normalize.js";
-import type { EntityType, EventItem, Fact, RelationType, WorkStatus } from "./types.js";
+import type { DocTable } from "../parse/types.js";
+import type {
+  DesignToken,
+  EntityType,
+  EventItem,
+  Fact,
+  RelationType,
+  WorkStatus,
+} from "./types.js";
 
 export interface ExtractInputDoc extends ParsedDoc {
   classification: { kind: DocKind };
@@ -47,6 +55,36 @@ export interface DocExtraction {
   edges: CandidateEdge[];
   /** Candidate that stands for the whole doc (an ADR, a one-feature spec). */
   docEntity: string | null;
+  tokens: DesignToken[];
+}
+
+/** The line of one table row, when the table is laid out one row per line as usual. */
+export function rowAnchor(t: DocTable, i: number): SourceAnchor {
+  const lines = t.anchor.endLine - t.anchor.startLine + 1;
+  if (lines !== t.rows.length + 2) return t.anchor;
+  const line = t.anchor.startLine + 2 + i;
+  return { ...t.anchor, startLine: line, endLine: line };
+}
+
+const TOKEN_NAME = /^(--|\$)?[a-z][\w-]*([./-][\w-]+)+$/i;
+
+/** Tables of design tokens: a token/name column and a value column, or token-like keys. */
+export function tokensIn(tables: DocTable[]): DesignToken[] {
+  const tokens: DesignToken[] = [];
+  for (const t of tables) {
+    if (t.header.length < 2) continue;
+    const valueCol = t.header.findIndex((h) => /value|hex|color|size/i.test(h));
+    const named = /token|name|variable|var/i.test(t.header[0]!);
+    const tokenLike = t.rows.length > 0 && t.rows.every((r) => TOKEN_NAME.test(r[0] ?? ""));
+    if (!(named && valueCol > 0) && !tokenLike) continue;
+    const col = valueCol > 0 ? valueCol : 1;
+    t.rows.forEach((r, i) => {
+      const name = r[0]?.replace(/`/g, "").trim();
+      const value = r[col]?.replace(/`/g, "").trim();
+      if (name && value) tokens.push({ name, value, anchor: rowAnchor(t, i) });
+    });
+  }
+  return tokens;
 }
 
 const GENERIC_HEADINGS = new Set(
@@ -184,7 +222,13 @@ function contentSections(doc: ParsedDoc): Section[] {
 }
 
 export function extractDoc(doc: ExtractInputDoc): DocExtraction {
-  const out: DocExtraction = { docPath: doc.path, candidates: [], edges: [], docEntity: null };
+  const out: DocExtraction = {
+    docPath: doc.path,
+    candidates: [],
+    edges: [],
+    docEntity: null,
+    tokens: doc.classification.kind === "design-system" ? tokensIn(doc.tables) : [],
+  };
   const all = flatten(doc.sections);
   const consumedItems = new Set<DocListItem>();
   let n = 0;
@@ -214,9 +258,9 @@ export function extractDoc(doc: ExtractInputDoc): DocExtraction {
     doc.tables
       .filter((t) => within(t.anchor, s) && t.header.length >= 2)
       .flatMap((t) =>
-        t.rows
-          .filter((r) => r[0])
-          .map((r) => ({ key: r[0]!, value: r.slice(1).join(" | "), anchor: t.anchor })),
+        t.rows.flatMap((r, i) =>
+          r[0] ? [{ key: r[0], value: r.slice(1).join(" | "), anchor: rowAnchor(t, i) }] : [],
+        ),
       );
 
   const kind = doc.classification.kind;

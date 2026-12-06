@@ -47,6 +47,7 @@ describe("featureWorkspace", () => {
       ["2026-11-20", ["Started on password reset."]],
     ]);
     expect(ws.docs.sort()).toEqual([
+      "docs/architecture.md",
       "docs/design-system.md",
       "docs/progress.md",
       "docs/roadmap.md",
@@ -74,6 +75,8 @@ describe("impact", () => {
     expect(dependents.map((r) => [r.entity.name, r.depth])).toEqual([
       ["API server", 1],
       ["Web app", 2],
+      ["Authentication", 2],
+      ["Tasks", 2],
     ]);
     expect(dependencies.map((r) => r.entity.name)).toEqual(["use Postgres"]);
   });
@@ -84,6 +87,8 @@ describe("impact", () => {
       ["Database", 1],
       ["API server", 2],
       ["Web app", 3],
+      ["Authentication", 3],
+      ["Tasks", 3],
     ]);
   });
 

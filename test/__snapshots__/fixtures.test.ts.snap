@@ -74,7 +74,7 @@ README.md  [readme]  Taskflow
 doc graph  13 connections between docs · 1 unlinked doc
   unlinked: .cursor/rules/style.mdc
 
-project model  3 features · 9 requirements · 5 components · 2 design components · 1 decision · 3 milestones · 7 tasks · 2 progress entries
+project model  3 features · 9 requirements · 5 components · 2 design components · 1 decision · 3 milestones · 7 tasks · 2 progress entries · 3 design tokens
   Authentication  in-progress 3/5   docs/spec.md
   Tasks           in-progress 2/4   docs/spec.md
   Notifications   planned     0/1   docs/spec.md

@@ -27,6 +27,7 @@ describe("architectureGraph", () => {
       "decision:use-postgres",
       "feature:authentication",
       "feature:notifications",
+      "feature:tasks",
       "ui-component:button",
       "ui-component:login-form",
     ]);
@@ -48,7 +49,7 @@ describe("layoutArchitecture", () => {
     const label = nodes.find((n) => n.type === "label")!;
     expect(label.data).toEqual({ text: UNCONNECTED_LABEL });
     expect(at("ui-component:button").y).toBeGreaterThan(label.position.y);
-    expect(edges).toHaveLength(7);
+    expect(edges).toHaveLength(9);
   });
 
   it("hides entity types and the arrows that touch them", () => {

@@ -168,6 +168,8 @@ describe("buildProjectModel on the medium fixture", () => {
       .map((r) => `${r.type}:${r.source === auth.id ? r.target : r.source}`)
       .sort();
     expect(about).toEqual([
+      // architecture.md: "API server … Handles auth and tasks."
+      "depends_on:component:api-server",
       "designed_in:ui-component:login-form",
       "part_of:requirement:passwords-are-hashed-with-argon2",
       "part_of:requirement:rate-limit-failed-sign-in-attempts",
