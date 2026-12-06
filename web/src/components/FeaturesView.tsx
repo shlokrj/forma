@@ -1,7 +1,13 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Entity, ScanPayload } from "../api";
 import { ENTITY_COLORS, ENTITY_LABELS } from "../kinds";
-import { entityRoute, featureWorkspace, type ModelIndex, type TrackedTask } from "../model";
+import {
+  entityRoute,
+  featureWorkspace,
+  type FeatureWorkspace,
+  type ModelIndex,
+  type TrackedTask,
+} from "../model";
 import type { Route } from "../route";
 import { sketchOf } from "../uiSpec";
 import { SourceLink } from "./SourceLink";
@@ -19,6 +25,16 @@ interface Props {
 
 /** Features below this confidence are probably narrative sections, not features. */
 const SURE = 0.6;
+
+const STATUS_GROUPS: { label: string; statuses: Entity["status"][] }[] = [
+  { label: "In progress", statuses: ["in-progress"] },
+  { label: "Not started", statuses: ["planned", "open"] },
+  { label: "Done", statuses: ["done"] },
+  { label: "No status yet", statuses: ["unknown"] },
+];
+
+/** How many docs to list before "Show all". */
+const DOCS_SHOWN = 4;
 
 export function FeaturesView({ ix, route, navigate, query, onMatchCount }: Props) {
   const features = useMemo(() => ix.model.entities.filter((e) => e.type === "feature"), [ix]);
@@ -71,7 +87,9 @@ export function FeaturesView({ ix, route, navigate, query, onMatchCount }: Props
         aria-current={f.id === selectedId ? "true" : undefined}
         onClick={() => navigate({ entity: f.id })}
       >
-        <span className="entity-item-name">{f.name}</span>
+        <span className="entity-item-name" title={f.name}>
+          {f.name}
+        </span>
         {f.progress ? (
           <span className="entity-item-meta">
             <span className="mini-bar" aria-hidden="true">
@@ -87,8 +105,19 @@ export function FeaturesView({ ix, route, navigate, query, onMatchCount }: Props
   return (
     <div className="split">
       <nav className="entity-list" aria-label="Features">
-        <h2>Features</h2>
-        {sure.length ? <ul>{sure.map(item)}</ul> : <p className="muted">None match.</p>}
+        {sure.length === 0 && <p className="muted">No features match.</p>}
+        {STATUS_GROUPS.map(({ label, statuses }) => {
+          const list = sure.filter((f) => statuses.includes(f.status));
+          if (list.length === 0) return null;
+          return (
+            <section key={label}>
+              <h2>
+                {label} <span className="entity-list-count">{list.length}</span>
+              </h2>
+              <ul>{list.map(item)}</ul>
+            </section>
+          );
+        })}
         {possible.length > 0 && (
           <>
             <h2>Possible features</h2>
@@ -101,7 +130,7 @@ export function FeaturesView({ ix, route, navigate, query, onMatchCount }: Props
       </nav>
       <main className="entity-main" aria-label="Feature">
         {ws ? (
-          <article className="ws">
+          <article className="ws" key={ws.feature.id}>
             <header className="ws-head">
               <span className="ws-tab" style={{ background: ENTITY_COLORS.feature }}>
                 feature
@@ -114,26 +143,16 @@ export function FeaturesView({ ix, route, navigate, query, onMatchCount }: Props
                 <ProgressBar
                   done={ws.feature.progress.done}
                   total={ws.feature.progress.total}
-                  label={ws.requirements.length ? "requirements done" : "tasks done"}
+                  label={ws.feature.progress.of === "tasks" ? "tasks done" : "requirements done"}
                 />
               )}
+              <WorkspaceStats ws={ws} />
               <p className="ws-meta">
                 {ws.feature.aliases.length > 0 && (
                   <>Also called {ws.feature.aliases.join(", ")}. </>
                 )}
                 Described in {ws.docs.length} {ws.docs.length === 1 ? "doc" : "docs"}:{" "}
-                {ws.docs.map((d, i) => (
-                  <span key={d}>
-                    {i > 0 && ", "}
-                    <button
-                      type="button"
-                      className="inline-link"
-                      onClick={() => navigate({ doc: d, line: null })}
-                    >
-                      {d}
-                    </button>
-                  </span>
-                ))}
+                <DocList docs={ws.docs} onOpen={(d) => navigate({ doc: d, line: null })} />
                 {ws.feature.confidence < SURE && (
                   <>
                     {" "}
@@ -192,6 +211,8 @@ export function FeaturesView({ ix, route, navigate, query, onMatchCount }: Props
                     </ul>
                   )}
                 </section>
+
+                <TaskGroups ws={ws} onSource={openSource} />
 
                 {ws.feature.facts.length > 0 && (
                   <section className="ws-section" aria-labelledby="ws-facts">
@@ -329,11 +350,6 @@ export function FeaturesView({ ix, route, navigate, query, onMatchCount }: Props
                       <StatusBadge status={m.status} />
                     </button>
                   ))}
-                  {ws.tasks
-                    .filter((t) => !t.milestone)
-                    .map((t) => (
-                      <TaskTrace key={t.task.id} t={t} onEntity={openEntity} />
-                    ))}
                 </RailGroup>
                 {ws.related.length > 0 && (
                   <RailGroup title="Related" empty="">
@@ -389,6 +405,116 @@ function RailGroup({
     <section className="rail-group">
       <h2>{title}</h2>
       {has ? children : empty ? <p className="muted">{empty}</p> : null}
+    </section>
+  );
+}
+
+function WorkspaceStats({ ws }: { ws: FeatureWorkspace }) {
+  const tasks = allTasks(ws);
+  const done = tasks.filter((t) => t.task.status === "done").length;
+  const stats = [
+    { label: "Requirements", value: String(ws.requirements.length) },
+    { label: "Tasks", value: tasks.length ? `${done} of ${tasks.length} done` : "None" },
+    {
+      label: "Depends on",
+      value: String(ws.components.length + ws.decisions.length),
+    },
+    { label: "Docs", value: String(ws.docs.length) },
+  ];
+  return (
+    <dl className="ws-stats">
+      {stats.map((s) => (
+        <div key={s.label}>
+          <dt>{s.label}</dt>
+          <dd>{s.value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function DocList({ docs, onOpen }: { docs: string[]; onOpen: (doc: string) => void }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? docs : docs.slice(0, DOCS_SHOWN);
+  return (
+    <>
+      {shown.map((d, i) => (
+        <span key={d}>
+          {i > 0 && ", "}
+          <button type="button" className="inline-link" onClick={() => onOpen(d)}>
+            {d}
+          </button>
+        </span>
+      ))}
+      {docs.length > DOCS_SHOWN && (
+        <>
+          {" "}
+          <button type="button" className="text-btn" onClick={() => setAll((v) => !v)}>
+            {all ? "Show fewer" : `and ${docs.length - DOCS_SHOWN} more`}
+          </button>
+        </>
+      )}
+    </>
+  );
+}
+
+/** Every task of the feature once: its own and those of its requirements. */
+function allTasks(ws: FeatureWorkspace): TrackedTask[] {
+  const seen = new Map<string, TrackedTask>();
+  for (const t of [...ws.tasks, ...ws.requirements.flatMap((r) => r.tasks)])
+    if (!seen.has(t.task.id)) seen.set(t.task.id, t);
+  return [...seen.values()];
+}
+
+/** The feature's tasks, grouped by the phase or milestone they belong to. */
+function TaskGroups({
+  ws,
+  onSource,
+}: {
+  ws: FeatureWorkspace;
+  onSource: (doc: string, line: number) => void;
+}) {
+  const tasks = allTasks(ws);
+  if (tasks.length === 0) return null;
+  const groups = new Map<string, TrackedTask[]>();
+  for (const t of tasks) {
+    const key = t.task.attrs.phase ?? t.milestone?.name ?? "Tasks";
+    groups.set(key, [...(groups.get(key) ?? []), t]);
+  }
+  return (
+    <section className="ws-section" aria-labelledby="ws-tasks">
+      <h2 id="ws-tasks">Tasks</h2>
+      <div className="task-groups">
+        {[...groups.entries()].map(([name, list]) => {
+          const done = list.filter((t) => t.task.status === "done").length;
+          return (
+            <details key={name} className="task-group" open={done < list.length}>
+              <summary>
+                <span className="task-group-name">{name}</span>
+                <span className="task-group-count">
+                  {done} of {list.length} done
+                </span>
+              </summary>
+              <ul className="req-list">
+                {list.map(({ task }) => (
+                  <li key={task.id} className={`req req-${task.status}`}>
+                    <span className="req-check" aria-hidden="true" />
+                    <div className="req-body">
+                      <p className="req-text">
+                        <span className="sr-only">
+                          {task.status === "done" ? "Done: " : "Not done: "}
+                        </span>
+                        {task.name}
+                      </p>
+                    </div>
+                    <SourceLink anchor={task.sources[0]!.anchor} onOpen={onSource} />
+                  </li>
+                ))}
+              </ul>
+            </details>
+          );
+        })}
+      </div>
     </section>
   );
 }

@@ -4,12 +4,19 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 3: feature workspace**, next. Phase 2 is done.
+**Phase 4: verification**, next. Phases 0–3 are done.
 
 ## Log
 
 ### 2026-12-06
 
+- Phase 3 exit criteria met: the feature workspace works on a real repo (monicahq/monica, spec-kit, 2,025 docs). For example "WebAuthn Authentication" shows its status, 117 of 122 tasks done grouped by phase, 55 requirements and the 9 docs of its folder, each line linked to its source. That repo links no design or architecture docs to its features, so those columns stay empty there. The medium fixture covers them (login form preview, API server dependency).
+- Feature workspace, from the real-repo test:
+  - A summary row under the title: requirements, tasks done, dependencies, docs.
+  - A Tasks section in the main column, grouped by phase or milestone. Finished groups are collapsed, with a count.
+  - The progress label says whether it counts requirements or tasks. Requirements with no checkbox show a plain bullet instead of an empty box.
+  - The docs list shows four and folds the rest behind "and N more".
+  - The feature list is grouped by status (in progress, not started, done, no status yet), with counts.
 - More fixes from the monica test:
   - Docs written from one template share section headings ("Not done yet", "Decisions taken while building it"). A heading that is a "feature" section in 4 or more specs is now treated as template structure: it is dropped, and a doc left without features becomes one feature named by its title.
   - Numbered files (`032-group.md`, "032. Group") count as ADRs only next to ADR headings or in an ADR folder; before this, 78 data-model docs were decisions. Status suffixes in file names (`-in-progress`, `-not-yet`, `-done`) no longer decide the kind.

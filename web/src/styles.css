@@ -1070,8 +1070,14 @@ code {
   font-weight: 500;
   color: var(--muted);
 }
+.entity-list > * + section > h2,
+.entity-list > section + h2,
 .entity-list h2:not(:first-child) {
   margin-top: 20px;
+}
+.entity-list-count {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
 }
 .entity-list ul {
   margin: 0;
@@ -1223,8 +1229,14 @@ code {
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.2 2.2 4.8-4.8' stroke='white' stroke-width='1.8' fill='none'/%3E%3C/svg%3E")
     center / 11px no-repeat;
 }
+/* No checkbox in the doc: a plain bullet, neither done nor open. */
 .req-unknown .req-check {
-  border-style: dotted;
+  width: 6px;
+  height: 6px;
+  margin: 8px 4px 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--muted);
 }
 .req-body {
   flex: 1;
@@ -1373,6 +1385,71 @@ code {
   padding: 0 0 0 20px;
   font-size: 12.5px;
   color: var(--ink-2);
+}
+
+/* Feature workspace: summary row and task groups */
+
+.ws-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 14px 0 0;
+}
+.ws-stats div {
+  display: flex;
+  flex-direction: column;
+}
+.ws-stats dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.ws-stats dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.text-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.text-btn:hover {
+  color: var(--ink);
+}
+
+.task-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.task-group > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 0;
+  cursor: pointer;
+  list-style-position: outside;
+}
+.task-group > summary::-webkit-details-marker {
+  color: var(--muted);
+}
+.task-group-name {
+  font-weight: 500;
+}
+.task-group-count {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.task-group .req-list {
+  margin-top: 6px;
 }
 
 /* UI component preview: a sketch on a patch of graph paper */
