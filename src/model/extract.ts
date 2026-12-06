@@ -134,6 +134,20 @@ const GENERIC_HEADINGS = new Set(
     "open issues",
     "test scope",
     "test plan",
+    "what it is",
+    "what it does",
+    "fields",
+    "properties",
+    "attributes",
+    "relationships",
+    "rules",
+    "business rules",
+    "validation",
+    "validation rules",
+    "behaviour",
+    "behavior",
+    "states",
+    "lifecycle",
     "glossary",
     "terminology",
     "definitions",
@@ -229,6 +243,23 @@ const statusOf = (checked: boolean | null): WorkStatus =>
 
 const shorten = (text: string, max = 140) =>
   text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+
+/** A doc's own date: front matter (`date`, `published_at`, `created`), else its file name. */
+function docDate(doc: ParsedDoc): string | undefined {
+  const fm = doc.frontmatter ?? {};
+  for (const key of ["date", "published_at", "published", "created", "created_at"]) {
+    const v = fm[key];
+    if (v instanceof Date && !Number.isNaN(v.getTime())) return v.toISOString().slice(0, 10);
+    if (typeof v === "string") {
+      const m = v.match(DATE);
+      if (m) return m[1];
+    }
+  }
+  return doc.path
+    .split("/")
+    .pop()!
+    .match(/^(\d{4}-\d{2}-\d{2})/)?.[1];
+}
 
 /** "Key: value" or "**Key:** value" list items. */
 function keyValue(text: string): [string, string] | null {
@@ -342,7 +373,10 @@ export function extractDoc(doc: ExtractInputDoc): DocExtraction {
   /** Sections of a feature that describe its UI become UI components the feature is designed in. */
   const extractUiSections = (sections: Section[], feature: Candidate) => {
     for (const s of sections) {
-      if (!UI_SECTION.test(plain(s.heading)) || isGeneric(s.heading)) continue;
+      // Short names only: "Sign-in screen" is UI, "User Story 2 - See groups on their page" is not.
+      const heading = plain(s.heading);
+      if (!UI_SECTION.test(heading) || isGeneric(s.heading)) continue;
+      if (heading.split(/\s+/).length > 4 || /\b(stor(y|ies)|scenario)\b/.test(heading)) continue;
       const items = directItemsIn(s);
       if (items.length === 0) continue;
       const ui = add({
@@ -628,10 +662,31 @@ export function extractDoc(doc: ExtractInputDoc): DocExtraction {
         items: [...items, ...paragraphs].map((i) => ({ text: i.text, anchor: i.anchor })),
       });
     }
+    // One entry per file ("changelog/2026-11-18-status-form.md"): the whole doc is the entry.
+    const date = docDate(doc);
+    if (!out.candidates.some((c) => c.type === "event") && date) {
+      const items = doc.listItems.filter((i) => i.depth === 1 && i.text);
+      const texts = items.length ? items : doc.paragraphs;
+      add({
+        type: "event",
+        name: cleanName(doc.title),
+        sectionId: doc.sections[0]?.id ?? null,
+        anchor: { path: doc.path, startLine: 1, endLine: Math.max(1, doc.lineCount) },
+        parent: null,
+        parentRelation: null,
+        status: "done",
+        confidence: 0.85,
+        evidence: "dated entry file",
+        ownsSection: true,
+        attrs: { date },
+        items: texts.map((i) => ({ text: i.text, anchor: i.anchor })),
+      });
+    }
   }
 
   // ---- Decisions (ADRs and decision logs) ----
-  if (kind === "adr") {
+  // In a feature folder, a research doc's "Decision" sections are part of the feature.
+  if (!folder && kind === "adr") {
     const entries = all.filter((s) => DECISION_ENTRY.test(cleanName(s.heading)));
     const readAttrs = (scope: Section | null) => {
       const attrs: Record<string, string> = {};

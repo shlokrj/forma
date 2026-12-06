@@ -121,3 +121,32 @@ describe("spec folders and tooling", () => {
     ).toBe("agent-instructions");
   });
 });
+
+describe("numbered docs", () => {
+  it("does not take numbered model docs for ADRs", () => {
+    const md = "# 032. Group\n\n## What it is\n\nA set of contacts.\n\n## Fields\n\n- name\n";
+    expect(classify("spec/models/032-group.md", md).kind).not.toBe("adr");
+  });
+
+  it("still takes numbered docs with ADR content for ADRs", () => {
+    const md = "# 004. Use pnpm\n\n## Context\n\nnpm broke.\n\n## Decision\n\nUse pnpm.\n";
+    expect(classify("docs/004-use-pnpm.md", md).kind).toBe("adr");
+  });
+});
+
+describe("tooling and status suffixes", () => {
+  it("classes anything under .specify/ as tooling, even a changelog", () => {
+    expect(
+      classify(
+        ".specify/extensions/archive/CHANGELOG.md",
+        "# Changelog\n\n## [1.0.0] - 2026-03-14\n\n- First\n",
+      ).kind,
+    ).toBe("agent-instructions");
+  });
+
+  it("ignores a status at the end of a file name", () => {
+    expect(
+      classify("spec/models/001-account-in-progress.md", "# 001. Account\n\n## Fields\n").kind,
+    ).not.toBe("progress");
+  });
+});

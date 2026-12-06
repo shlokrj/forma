@@ -110,6 +110,9 @@ const DIR_WORDS: Record<string, DocKind> = {
   "design-system": "design-system",
   guides: "guide",
   tutorials: "guide",
+  changelog: "changelog",
+  changelogs: "changelog",
+  releases: "changelog",
 };
 
 const norm = (s: string) => s.toLowerCase().trim();
@@ -158,7 +161,19 @@ export function classifyDoc(doc: ParsedDoc, content = ""): Classification {
   const segments = filePath.split("/").map(norm);
   const base = segments[segments.length - 1] ?? "";
   const dirs = segments.slice(0, -1);
-  const stem = base.replace(/\.(md|mdx|markdown|mdc)$/, "");
+  // A status at the end of a file name ("001-account-in-progress.md") is not what the doc is.
+  const stem = base
+    .replace(/\.(md|mdx|markdown|mdc)$/, "")
+    .replace(/[-_.](in[-_]progress|not[-_]yet|done|draft|wip|todo)$/, "");
+
+  // spec-kit's own tooling (commands, templates, its extensions' changelogs) describes the
+  // tool, not the project, whatever its file name or headings say.
+  if (dirs.includes(".specify"))
+    return {
+      kind: "agent-instructions",
+      confidence: 0.9,
+      reasons: ["spec-kit tooling in .specify/"],
+    };
 
   // Path signals
   const exact = EXACT_FILES[base];
@@ -168,8 +183,6 @@ export function classifyDoc(doc: ParsedDoc, content = ""): Classification {
   if (dirs.includes(".github") && /\.instructions\.md$/.test(base))
     s.add("agent-instructions", 10, "github instructions file");
   if (dirs.includes(".claude")) s.add("agent-instructions", 8, "in .claude/");
-
-  if (dirs.includes(".specify")) s.add("agent-instructions", 8, "spec-kit tooling in .specify/");
 
   // Kiro-style spec folders: .kiro/specs/<feature>/{requirements,design,tasks}.md
   if (dirs.includes(".kiro")) {
@@ -192,7 +205,6 @@ export function classifyDoc(doc: ParsedDoc, content = ""): Classification {
     const kind = NAME_WORDS[w];
     if (kind) s.add(kind, w === stemDashed ? 6 : 4, `file name contains "${w}"`);
   }
-  if (/^\d{3,4}[-_]/.test(stem)) s.add("adr", 2, "numbered file name");
 
   for (const d of dirs) {
     const kind = DIR_WORDS[d];
@@ -209,7 +221,12 @@ export function classifyDoc(doc: ParsedDoc, content = ""): Classification {
   );
   if (adrHeads.length >= 2)
     s.add("adr", 2 + adrHeads.length, `ADR headings: ${adrHeads.join(", ")}`);
-  if (/^adr[\s-]*\d+/.test(title) || /^\d{3,4}[:.]/.test(title)) s.add("adr", 4, `ADR-style title`);
+  if (/^adr[\s-]*\d+/.test(title)) s.add("adr", 4, "ADR-style title");
+  // Numbering alone ("032. Group", 032-group.md) is common for many kinds of doc: it only
+  // points to an ADR next to ADR content or in an ADR folder.
+  const adrContext = adrHeads.length > 0 || dirs.some((d) => /^(adrs?|decisions?)$/.test(d));
+  if (adrContext && /^\d{3,4}[-_]/.test(stem)) s.add("adr", 2, "numbered file name");
+  if (adrContext && /^\d{3,4}[:.]/.test(title)) s.add("adr", 4, "ADR-style title");
   const decisionLog = any(headings, /^\d{3,4}[:.\s-]/);
   if (decisionLog.length >= 2) s.add("adr", 3, `${decisionLog.length} numbered entries`);
 

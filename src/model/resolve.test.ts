@@ -316,3 +316,47 @@ describe("buildProjectModel: folder tasks", () => {
     expect(tracked).toEqual(["feature:admin"]);
   });
 });
+
+describe("buildProjectModel: loose checklists", () => {
+  it("does not attach checklist items in other docs to features by a shared word", () => {
+    const m = buildProjectModel([
+      doc(
+        "specs/085-groups/spec.md",
+        "spec",
+        "# Feature Specification: Groups\n\n- System MUST store groups\n",
+      ),
+      doc(
+        ".claude/skills/testing/review.md",
+        "agent-instructions",
+        "# Review\n\n- [ ] Each group of assertions stays on one subject\n",
+      ),
+    ]);
+    expect(m.relations.filter((r) => r.type === "tracks")).toEqual([]);
+  });
+});
+
+describe("buildProjectModel: template headings", () => {
+  const model = (name: string) =>
+    `# ${name}\n\n## Not done yet\n\n- [ ] Export ${name.toLowerCase()}s\n\n## Decisions taken while building it\n\nNone.\n`;
+
+  it("turns docs written from one template into one feature each, named by title", () => {
+    const m = buildProjectModel(
+      ["Account", "User", "Vault", "Group"].map((n) =>
+        doc(`spec/models/${n.toLowerCase()}.md`, "spec", model(n)),
+      ),
+    );
+    const features = m.entities.filter((e) => e.type === "feature").map((f) => f.name);
+    expect(features.sort()).toEqual(["Account", "Group", "User", "Vault"]);
+    const vault = m.entities.find((e) => e.name === "Vault")!;
+    expect(m.relations.filter((r) => r.type === "part_of" && r.target === vault.id)).toHaveLength(
+      1,
+    );
+  });
+
+  it("leaves headings that only a few docs share alone", () => {
+    const m = buildProjectModel(
+      ["Account", "User"].map((n) => doc(`spec/models/${n.toLowerCase()}.md`, "spec", model(n))),
+    );
+    expect(m.entities.some((e) => e.name === "Not done yet")).toBe(true);
+  });
+});

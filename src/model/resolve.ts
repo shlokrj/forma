@@ -1,6 +1,7 @@
 import type { DocLink, Section } from "../parse/types.js";
 import { extractDoc, type Candidate, type DocExtraction, type ExtractInputDoc } from "./extract.js";
-import { mentions, setSimilarity, slug, tokenSet } from "./normalize.js";
+import { titleSubject } from "./folders.js";
+import { cleanName, mentions, setSimilarity, slug, tokenSet } from "./normalize.js";
 import type {
   Entity,
   EntitySource,
@@ -92,8 +93,74 @@ function flattenWithParents(
 }
 
 /** Build the project model: extract per doc, merge across docs, relate, roll up. */
+/** A section heading found as a "feature" in this many specs is their template's structure. */
+const RECURRING_SECTION = 4;
+const SECTION_FEATURE = new Set(["section of a spec", "spec section with requirements"]);
+
+/**
+ * Docs written from one template share headings ("Not done yet", "Decisions taken while
+ * building it"). Those sections are not features: drop them, and when that leaves a doc with
+ * no feature, the doc itself is one feature named by its title.
+ */
+function foldRecurringSections(extractions: Map<string, DocExtraction>, docs: ExtractInputDoc[]) {
+  const isSectionFeature = (c: Candidate) =>
+    c.type === "feature" && !c.group && SECTION_FEATURE.has(c.evidence);
+  const docsByName = new Map<string, Set<string>>();
+  for (const x of extractions.values())
+    for (const c of x.candidates.filter(isSectionFeature)) {
+      const name = c.name.toLowerCase();
+      docsByName.set(name, (docsByName.get(name) ?? new Set()).add(x.docPath));
+    }
+  const recurring = new Set(
+    [...docsByName].filter(([, paths]) => paths.size >= RECURRING_SECTION).map(([n]) => n),
+  );
+  if (recurring.size === 0) return;
+
+  for (const doc of docs) {
+    const x = extractions.get(doc.path)!;
+    const drop = new Set(
+      x.candidates
+        .filter((c) => isSectionFeature(c) && recurring.has(c.name.toLowerCase()))
+        .map((c) => c.key),
+    );
+    if (drop.size === 0) continue;
+    const kept = x.candidates.filter((c) => !drop.has(c.key));
+    let home = kept.find((c) => c.type === "feature");
+    if (!home) {
+      const first = x.candidates.find((c) => drop.has(c.key))!;
+      home = {
+        ...first,
+        key: `${doc.path}#doc`,
+        name: titleSubject(doc.title) ?? cleanName(doc.title),
+        aliases: [],
+        sectionId: doc.sections[0]?.id ?? null,
+        anchor: { path: doc.path, startLine: 1, endLine: Math.max(1, doc.lineCount) },
+        confidence: 0.6,
+        evidence: "spec doc about one feature",
+        facts: x.candidates.filter((c) => drop.has(c.key)).flatMap((c) => c.facts),
+        items: [],
+        attrs: {},
+        context: "",
+      };
+      kept.unshift(home);
+      x.docEntity ??= home.key;
+      // Requirements and UI of the dropped sections now belong to the doc's feature.
+      for (const c of kept) if (c.parent && drop.has(c.parent)) c.parent = home.key;
+      for (const e of x.edges) {
+        if (drop.has(e.from)) e.from = home.key;
+        if (drop.has(e.to)) e.to = home.key;
+      }
+    } else {
+      for (const c of kept) if (c.parent && drop.has(c.parent)) c.parent = null;
+      x.edges = x.edges.filter((e) => !drop.has(e.from) && !drop.has(e.to));
+    }
+    x.candidates = kept;
+  }
+}
+
 export function buildProjectModel(docs: ExtractInputDoc[]): ProjectModel {
   const extractions = new Map<string, DocExtraction>(docs.map((d) => [d.path, extractDoc(d)]));
+  foldRecurringSections(extractions, docs);
   const candidates = [...extractions.values()].flatMap((x) => x.candidates);
   const byKey = new Map(candidates.map((c) => [c.key, c]));
 
@@ -332,6 +399,8 @@ export function buildProjectModel(docs: ExtractInputDoc[]): ProjectModel {
   const matchesRequirement = (text: Set<string>, req: Set<string>, strict: boolean) => {
     const shared = overlap(text, req);
     if (shared < 2) return false;
+    // A long paragraph shares words with almost anything: it must contain the whole requirement.
+    if (text.size > 2 * req.size) return shared === req.size && shared >= 3;
     if (shared === text.size || shared === req.size) return true;
     return !strict && shared >= 0.5 * Math.min(text.size, req.size);
   };
@@ -345,8 +414,9 @@ export function buildProjectModel(docs: ExtractInputDoc[]): ProjectModel {
   );
 
   for (const task of entities.filter((e) => e.type === "task")) {
-    // Tasks that already know their feature (a feature folder's tasks file) are not guessed at.
-    if (inSpec.has(task.id) || candidateOf.get(task)!.parentRelation === "tracks") continue;
+    // Only roadmap and plan tasks are matched by name. Tasks that already know their feature
+    // (a feature folder's tasks file) and loose checklists elsewhere are not guessed at.
+    if (inSpec.has(task.id) || candidateOf.get(task)!.parentRelation !== "scheduled_in") continue;
     const text = tokenSet(`${task.name} ${candidateOf.get(task)!.context}`);
     const own = tokenSet(task.name);
     const source: EntitySource = {

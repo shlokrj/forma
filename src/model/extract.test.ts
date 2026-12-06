@@ -327,3 +327,36 @@ The first screen people see.
     expect(x.candidates.some((c) => c.type === "ui-component")).toBe(false);
   });
 });
+
+describe("extractDoc: user stories are not UI", () => {
+  it("skips long or story headings that happen to end in a UI word", () => {
+    const x = extract(
+      "spec.md",
+      "spec",
+      "# Spec\n\n## Groups\n\n### Requirements\n\n- [ ] Users can group contacts\n\n### User Story 2 - See somebody's groups on their page (Priority: P1)\n\n- Given a contact, then the page lists groups\n",
+    );
+    expect(x.candidates.some((c) => c.type === "ui-component")).toBe(false);
+  });
+});
+
+describe("extractDoc: one entry per file", () => {
+  it("reads a changelog entry file as one dated entry", () => {
+    const x = extract(
+      "changelog/2026-11-18-01M7-possession-status-form.md",
+      "changelog",
+      "---\ntitle: The status of a possession can be changed on its form\npublished_at: 2026-11-18T13:13:14Z\n---\nIts form now has a status field.\n",
+    );
+    expect(x.candidates).toHaveLength(1);
+    expect(x.candidates[0]).toMatchObject({
+      type: "event",
+      name: "The status of a possession can be changed on its form",
+      attrs: { date: "2026-11-18" },
+    });
+    expect(x.candidates[0]!.items.map((i) => i.text)).toEqual(["Its form now has a status field."]);
+  });
+
+  it("takes the date from the file name when there is no front matter", () => {
+    const x = extract("progress/2026-12-01-sync.md", "progress", "# Sync\n\n- Shipped exports\n");
+    expect(x.candidates[0]?.attrs.date).toBe("2026-12-01");
+  });
+});

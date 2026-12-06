@@ -10,6 +10,12 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-06
 
+- More fixes from the monica test:
+  - Docs written from one template share section headings ("Not done yet", "Decisions taken while building it"). A heading that is a "feature" section in 4 or more specs is now treated as template structure: it is dropped, and a doc left without features becomes one feature named by its title.
+  - Numbered files (`032-group.md`, "032. Group") count as ADRs only next to ADR headings or in an ADR folder; before this, 78 data-model docs were decisions. Status suffixes in file names (`-in-progress`, `-not-yet`, `-done`) no longer decide the kind.
+  - Everything under `.specify/` is spec-kit tooling, even its extensions' changelogs. `changelog/` folders mean changelogs.
+  - A changelog or progress doc that is one entry (`changelog/2026-11-18-….md`, dated by front matter or file name) becomes one dated entry.
+  - Loose checklists are not matched to features by a shared word: only roadmap and plan tasks are matched by name. Long paragraphs must contain a whole requirement to mention it. In feature folders, research docs' "Decision" sections stay part of the feature, not ADRs. A spec section heading of more than four words, or one about a user story, is not a UI component.
 - Feature folders (`src/model/folders.ts`), found by testing on a real spec-kit repo (monicahq/monica: 2,025 docs, about 220 spec folders). Before this, template headings such as "User Scenarios & Testing _(mandatory)_" became features and merged across every spec, and task phases became 800 global milestones.
   - `specs/<NNN-name>/` and `.kiro/specs/<name>/` folders are one feature each. The spec file (`spec.md`, `requirements.md`) gives its name ("Feature Specification: Groups" → Groups), requirements, facts and UI sections. `tasks.md` and `plan.md` checkboxes become the feature's tasks with their phase, not milestones. Other docs in the folder (research, data model, contracts, checklists) count as describing it.
   - Two folders never merge into one feature, even with similar names, and a folder's tasks are not matched to other features by name.
