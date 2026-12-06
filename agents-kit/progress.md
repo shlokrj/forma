@@ -10,6 +10,9 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-06
 
+- Default view per entity and doc (`entityRoute` and `docRoute` in `web/src/model.ts`):
+  - Every link to an entity opens it where it is shown best. Features go to their workspace, a requirement to its feature, roadmap tasks, milestones and progress entries to the timeline, and components, design components and decisions to the architecture view. A task outside any milestone opens the feature it tracks, and anything else opens its source line.
+  - The doc panel has a "Show in …" button for docs that feed a model view, starting from the doc's main entity: a spec opens on its first feature, a roadmap on its first milestone, an ADR on its decision. A doc's own kind decides the view when it contributes to it; otherwise the view it contributes most to wins.
 - Component preview (`web/src/uiSpec.ts`, `web/src/components/UiPreview.tsx`):
   - Bullets that describe a UI component are read as UI elements, for example `Heading: "Welcome back"`, `Email address field`, `Primary button: "Sign in"` and `Link: "Forgot password?"`. Checkboxes, toggles, dropdowns, text areas, images and tabs are covered too. Sentences that describe behaviour are kept as notes instead of being drawn.
   - Components without such bullets are drawn from their name and description ("Button: primary and secondary variants" gives two buttons).

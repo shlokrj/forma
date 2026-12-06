@@ -5,6 +5,13 @@ import type { EntityType } from "./api";
 export const VIEWS = ["docs", "features", "architecture", "timeline"] as const;
 export type View = (typeof VIEWS)[number];
 
+export const VIEW_LABELS: Record<View, string> = {
+  docs: "Docs",
+  features: "Features",
+  architecture: "Architecture",
+  timeline: "Timeline",
+};
+
 export interface Route {
   view: View;
   /** Doc open in the side panel. */

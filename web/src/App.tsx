@@ -6,8 +6,8 @@ import { cx, DocMapView } from "./components/DocMapView";
 import { FeaturesView } from "./components/FeaturesView";
 import { TimelineView } from "./components/TimelineView";
 import { TopBar } from "./components/TopBar";
-import { indexModel } from "./model";
-import { formatHash, parseHash, type Route } from "./route";
+import { docRoute, indexModel } from "./model";
+import { formatHash, parseHash, VIEW_LABELS, type Route } from "./route";
 
 export function App() {
   const [scan, setScan] = useState<ScanPayload | null>(null);
@@ -122,6 +122,17 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
     }
   };
 
+  /** "Show in Timeline" and the like, for docs that feed a model view. */
+  const modelViewFor = (path: string) => {
+    const kind = scan.docs.find((d) => d.path === path)?.classification.kind;
+    const dest = kind ? docRoute(ix, path, kind) : null;
+    if (!dest || (dest.view === route.view && dest.entity === route.entity)) return null;
+    return {
+      label: `Show in ${VIEW_LABELS[dest.view]}`,
+      onOpen: () => navigate({ ...dest, line: null }),
+    };
+  };
+
   const viewProps = { scan, route, navigate, query, onMatchCount: setMatchCount };
 
   return (
@@ -158,6 +169,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         )}
         {route.doc && (
           <DocPanel
+            modelView={modelViewFor(route.doc)}
             scan={scan}
             docId={route.doc}
             line={route.line}

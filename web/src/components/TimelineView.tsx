@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { Entity } from "../api";
 import { ENTITY_COLORS } from "../kinds";
-import { displayName, timeline, type ModelIndex } from "../model";
-import { viewForEntity, type Route } from "../route";
+import { displayName, entityRoute, timeline, type ModelIndex } from "../model";
+import type { Route } from "../route";
 import { cx, reduceMotion } from "./DocMapView";
 import { EntityDetails } from "./EntityDetails";
 import { SourceLink } from "./SourceLink";
@@ -71,13 +71,10 @@ export function TimelineView({ ix, route, navigate, query, submitNonce, onMatchC
   const openSource = (doc: string, line: number) => navigate({ doc, line });
   const select = (id: string) => navigate({ entity: id }, { replace: true });
   const openEntity = (e: Entity) => {
-    if (TIMELINE_TYPES.has(e.type)) return select(e.id);
-    const view = viewForEntity(e.type);
-    if (view) navigate({ view, entity: e.id });
-    else if (e.type === "requirement") {
-      const feature = ix.out.get(e.id)?.find((r) => r.type === "part_of")?.target;
-      if (feature) navigate({ view: "features", entity: feature });
-    }
+    const dest = entityRoute(ix, e);
+    if (dest?.view === "timeline") select(dest.entity);
+    else if (dest) navigate(dest);
+    else openSource(e.sources[0]!.anchor.path, e.sources[0]!.anchor.startLine);
   };
   const itemClass = (id: string) =>
     cx(

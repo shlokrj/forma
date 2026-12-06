@@ -578,6 +578,9 @@ code {
   overflow-wrap: anywhere;
 }
 .panel-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 12px;
 }
 .panel-facts {

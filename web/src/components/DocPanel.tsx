@@ -12,6 +12,8 @@ interface Props {
   line?: number | null;
   onNavigate: (docId: string) => void;
   onClose: () => void;
+  /** The model view that shows what this doc describes, if any. */
+  modelView?: { label: string; onOpen: () => void } | null;
 }
 
 const cache = new Map<string, Promise<DocPayload>>();
@@ -52,7 +54,7 @@ function formatValue(v: unknown): string {
   return String(v);
 }
 
-export function DocPanel({ scan, docId, line = null, onNavigate, onClose }: Props) {
+export function DocPanel({ scan, docId, line = null, onNavigate, onClose, modelView }: Props) {
   const [state, setState] = useState<
     | { status: "loading" }
     | { status: "ready"; data: DocPayload }
@@ -184,6 +186,11 @@ export function DocPanel({ scan, docId, line = null, onNavigate, onClose }: Prop
           >
             {open.label}
           </a>
+          {modelView && (
+            <button type="button" className="btn" onClick={modelView.onOpen}>
+              {modelView.label}
+            </button>
+          )}
         </div>
         <dl className="panel-facts">
           <div>

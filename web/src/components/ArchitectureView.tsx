@@ -12,8 +12,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Entity, EntityType, RelationType } from "../api";
 import { architectureGraph, layoutArchitecture, type ArchNode } from "../archGraph";
 import { ENTITY_COLORS, ENTITY_LABELS } from "../kinds";
-import { impact, type ModelIndex } from "../model";
-import { viewForEntity, type Route } from "../route";
+import { entityRoute, impact, type ModelIndex } from "../model";
+import type { Route } from "../route";
 import { ArchEdge } from "./ArchEdge";
 import { cx, reduceMotion } from "./DocMapView";
 import { EntityDetails } from "./EntityDetails";
@@ -179,11 +179,10 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
   }
 
   const openEntity = (e: Entity) => {
-    if (inGraph(e.id)) navigate({ entity: e.id }, { replace: true });
-    else {
-      const view = viewForEntity(e.type);
-      if (view) navigate({ view, entity: e.id });
-    }
+    if (inGraph(e.id)) return navigate({ entity: e.id }, { replace: true });
+    const dest = entityRoute(ix, e);
+    if (dest) navigate(dest);
+    else navigate({ doc: e.sources[0]!.anchor.path, line: e.sources[0]!.anchor.startLine });
   };
 
   return (

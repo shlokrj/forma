@@ -1,4 +1,13 @@
-import type { Entity, EventItem, ProjectModel, Relation, RelationType } from "./api";
+import type {
+  DocKind,
+  Entity,
+  EntityType,
+  EventItem,
+  ProjectModel,
+  Relation,
+  RelationType,
+} from "./api";
+import { viewForEntity, type View } from "./route";
 
 /** Lookups over the project model. */
 export interface ModelIndex {
@@ -296,4 +305,74 @@ export function connections(ix: ModelIndex, id: string): { verb: string; items: 
     if (entity) add(VERBS[r.type].in, { entity, relation: r });
   }
   return [...groups.entries()].map(([verb, items]) => ({ verb, items }));
+}
+
+export interface Destination {
+  view: View;
+  entity: string;
+}
+
+/**
+ * Where an entity is best shown. Requirements open in their feature, roadmap tasks on the
+ * timeline, loose tasks in the feature they track. Null means "open its source line".
+ */
+export function entityRoute(ix: ModelIndex, e: Entity): Destination | null {
+  if (e.type === "requirement") {
+    const feature = linked(ix, e.id, ["part_of"], "out").find((f) => f.type === "feature");
+    return feature ? { view: "features", entity: feature.id } : null;
+  }
+  if (e.type === "task") {
+    if (linked(ix, e.id, ["scheduled_in"], "out").length) return { view: "timeline", entity: e.id };
+    const tracked = linked(ix, e.id, ["tracks"], "out")[0];
+    return tracked ? entityRoute(ix, tracked) : null;
+  }
+  const view = viewForEntity(e.type);
+  return view ? { view, entity: e.id } : null;
+}
+
+/** The view each kind of doc is best seen in. */
+const DOC_VIEWS: Partial<Record<DocKind, View>> = {
+  spec: "features",
+  roadmap: "timeline",
+  plan: "timeline",
+  progress: "timeline",
+  changelog: "timeline",
+  architecture: "architecture",
+  "design-system": "architecture",
+  adr: "architecture",
+};
+
+/** Within a view, which entity types make the best starting point. */
+const LEAD_TYPES: Record<View, EntityType[]> = {
+  docs: [],
+  features: ["feature", "requirement"],
+  timeline: ["milestone", "event", "task"],
+  architecture: ["component", "ui-component", "decision"],
+};
+
+/**
+ * The model view that shows what a doc describes, with the entity to start from: a spec opens
+ * on its first feature, a roadmap on its first milestone. Null when the doc adds nothing.
+ */
+export function docRoute(ix: ModelIndex, path: string, kind: DocKind): Destination | null {
+  const destinations = ix.model.entities
+    .filter((e) => e.sources.some((s) => s.anchor.path === path))
+    .map((e) => ({ e, d: entityRoute(ix, e) }))
+    .filter((x): x is { e: Entity; d: Destination } => x.d !== null);
+  if (destinations.length === 0) return null;
+
+  // The doc kind's own view if the doc contributes to it, else the view it contributes most to.
+  const counts = new Map<View, number>();
+  for (const { d } of destinations) counts.set(d.view, (counts.get(d.view) ?? 0) + 1);
+  const preferred = DOC_VIEWS[kind];
+  const view =
+    preferred && counts.has(preferred)
+      ? preferred
+      : [...counts.entries()].sort((a, b) => b[1] - a[1])[0]![0];
+
+  const inView = destinations.filter((x) => x.d.view === view);
+  const lead = LEAD_TYPES[view];
+  const rank = (e: Entity) => (lead.includes(e.type) ? lead.indexOf(e.type) : lead.length);
+  const best = inView.reduce((a, b) => (rank(b.e) < rank(a.e) ? b : a));
+  return best.d;
 }

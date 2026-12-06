@@ -1,8 +1,8 @@
 import { useEffect, useMemo } from "react";
 import type { Entity, ScanPayload } from "../api";
 import { ENTITY_COLORS, ENTITY_LABELS } from "../kinds";
-import { featureWorkspace, type ModelIndex, type TrackedTask } from "../model";
-import { viewForEntity, type Route } from "../route";
+import { entityRoute, featureWorkspace, type ModelIndex, type TrackedTask } from "../model";
+import type { Route } from "../route";
 import { sketchOf } from "../uiSpec";
 import { SourceLink } from "./SourceLink";
 import { UiPreview } from "./UiPreview";
@@ -45,8 +45,8 @@ export function FeaturesView({ ix, route, navigate, query, onMatchCount }: Props
 
   const openSource = (doc: string, line: number) => navigate({ doc, line });
   const openEntity = (e: Entity) => {
-    const view = viewForEntity(e.type);
-    if (view) navigate({ view, entity: e.id });
+    const dest = entityRoute(ix, e);
+    if (dest) navigate(dest);
     else openSource(e.sources[0]!.anchor.path, e.sources[0]!.anchor.startLine);
   };
 

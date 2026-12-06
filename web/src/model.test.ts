@@ -5,6 +5,8 @@ import { scan } from "../../src/scan";
 import {
   connections,
   displayName,
+  docRoute,
+  entityRoute,
   featureWorkspace,
   impact,
   indexModel,
@@ -149,5 +151,47 @@ describe("displayName", () => {
     expect(displayName({ ...e, name: "iOS app" })).toBe("iOS app");
     expect(displayName({ ...e, name: "API server" })).toBe("API server");
     expect(displayName({ ...e, name: "v0.1: private alpha" })).toBe("v0.1: private alpha");
+  });
+});
+
+describe("default views", () => {
+  const e = (id: string) => ix.byId.get(id)!;
+
+  it("sends each entity to the view that shows it best", () => {
+    expect(entityRoute(ix, e("feature:authentication"))).toEqual({
+      view: "features",
+      entity: "feature:authentication",
+    });
+    // A requirement opens inside its feature.
+    expect(entityRoute(ix, e("requirement:users-can-reset-a-forgotten-password"))).toEqual({
+      view: "features",
+      entity: "feature:authentication",
+    });
+    expect(entityRoute(ix, e("task:password-reset"))).toEqual({
+      view: "timeline",
+      entity: "task:password-reset",
+    });
+    expect(entityRoute(ix, e("decision:use-postgres"))?.view).toBe("architecture");
+    expect(entityRoute(ix, e("event:2026-11-20"))?.view).toBe("timeline");
+  });
+
+  it("opens each kind of doc on its own view, starting from its main entity", () => {
+    expect(docRoute(ix, "docs/spec.md", "spec")).toEqual({
+      view: "features",
+      entity: "feature:authentication",
+    });
+    expect(docRoute(ix, "docs/roadmap.md", "roadmap")).toEqual({
+      view: "timeline",
+      entity: "milestone:v0-1-private-alpha",
+    });
+    expect(docRoute(ix, "docs/architecture.md", "architecture")).toEqual({
+      view: "architecture",
+      entity: "component:web-app",
+    });
+    expect(docRoute(ix, "docs/adr/001-use-postgres.md", "adr")).toEqual({
+      view: "architecture",
+      entity: "decision:use-postgres",
+    });
+    expect(docRoute(ix, "README.md", "readme")).toBeNull();
   });
 });
