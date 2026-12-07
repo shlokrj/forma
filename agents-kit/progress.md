@@ -4,12 +4,17 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 4: verification**, in progress: the code index, the checks and their views are done, and the exit criterion is met on monica. Next: re-running on file change or commit. Phases 0–3 are done.
+**Phase 5: visual reasoning**, not started. Phases 0–4 are done.
 
 ## Log
 
 ### 2026-12-07
 
+- Re-running on change, which finishes phase 4:
+  - `forma serve` scans again when files in a local folder change, including commits and checkouts. Changes to ignored files, editor swap files and dependency folders don't count, and a burst of saves gives one scan. If files change during a scan, it scans once more.
+  - For a GitHub repo it checks the branch for a new commit every 2 minutes and scans again when there is one.
+  - Open pages are told over server-sent events (`/api/events`): they reload the data, and the top bar shows "Updated: docs/architecture.md changed" for a few seconds, then "Live".
+  - `--no-watch` turns it off; the Rescan button still works.
 - Verification in the web app:
   - A Checks tab, with the number of discrepancies on it. Findings are grouped by kind and then by doc (with the doc's feature). Each shows the doc's words, what the code or the other doc says (`≠ SESSION_TTL_SECONDS = 7 * 24 * 60 * 60`), and the message, with links to both lines. The tab's search filters findings.
   - Feature workspace: requirements and tasks show "Found in code", "Partly in code", "Code disagrees" and the like, linking to the code. A feature lists its discrepancies under its title, the feature list shows a count, and "What the docs state" says whether the code agrees with each row.

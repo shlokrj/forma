@@ -37,6 +37,7 @@ options
 serve options
   --port <n>          port to listen on (default 4321, next free port if taken)
   --open              open the doc map in your browser
+  --no-watch          do not scan again when files change (github: new commits)
 `;
 
 export async function main(argv: string[]): Promise<number> {
@@ -55,6 +56,7 @@ export async function main(argv: string[]): Promise<number> {
         "keep-clone": { type: "boolean", default: false },
         port: { type: "string" },
         open: { type: "boolean", default: false },
+        watch: { type: "boolean", default: true },
         color: { type: "boolean" },
         help: { type: "boolean", short: "h", default: false },
         version: { type: "boolean", short: "v", default: false },
@@ -89,6 +91,7 @@ export async function main(argv: string[]): Promise<number> {
       open: values.open,
       exclude: values.exclude,
       respectGitignore: values.gitignore,
+      watch: values.watch,
     });
   }
 
@@ -143,7 +146,13 @@ function openInBrowser(url: string) {
 
 async function runServe(
   input: string,
-  opts: { port: number; open: boolean; exclude?: string[]; respectGitignore: boolean },
+  opts: {
+    port: number;
+    open: boolean;
+    exclude?: string[];
+    respectGitignore: boolean;
+    watch: boolean;
+  },
 ): Promise<number> {
   process.stderr.write(`forma: scanning ${input}…\n`);
   let running;
@@ -152,12 +161,18 @@ async function runServe(
       input,
       port: opts.port,
       scanOptions: { exclude: opts.exclude, respectGitignore: opts.respectGitignore },
+      watch: opts.watch,
     });
   } catch (err) {
     process.stderr.write(`forma: ${(err as Error).message}\n`);
     return 1;
   }
-  process.stdout.write(`forma doc map running at ${running.url}\n(press ctrl+c to stop)\n`);
+  const live = !opts.watch
+    ? ""
+    : /^(https?:\/\/)?(www\.)?github\.com\/|^github:/.test(input)
+      ? "checking github for new commits, "
+      : "scanning again when files change, ";
+  process.stdout.write(`forma doc map running at ${running.url}\n(${live}press ctrl+c to stop)\n`);
   if (opts.open) openInBrowser(running.url);
 
   await new Promise<void>((resolve) => {

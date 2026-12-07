@@ -97,6 +97,18 @@ async function git(args: string[], cwd?: string): Promise<string> {
   }
 }
 
+/** The commit a GitHub URL's branch or tag points at now, or null if it names no branch or tag. */
+export async function remoteHead(
+  input: string,
+  options: Pick<GithubIngestOptions, "remoteUrl"> = {},
+): Promise<string | null> {
+  const ref = parseGithubUrl(input);
+  if (!ref) return null;
+  const remote = options.remoteUrl ?? `https://github.com/${ref.owner}/${ref.repo}.git`;
+  const out = await git(["ls-remote", "--", remote, ref.ref ?? "HEAD"]);
+  return out.split("\n")[0]?.split("\t")[0] || null;
+}
+
 /** Shallow-clone a GitHub repo and collect its Markdown files. */
 export async function ingestGithub(
   input: string,

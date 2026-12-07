@@ -1,6 +1,6 @@
 # Architecture
 
-> Status: components 1–4 and 6 are built (phases 0–3). Component 5 is being built in phase 4: the code index, the checks and their views exist; re-running on change does not yet. 7 and 8 are still the proposed design. "Built" notes under each component say what the code does today. Update this file as decisions are made.
+> Status: components 1–4 and 6 are built (phases 0–3). Component 5 is built (phase 4). 7 and 8 are still the proposed design. "Built" notes under each component say what the code does today. Update this file as decisions are made.
 
 ## Where the code is
 
@@ -102,7 +102,7 @@ Built so far (`src/code/`), the index only:
 - Values are kept only when they are literals (`src/code/values.ts`): numbers, arithmetic on numbers, strings, booleans, the default of an env lookup (`env('X', 120)`), and durations in library spellings ("7d", `24 * time.Hour`, `timedelta(days=7)`, `Duration.ofDays(7)`, `30.minutes`). The time unit comes from the code or from the name's last word (`_MS`, `Seconds`, `_DAYS`); a bare number keeps no unit.
 - Test files (tests, specs, fixtures) give symbols only, since their routes and values exercise the code rather than define it.
 
-Verification so far (`src/verify/`, decision 008):
+Verification (`src/verify/`, decision 008):
 
 - `scan()` returns `verification`: a list of findings, each with a status (verified, partial, missing, contradicted, stale), the doc line it checked, the evidence (other doc lines, or code), a one-line message and a confidence.
 - Claims (`claims.ts`) are amounts stated in docs: a table row whose value cell is an amount ("Session expiry | 24 hours"), or an amount in a sentence ("expire after **7 days**", "5 failed attempts"). Amounts are normalized: seconds for time, bytes for size, counts with the noun they count. Changelogs, progress logs and roadmaps are skipped, since they describe other times.
@@ -112,6 +112,7 @@ Verification so far (`src/verify/`, decision 008):
   - Values: a claim against the config values that set the same thing (same key, or the same measure and subject; a count must name what it counts). Units come from the code or the setting's name; a bare number is tried in seconds, milliseconds, minutes, hours and days, with lower confidence. Agreeing gives verified, disagreeing contradicted.
   - File paths: paths named in list items and paragraphs are looked up among the repo's files (also relative to the doc, and as the end of a longer path). A ticked task whose file is not there is **missing**; prose naming a file that is not there is **stale**, in living docs only (not agent tooling folders or feature folders, and not logs, databases or keys, which appear at runtime). Unticked tasks, ticked deletions and renames, placeholders and paths outside the repo's top folders are not checked. A file in the same folder with nearly the same name, or the same name renumbered, is offered as a likely rename.
   - Work: requirements and tasks are matched to the one source file that shares most of their words, weighted by rarity (words the code never uses count half). Tests and agent tooling folders (`.specify/`, `.claude/`) are left out, and so are activities ("Run …", "Verify …"). This gives verified or partial, never an alert (decision 008).
+- Running again (`src/server/watch.ts`): `forma serve` watches a local folder (commits and checkouts show up as changes to `.git/HEAD` and refs) and scans again 400 ms after the last relevant change; files the scan ignores do not count. For a GitHub source it asks the branch's head with `git ls-remote` every 2 minutes and scans again on a new commit. Open pages hear about it over server-sent events (`/api/events`), reload the data and say what changed. `--no-watch` turns it off.
 
 ### 6. Views
 

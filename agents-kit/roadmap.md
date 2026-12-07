@@ -45,7 +45,7 @@ Phases build on each other. Each phase should ship something usable on its own.
 - [x] Match requirements and tasks to code
 - [x] Statuses: verified / partial / missing / contradicted / stale doc
 - [x] Discrepancy alerts (docs vs code, and docs vs docs)
-- [ ] Re-run on file change or commit
+- [x] Re-run on file change or commit
 
 **Exit:** Forma flags at least one real doc/code mismatch in a real project.
 

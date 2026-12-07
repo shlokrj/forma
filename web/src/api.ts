@@ -1,6 +1,6 @@
-import type { DocPayload, FilePayload, ScanPayload } from "../../src/server/server";
+import type { DocPayload, FilePayload, ScanEvent, ScanPayload } from "../../src/server/server";
 
-export type { DocPayload, FilePayload, ScanPayload };
+export type { DocPayload, FilePayload, ScanEvent, ScanPayload };
 export type { Evidence, Finding, VerifyStatus } from "../../src/verify/types";
 export type { DocKind } from "../../src/classify/classify";
 export type {

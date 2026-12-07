@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchScan, rescan, type ScanPayload } from "./api";
+import { fetchScan, rescan, type ScanEvent, type ScanPayload } from "./api";
 import { clearDocCache, DocPanel } from "./components/DocPanel";
 import { ArchitectureView } from "./components/ArchitectureView";
 import { ChecksView } from "./components/ChecksView";
@@ -111,9 +111,43 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
     return () => window.removeEventListener("keydown", onKey);
   }, [navigate]);
 
+  // The server scans again when files change and says so; reload when it does.
+  const [liveNote, setLiveNote] = useState<string | null>(null);
+  const manual = useRef(false);
+  useEffect(() => {
+    if (scan.live === "off" || typeof EventSource === "undefined") return;
+    const events = new EventSource("/api/events");
+    let clearNote: ReturnType<typeof setTimeout> | undefined;
+    events.addEventListener("scan", (e) => {
+      const { reason } = JSON.parse((e as MessageEvent<string>).data) as ScanEvent;
+      // This tab asked for it and gets the new scan from that request.
+      if (reason === "manual" && manual.current) return;
+      fetchScan().then(
+        (next) => {
+          clearDocCache();
+          onScan(next);
+          setRescanError(null);
+          setLiveNote(reason === "manual" ? "Updated" : `Updated: ${reason}`);
+          clearTimeout(clearNote);
+          clearNote = setTimeout(() => setLiveNote(null), 6000);
+        },
+        (err: Error) => setRescanError(err.message),
+      );
+    });
+    events.addEventListener("scan-error", (e) => {
+      const { message } = JSON.parse((e as MessageEvent<string>).data) as { message: string };
+      setRescanError(message);
+    });
+    return () => {
+      clearTimeout(clearNote);
+      events.close();
+    };
+  }, [scan.live, onScan]);
+
   const doRescan = async () => {
     setRescanning(true);
     setRescanError(null);
+    manual.current = true;
     try {
       const next = await rescan();
       clearDocCache();
@@ -121,6 +155,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
     } catch (err) {
       setRescanError((err as Error).message);
     } finally {
+      manual.current = false;
       setRescanning(false);
     }
   };
@@ -157,6 +192,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         onRescan={() => void doRescan()}
         rescanning={rescanning}
         matchCount={matchCount}
+        liveNote={liveNote}
       />
       {rescanError && (
         <p className="banner" role="alert">

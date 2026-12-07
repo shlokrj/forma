@@ -5,11 +5,21 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { scan, type ScanOptions, type ScanResult, type ScannedDoc } from "../scan.js";
+import { watchSource, type WatchOptions } from "./watch.js";
 
 /** What the web app receives from GET /api/scan. Doc text is fetched separately. */
 export interface ScanPayload extends Omit<ScanResult, "docs" | "code"> {
   docs: Omit<ScannedDoc, "content">[];
   scannedAt: string;
+  /** How the server notices changes: a watched folder, a polled GitHub branch, or not at all. */
+  live: "watching" | "polling" | "off";
+}
+
+/** Sent on GET /api/events (server-sent events) after every new scan. */
+export interface ScanEvent {
+  scannedAt: string;
+  /** What set it off: "manual", "src/auth/session.ts changed", "new commit 1a2b3c4". */
+  reason: string;
 }
 
 export interface DocPayload {
@@ -34,6 +44,8 @@ export interface ServeOptions {
   port?: number;
   /** Interface to bind. Defaults to loopback so docs are never exposed on the network. */
   host?: string;
+  /** Scan again when files change (or a GitHub branch gets a commit). Default true. */
+  watch?: boolean | WatchOptions;
 }
 
 export interface RunningServer {
@@ -77,9 +89,14 @@ function sendJson(res: ServerResponse, status: number, body: unknown) {
   res.end(data);
 }
 
-function toPayload({ code: _code, ...result }: ScanResult, scannedAt: Date): ScanPayload {
+function toPayload(
+  { code: _code, ...result }: ScanResult,
+  scannedAt: Date,
+  live: ScanPayload["live"],
+): ScanPayload {
   return {
     ...result,
+    live,
     docs: result.docs.map(({ content: _content, ...doc }) => doc),
     scannedAt: scannedAt.toISOString(),
   };
@@ -104,22 +121,62 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
   const webDir = options.webDir === undefined ? defaultWebDir() : options.webDir;
 
   let current = await scan(options.input, scanOptions);
-  let payload = toPayload(current, new Date());
+  const watching = options.watch ?? true;
+  const live: ScanPayload["live"] = !watching
+    ? "off"
+    : current.source.type === "github"
+      ? "polling"
+      : "watching";
+  let payload = toPayload(current, new Date(), live);
   let rescanning: Promise<void> | null = null;
+  /** Files changed while a scan was running: scan once more when it is done. */
+  let stale: string | null = null;
+  const clients = new Set<ServerResponse>();
 
-  const rescan = () => {
-    rescanning ??= scan(options.input, scanOptions)
+  const send = (event: string, data: unknown) => {
+    for (const res of clients) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+
+  const rescan = (reason = "manual"): Promise<void> => {
+    if (rescanning) {
+      if (reason !== "manual") stale = reason;
+      return rescanning;
+    }
+    rescanning = scan(options.input, scanOptions)
       .then(async (result) => {
         const previous = current;
         current = result;
-        payload = toPayload(result, new Date());
+        payload = toPayload(result, new Date(), live);
+        send("scan", { scannedAt: payload.scannedAt, reason } satisfies ScanEvent);
         await removeClone(previous);
+      })
+      .catch((err: Error) => {
+        send("scan-error", { message: err.message, reason });
+        if (reason === "manual") throw err;
       })
       .finally(() => {
         rescanning = null;
+        if (stale) {
+          const next = stale;
+          stale = null;
+          void rescan(next);
+        }
       });
     return rescanning;
   };
+
+  const stopWatching = watching
+    ? await watchSource(
+        options.input,
+        () => current,
+        (reason) => void rescan(reason),
+        {
+          exclude: scanOptions.exclude,
+          respectGitignore: scanOptions.respectGitignore,
+          ...(typeof watching === "object" ? watching : {}),
+        },
+      )
+    : () => {};
 
   async function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string) {
     if (!webDir) {
@@ -158,6 +215,17 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
 
       if (pathname === "/api/scan" && req.method === "GET") {
         return sendJson(res, 200, payload);
+      }
+      if (pathname === "/api/events" && req.method === "GET") {
+        res.writeHead(200, {
+          "content-type": "text/event-stream; charset=utf-8",
+          "cache-control": "no-store",
+          connection: "keep-alive",
+        });
+        res.write(`retry: 3000\n\n`);
+        clients.add(res);
+        req.on("close", () => clients.delete(res));
+        return;
       }
       if (pathname === "/api/rescan" && req.method === "POST") {
         await rescan();
@@ -223,7 +291,11 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
     server,
     url: `http://${host === "0.0.0.0" ? "localhost" : host}:${port}`,
     close: async () => {
+      stopWatching();
+      for (const res of clients) res.end();
+      clients.clear();
       await new Promise<void>((resolve) => server.close(() => resolve()));
+      await rescanning?.catch(() => {});
       await removeClone(current);
     },
   };

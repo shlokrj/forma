@@ -2130,6 +2130,29 @@ code {
 
 /* Small screens: the panel becomes a bottom sheet */
 
+.topbar-live {
+  flex: none;
+  max-width: 280px;
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.topbar-live:not(:empty)::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #2b7a3a;
+  vertical-align: 1px;
+}
+.topbar-live.is-fresh {
+  color: var(--ink-2);
+}
+
 /* Verification: marks, alerts, the checks view and the code panel */
 
 :root {
@@ -2482,7 +2505,8 @@ code {
   .topbar-search input {
     padding-right: 10px;
   }
-  .topbar-matches {
+  .topbar-matches,
+  .topbar-live {
     display: none;
   }
   .workspace {

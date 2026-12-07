@@ -14,7 +14,15 @@ interface Props {
   onRescan: () => void;
   rescanning: boolean;
   matchCount: number | null;
+  /** "Updated: docs/spec.md changed", shortly after the server scanned again on its own. */
+  liveNote: string | null;
 }
+
+const LIVE: Record<ScanPayload["live"], string> = {
+  watching: "Scans again when files change",
+  polling: "Scans again when the branch gets a new commit",
+  off: "Scans only when you rescan",
+};
 
 function sourceName(scan: ScanPayload): { name: string; detail: string } {
   const s = scan.source;
@@ -49,6 +57,7 @@ export function TopBar({
   onRescan,
   rescanning,
   matchCount,
+  liveNote,
 }: Props) {
   const { name, detail } = sourceName(scan);
   const docEdges = scan.graph.edges.filter(
@@ -114,6 +123,13 @@ export function TopBar({
           </span>
         )}
       </form>
+      <span
+        className={liveNote ? "topbar-live is-fresh" : "topbar-live"}
+        role="status"
+        title={`${LIVE[scan.live]}. Last scan ${new Date(scan.scannedAt).toLocaleTimeString()}.`}
+      >
+        {liveNote ?? (scan.live === "off" ? "" : "Live")}
+      </span>
       <button type="button" className="btn" onClick={onRescan} disabled={rescanning}>
         {rescanning ? "Rescanning…" : "Rescan"}
       </button>

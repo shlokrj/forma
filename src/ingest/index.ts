@@ -4,7 +4,7 @@ import type { IngestResult } from "./types.js";
 
 export * from "./types.js";
 export { ingestLocal, isDocPath, DEFAULT_IGNORED_DIRS } from "./local.js";
-export { ingestGithub, parseGithubUrl } from "./github.js";
+export { ingestGithub, parseGithubUrl, remoteHead } from "./github.js";
 
 export interface Ingested extends IngestResult {
   /** Clean up anything ingestion created (for example a cloned repo). */
