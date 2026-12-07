@@ -73,7 +73,7 @@ async function readGitignore(dirAbs: string): Promise<string | null> {
   }
 }
 
-/** Walk a local folder and collect every Markdown / agent-instruction file. */
+/** Walk a local folder and collect every Markdown / agent-instruction file, and every file's path. */
 export async function ingestLocal(
   rootInput: string,
   options: LocalIngestOptions = {},
@@ -89,6 +89,7 @@ export async function ingestLocal(
 
   const baseScope: IgnoreScope = { base: "", ig: ignore().add(options.exclude ?? []) };
   const docs: IngestedDoc[] = [];
+  const files: string[] = [];
   const skipped: IngestResult["skipped"] = [];
 
   async function walk(dirRel: string, scopes: IgnoreScope[]): Promise<void> {
@@ -112,8 +113,9 @@ export async function ingestLocal(
         continue;
       }
 
-      if (!entry.isFile() || !isDocPath(rel)) continue;
-      if (isIgnored(current, rel, false)) continue;
+      if (!entry.isFile() || isIgnored(current, rel, false)) continue;
+      files.push(rel);
+      if (!isDocPath(rel)) continue;
 
       const absolutePath = path.join(root, rel);
       const { size } = await stat(absolutePath);
@@ -128,6 +130,7 @@ export async function ingestLocal(
 
   await walk("", [baseScope]);
   docs.sort((a, b) => a.path.localeCompare(b.path));
+  files.sort();
 
-  return { source: { type: "local", root }, root, docs, skipped };
+  return { source: { type: "local", root }, root, docs, files, skipped };
 }

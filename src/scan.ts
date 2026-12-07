@@ -2,6 +2,7 @@ import { stat } from "node:fs/promises";
 import path from "node:path";
 import { ingest, type SourceInfo } from "./ingest/index.js";
 import type { GithubIngestOptions } from "./ingest/github.js";
+import { indexCode, type CodeIndex } from "./code/index.js";
 import { classifyDoc, type Classification } from "./classify/classify.js";
 import { buildDocGraph, type DocGraph, type PathStatus } from "./graph/docgraph.js";
 import { buildProjectModel } from "./model/resolve.js";
@@ -28,6 +29,8 @@ export interface ScanResult {
   graph: DocGraph;
   /** Features, components, requirements, … extracted from the docs and merged across them. */
   model: ProjectModel;
+  /** Files, symbols, routes and config values read from the source code. */
+  code: CodeIndex;
   /** Internal links whose target does not exist under the root. */
   brokenLinks: BrokenLink[];
   skipped: { path: string; reason: string }[];
@@ -80,6 +83,7 @@ export async function scan(input: string, options: ScanOptions = {}): Promise<Sc
 
     const graph = buildDocGraph(docs, (p) => status.get(p) ?? "missing");
     const model = buildProjectModel(docs);
+    const code = await indexCode(ingested.root, ingested.files);
 
     return {
       source: ingested.source,
@@ -87,6 +91,7 @@ export async function scan(input: string, options: ScanOptions = {}): Promise<Sc
       docs,
       graph,
       model,
+      code,
       brokenLinks,
       skipped: ingested.skipped,
     };

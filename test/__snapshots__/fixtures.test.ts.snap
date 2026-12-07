@@ -78,6 +78,8 @@ project model  3 features · 9 requirements · 5 components · 2 design componen
   Authentication  in-progress 3/5   docs/spec.md
   Tasks           in-progress 2/4   docs/spec.md
   Notifications   planned     0/1   docs/spec.md
+
+code  5 source files (4 ts, 1 env) · 11 symbols · 5 routes · 4 config values
 "
 `;
 
@@ -137,6 +139,8 @@ doc graph  2 connections between docs · 8 unlinked docs
 
 project model  1 feature · 2 tasks
   Deep spec  unknown           notes/deep/deeper/spec.md
+
+code  1 source file (1 py) · 0 symbols · 0 routes · 0 config values
 
 2 broken internal links
   README.markdown:9  → docs/nope.md

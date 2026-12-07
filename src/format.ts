@@ -123,6 +123,25 @@ export function formatScan(result: ScanResult, options: FormatOptions = {}): str
   }
   out.push("");
 
+  const { code } = result;
+  if (code.files.length) {
+    const langs = new Map<string, number>();
+    for (const f of code.files) langs.set(f.lang, (langs.get(f.lang) ?? 0) + 1);
+    const top = [...langs.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([lang, n]) => `${n} ${lang}`)
+      .join(", ");
+    const parts = [
+      plural(code.symbols.length, "symbol"),
+      plural(code.routes.length, "route"),
+      plural(code.config.length, "config value"),
+    ];
+    out.push(
+      `${s("bold", "code")}  ${s("dim", `${plural(code.files.length, "source file")} (${top}) · ${parts.join(" · ")}`)}`,
+      "",
+    );
+  }
+
   if (result.brokenLinks.length) {
     out.push(s(["bold", "yellow"], `${plural(result.brokenLinks.length, "broken internal link")}`));
     for (const { from, link } of result.brokenLinks) {

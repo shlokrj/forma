@@ -4,9 +4,20 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 4: verification**, next. Phases 0–3 are done.
+**Phase 4: verification**, in progress: the code index is done. Phases 0–3 are done.
 
 ## Log
+
+### 2026-12-07
+
+- Code index (`src/code/`), the first step of verification:
+  - `scan()` now also reads the repo's source code and returns `code`: the files read, every file path, symbols, routes and config values, each with its file and line. The cli prints a one-line summary.
+  - Regexes per language: TS/JS, Python, Go, PHP, Ruby, Java, Kotlin, Rust, C#, Swift, and the script block of Vue and Svelte files. Routes from the common frameworks, including Next.js and SvelteKit file routes.
+  - Config values keep only literals, and durations are read in the usual library spellings with their unit, so a value can be compared with a doc later: `SESSION_TTL_SECONDS = 7 * 24 * 60 * 60` reads as 604,800 seconds, `env('SESSION_LIFETIME', 120)` as 120.
+  - Test files give symbols only. Comment lines and empty defaults (`= null`) are skipped.
+  - Ingestion lists every non-ignored file, so the code index does not walk the repo again.
+  - The medium fixture has a small Fastify app now. Its session lifetime (7 days) agrees with the architecture doc and contradicts the spec (24 hours), for the verification steps to find.
+  - On monicahq/monica: 3,999 source files, 24,405 symbols, 891 routes and 2,894 config values. The scan still takes about 8 s.
 
 ### 2026-12-06
 

@@ -1,6 +1,6 @@
 # Architecture
 
-> Status: components 1–4 and 6 are built (phases 0–3); 5, 7 and 8 are still the proposed design. "Built" notes under each component say what the code does today. Update this file as decisions are made.
+> Status: components 1–4 and 6 are built (phases 0–3). Component 5 is being built in phase 4: the code index exists, verification does not yet. 7 and 8 are still the proposed design. "Built" notes under each component say what the code does today. Update this file as decisions are made.
 
 ## Where the code is
 
@@ -11,6 +11,7 @@
 | Classification         | `src/classify/classify.ts`                                                      |
 | Doc graph              | `src/graph/docgraph.ts`                                                         |
 | Extraction and merging | `src/model/extract.ts`, `src/model/resolve.ts`, `src/model/folders.ts`          |
+| Code index             | `src/code/` (symbols, routes and config values per language)                    |
 | cli and server         | `src/cli.ts`, `src/format.ts`, `src/server/server.ts`                           |
 | Views                  | `web/src/` (doc map, features, architecture, timeline), served by `forma serve` |
 
@@ -88,6 +89,17 @@ Each node and edge carries `sources[]` (file + line range) and `confidence`.
 - Matches requirements and tasks to code locations (`implements` edges).
 - Produces statuses such as **verified**, **partial**, **missing**, **contradicted** and **stale doc**.
 - Runs again on each new commit or file change, so it acts as continuous verification.
+
+Built so far (`src/code/`), the index only:
+
+- Ingestion lists every file the walk does not ignore (`IngestResult.files`), so the index needs no second walk. `scan()` returns the index as `ScanResult.code`; the web payload leaves it out for now.
+- Source files are picked by extension (TS/JS, Python, Go, PHP, Ruby, Java, Kotlin, Rust, C#, Swift, the script block of Vue and Svelte files) plus `.env` and `.env.example` files. Minified, generated and declaration files, Blade templates and files over 512 KiB are skipped.
+- Each file is read line by line with regexes per language. That is fast and never fails, and it misses declarations spread over several lines.
+  - Symbols: functions, classes, interfaces, types, enums, methods and exported constants.
+  - Routes: Express/Fastify-style `app.get("/x")`, FastAPI and Flask decorators, Django `path()`, Laravel `Route::get`, Rails, Go muxes, Spring, ASP.NET and Rust attributes, plus file routes from Next.js `app/` and `pages/` and SvelteKit. Parameters are normalized to `:name`.
+  - Config values: UPPER_CASE constants in any language, every setting in a config file (named after the file, as in `session.lifetime`), settings with tell-tale names elsewhere (`ttl`, `timeout`, `maxAge`, `limit`, …) and env file entries.
+- Values are kept only when they are literals (`src/code/values.ts`): numbers, arithmetic on numbers, strings, booleans, the default of an env lookup (`env('X', 120)`), and durations in library spellings ("7d", `24 * time.Hour`, `timedelta(days=7)`, `Duration.ofDays(7)`, `30.minutes`). The time unit comes from the code or from the name's last word (`_MS`, `Seconds`, `_DAYS`); a bare number keeps no unit.
+- Test files (tests, specs, fixtures) give symbols only, since their routes and values exercise the code rather than define it.
 
 ### 6. Views
 

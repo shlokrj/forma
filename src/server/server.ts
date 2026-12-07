@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { scan, type ScanOptions, type ScanResult, type ScannedDoc } from "../scan.js";
 
 /** What the web app receives from GET /api/scan. Doc text is fetched separately. */
-export interface ScanPayload extends Omit<ScanResult, "docs"> {
+export interface ScanPayload extends Omit<ScanResult, "docs" | "code"> {
   docs: Omit<ScannedDoc, "content">[];
   scannedAt: string;
 }
@@ -68,7 +68,7 @@ function sendJson(res: ServerResponse, status: number, body: unknown) {
   res.end(data);
 }
 
-function toPayload(result: ScanResult, scannedAt: Date): ScanPayload {
+function toPayload({ code: _code, ...result }: ScanResult, scannedAt: Date): ScanPayload {
   return {
     ...result,
     docs: result.docs.map(({ content: _content, ...doc }) => doc),

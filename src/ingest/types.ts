@@ -30,6 +30,8 @@ export interface IngestResult {
   root: string;
   /** Docs sorted by path. */
   docs: IngestedDoc[];
+  /** Every file the walk did not ignore (docs included), sorted. Paths only: nothing is read. */
+  files: string[];
   /** Files that matched but were skipped, with a reason. */
   skipped: { path: string; reason: string }[];
 }

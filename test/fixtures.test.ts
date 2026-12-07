@@ -68,6 +68,34 @@ describe("fixture: medium", () => {
   it("matches snapshot", async () => {
     expect((await scanFixture("medium")).text).toMatchSnapshot();
   });
+
+  it("indexes the source code next to the docs", async () => {
+    const { result } = await scanFixture("medium");
+    const { code } = result;
+    expect(code.files.map((f) => f.path)).toEqual([
+      ".env.example",
+      "src/auth/session.ts",
+      "src/db.ts",
+      "src/server.ts",
+      "src/tasks/tasks.ts",
+    ]);
+    expect(code.paths).toContain("docs/spec.md");
+    expect(code.routes.map((r) => `${r.method} ${r.path}`)).toEqual([
+      "POST /api/sessions",
+      "DELETE /api/sessions/:id",
+      "POST /api/tasks",
+      "PUT /api/tasks/:id/assignee",
+      "DELETE /api/tasks/:id",
+    ]);
+    expect(code.config.find((c) => c.name === "SESSION_TTL_SECONDS")).toMatchObject({
+      number: 604800,
+      unit: "s",
+      anchor: { path: "src/auth/session.ts", startLine: 5 },
+    });
+    expect(code.symbols.map((s) => s.name)).toEqual(
+      expect.arrayContaining(["createSession", "revokeSession", "createTask", "Task"]),
+    );
+  });
 });
 
 describe("fixture: messy", () => {
