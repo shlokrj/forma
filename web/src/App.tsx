@@ -2,10 +2,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchScan, rescan, type ScanPayload } from "./api";
 import { clearDocCache, DocPanel } from "./components/DocPanel";
 import { ArchitectureView } from "./components/ArchitectureView";
+import { ChecksView } from "./components/ChecksView";
+import { CodePanel } from "./components/CodePanel";
 import { cx, DocMapView } from "./components/DocMapView";
 import { FeaturesView } from "./components/FeaturesView";
 import { TimelineView } from "./components/TimelineView";
 import { TopBar } from "./components/TopBar";
+import { isAlert } from "./checks";
 import { docRoute, indexModel } from "./model";
 import { formatHash, parseHash, VIEW_LABELS, type Route } from "./route";
 
@@ -134,6 +137,8 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
   };
 
   const viewProps = { scan, route, navigate, query, onMatchCount: setMatchCount };
+  // Evidence can point at source files; those open in the code panel.
+  const isDoc = (path: string) => scan.docs.some((d) => d.path === path);
 
   return (
     <div className={cx("app", route.doc && "has-panel")}>
@@ -145,6 +150,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
           navigate({ view });
         }}
         featureCount={scan.model.entities.filter((e) => e.type === "feature").length}
+        alertCount={scan.verification.findings.filter(isAlert).length}
         query={query}
         onQuery={setQuery}
         onSubmitQuery={() => setSubmitNonce((n) => n + 1)}
@@ -164,10 +170,21 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
           <ArchitectureView {...viewProps} ix={ix} submitNonce={submitNonce} />
         ) : route.view === "timeline" ? (
           <TimelineView {...viewProps} ix={ix} submitNonce={submitNonce} />
+        ) : route.view === "checks" ? (
+          <ChecksView {...viewProps} ix={ix} />
         ) : (
           <DocMapView {...viewProps} submitNonce={submitNonce} />
         )}
-        {route.doc && (
+        {route.doc && !isDoc(route.doc) && (
+          <CodePanel
+            scan={scan}
+            path={route.doc}
+            line={route.line}
+            onOpenDoc={(doc, line) => navigate({ doc, line })}
+            onClose={() => navigate({ doc: null, line: null }, { replace: true })}
+          />
+        )}
+        {route.doc && isDoc(route.doc) && (
           <DocPanel
             modelView={modelViewFor(route.doc)}
             scan={scan}

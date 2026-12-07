@@ -348,6 +348,7 @@ const LEAD_TYPES: Record<View, EntityType[]> = {
   features: ["feature", "requirement"],
   timeline: ["milestone", "event", "task"],
   architecture: ["component", "ui-component", "decision"],
+  checks: [],
 };
 
 /**

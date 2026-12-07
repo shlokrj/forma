@@ -4,7 +4,7 @@ import type { ScannedDoc } from "../scan.js";
 import { entityLocator, extractClaims } from "./claims.js";
 import { checkPaths, checkValues, checkWork } from "./code.js";
 import { docConflicts } from "./docs.js";
-import type { Verification } from "./types.js";
+import type { Finding, Verification } from "./types.js";
 
 export * from "./types.js";
 export { extractClaims, quantitiesIn, formatQuantity } from "./claims.js";
@@ -24,5 +24,15 @@ export function verify(docs: ScannedDoc[], model: ProjectModel, code: CodeIndex)
     ...paths,
     ...checkWork(model, code, byPath),
   ];
-  return { findings, checked: claims.length };
+  return { findings: findings.map(clipText), checked: claims.length };
 }
+
+/** Findings quote their lines for display; the doc itself has the rest. */
+const clip = (text: string, max: number) =>
+  text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
+
+const clipText = (f: Finding): Finding => ({
+  ...f,
+  claim: { ...f.claim, text: clip(f.claim.text, 240) },
+  evidence: f.evidence.map((e) => ({ ...e, label: clip(e.label, 160) })),
+});

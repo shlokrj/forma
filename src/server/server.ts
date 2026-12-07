@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readFile, stat } from "node:fs/promises";
+import { readFile, rm, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
@@ -16,6 +16,15 @@ export interface DocPayload {
   doc: Omit<ScannedDoc, "content">;
   content: string;
 }
+
+/** A source file, for showing code that verification points at. */
+export interface FilePayload {
+  path: string;
+  content: string;
+}
+
+/** Source files bigger than this are not sent to the browser. */
+const MAX_FILE_BYTES = 1024 * 1024;
 
 export interface ServeOptions {
   input: string;
@@ -76,9 +85,22 @@ function toPayload({ code: _code, ...result }: ScanResult, scannedAt: Date): Sca
   };
 }
 
+/** Remove the GitHub clone a scan was read from. Local folders are left alone. */
+async function removeClone(result: ScanResult) {
+  if (result.source.type !== "github") return;
+  const sub = result.source.subpath;
+  const dir = sub ? result.root.slice(0, -(sub.length + 1)) : result.root;
+  await rm(dir, { recursive: true, force: true });
+}
+
 /** Start the forma server: scans once, then serves the api and the web app. */
 export async function serve(options: ServeOptions): Promise<RunningServer> {
-  const scanOptions: ScanOptions = { ...options.scanOptions, includeContent: true };
+  // A GitHub clone is kept while the server runs, so code can be shown; it is removed after.
+  const scanOptions: ScanOptions = {
+    ...options.scanOptions,
+    includeContent: true,
+    keepClone: true,
+  };
   const webDir = options.webDir === undefined ? defaultWebDir() : options.webDir;
 
   let current = await scan(options.input, scanOptions);
@@ -87,9 +109,11 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
 
   const rescan = () => {
     rescanning ??= scan(options.input, scanOptions)
-      .then((result) => {
+      .then(async (result) => {
+        const previous = current;
         current = result;
         payload = toPayload(result, new Date());
+        await removeClone(previous);
       })
       .finally(() => {
         rescanning = null;
@@ -146,6 +170,21 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         const { content = "", ...rest } = doc;
         return sendJson(res, 200, { doc: rest, content } satisfies DocPayload);
       }
+      if (pathname === "/api/file" && req.method === "GET") {
+        const filePath = url.searchParams.get("path") ?? "";
+        // Only files the scan saw: nothing ignored, nothing outside the root.
+        if (!current.code.paths.includes(filePath)) {
+          return sendJson(res, 404, { error: `No file at ${filePath}` });
+        }
+        const abs = path.join(current.root, filePath);
+        const st = await stat(abs).catch(() => null);
+        if (!st) return sendJson(res, 404, { error: `${filePath} is no longer on disk.` });
+        if (st.size > MAX_FILE_BYTES) {
+          return sendJson(res, 413, { error: `${filePath} is too large to show.` });
+        }
+        const content = await readFile(abs, "utf8");
+        return sendJson(res, 200, { path: filePath, content } satisfies FilePayload);
+      }
       if (pathname.startsWith("/api/")) return sendJson(res, 404, { error: "Unknown endpoint" });
       if (req.method !== "GET" && req.method !== "HEAD") {
         res.writeHead(405).end();
@@ -183,6 +222,9 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
   return {
     server,
     url: `http://${host === "0.0.0.0" ? "localhost" : host}:${port}`,
-    close: () => new Promise((resolve) => server.close(() => resolve())),
+    close: async () => {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      await removeClone(current);
+    },
   };
 }

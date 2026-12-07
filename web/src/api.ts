@@ -1,6 +1,7 @@
-import type { DocPayload, ScanPayload } from "../../src/server/server";
+import type { DocPayload, FilePayload, ScanPayload } from "../../src/server/server";
 
-export type { DocPayload, ScanPayload };
+export type { DocPayload, FilePayload, ScanPayload };
+export type { Evidence, Finding, VerifyStatus } from "../../src/verify/types";
 export type { DocKind } from "../../src/classify/classify";
 export type {
   DocGraph,
@@ -44,3 +45,5 @@ export const fetchScan = () => request<ScanPayload>("/api/scan");
 export const rescan = () => request<ScanPayload>("/api/rescan", { method: "POST" });
 export const fetchDoc = (path: string) =>
   request<DocPayload>(`/api/doc?path=${encodeURIComponent(path)}`);
+export const fetchFile = (path: string) =>
+  request<FilePayload>(`/api/file?path=${encodeURIComponent(path)}`);

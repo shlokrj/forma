@@ -1,0 +1,193 @@
+import { useEffect, useMemo } from "react";
+import type { Evidence, Finding, ScanPayload } from "../api";
+import { byDoc, checkGroups, featureOf, isAlert, type CheckGroup } from "../checks";
+import type { ModelIndex } from "../model";
+import type { Route } from "../route";
+import { cx } from "./DocMapView";
+import { SourceLink } from "./SourceLink";
+
+interface Props {
+  scan: ScanPayload;
+  ix: ModelIndex;
+  route: Route;
+  navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
+  query: string;
+  onMatchCount: (n: number | null) => void;
+}
+
+/** Docs listed open before the rest fold away. */
+const OPEN_DOCS = 6;
+
+export function ChecksView({ scan, ix, route, navigate, query, onMatchCount }: Props) {
+  const q = query.trim().toLowerCase();
+  const all = scan.verification.findings;
+  const shown = useMemo(
+    () =>
+      q
+        ? all.filter(
+            (f) =>
+              f.message.toLowerCase().includes(q) ||
+              f.claim.text.toLowerCase().includes(q) ||
+              f.claim.anchor.path.toLowerCase().includes(q),
+          )
+        : all,
+    [all, q],
+  );
+  const groups = useMemo(() => checkGroups(shown), [shown]);
+  useEffect(() => onMatchCount(q ? shown.length : null), [q, shown.length, onMatchCount]);
+
+  const selected = groups.find((g) => g.id === route.entity) ?? groups[0];
+  const open = (path: string, line: number) => navigate({ doc: path, line });
+  const alerts = all.filter(isAlert).length;
+  const evidenceCount = all.filter((f) => f.kind === "work-vs-code").length;
+
+  if (all.length === 0) {
+    return (
+      <main className="view-empty">
+        <h1>Nothing to check yet</h1>
+        <p>
+          Forma checks values the docs state ("Session expiry: 24 hours") against the code and
+          against each other, and files that ticked tasks name against the repo. None of the docs
+          state values or name files that could be checked.
+        </p>
+      </main>
+    );
+  }
+
+  return (
+    <div className="split">
+      <nav className="entity-list" aria-label="Checks">
+        <h2>
+          {alerts === 0
+            ? "No discrepancies"
+            : `${alerts} ${alerts === 1 ? "discrepancy" : "discrepancies"}`}
+        </h2>
+        <ul>
+          {groups.map((g) => (
+            <li key={g.id}>
+              <button
+                type="button"
+                className={cx(
+                  "entity-item",
+                  "check-group-item",
+                  isAlert(g.findings[0]!) && "is-alert",
+                )}
+                aria-current={g.id === selected?.id ? "true" : undefined}
+                onClick={() => navigate({ entity: g.id })}
+              >
+                <span className="entity-item-name">{g.title}</span>
+                <span className="entity-item-meta">{g.findings.length}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {evidenceCount > 0 && (
+          <p className="entity-list-note">
+            {evidenceCount} requirements and tasks were matched to code by their words. Their marks
+            are in the feature workspace.
+          </p>
+        )}
+      </nav>
+      <main className="entity-main" aria-label="Check results">
+        {selected ? (
+          <Group key={selected.id} group={selected} ix={ix} onOpen={open} />
+        ) : (
+          <p className="view-empty">No checks match.</p>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function Group({
+  group,
+  ix,
+  onOpen,
+}: {
+  group: CheckGroup;
+  ix: ModelIndex;
+  onOpen: (path: string, line: number) => void;
+}) {
+  const docs = byDoc(group.findings);
+  return (
+    <article className="checks">
+      <header className="checks-head">
+        <h1>{group.title}</h1>
+        <p>{group.note}</p>
+      </header>
+      {docs.map(([path, findings], i) => {
+        const feature = findings
+          .map((f) => (f.claim.entityId ? featureOf(ix, f.claim.entityId) : null))
+          .find(Boolean);
+        const name = feature ? ix.byId.get(feature)?.name : null;
+        return (
+          <details key={path} className="check-doc" open={i < OPEN_DOCS}>
+            <summary>
+              <span className="check-doc-path">{path}</span>
+              {name && <span className="check-doc-feature">{name}</span>}
+              <span className="check-doc-count">{findings.length}</span>
+            </summary>
+            <ol className="check-list">
+              {findings.map((f) => (
+                <FindingRow key={f.id} f={f} onOpen={onOpen} />
+              ))}
+            </ol>
+          </details>
+        );
+      })}
+    </article>
+  );
+}
+
+const SIGN: Partial<Record<Finding["status"], string>> = {
+  contradicted: "≠",
+  verified: "=",
+};
+
+function FindingRow({ f, onOpen }: { f: Finding; onOpen: (path: string, line: number) => void }) {
+  return (
+    <li className={cx("check", `check-${f.status}`)}>
+      <button
+        type="button"
+        className="check-line"
+        onClick={() => onOpen(f.claim.anchor.path, f.claim.anchor.startLine)}
+        title={`Open ${f.claim.anchor.path} at line ${f.claim.anchor.startLine}`}
+      >
+        L{f.claim.anchor.startLine}
+      </button>
+      <div className="check-body">
+        <blockquote className="check-quote">{f.claim.text}</blockquote>
+        {f.evidence.length > 0 && (
+          <ul className="check-evidence">
+            {f.evidence.map((e, i) => (
+              <EvidenceLine key={i} e={e} sign={SIGN[f.status]} onOpen={onOpen} />
+            ))}
+          </ul>
+        )}
+        <p className="check-msg">{f.message}</p>
+      </div>
+    </li>
+  );
+}
+
+function EvidenceLine({
+  e,
+  sign,
+  onOpen,
+}: {
+  e: Evidence;
+  sign?: string;
+  onOpen: (path: string, line: number) => void;
+}) {
+  return (
+    <li>
+      {sign && (
+        <span className="check-sign" aria-hidden="true">
+          {sign}
+        </span>
+      )}
+      <code className={cx("check-ev", e.kind === "doc" && "is-doc")}>{e.label}</code>
+      <SourceLink anchor={e.anchor} onOpen={onOpen} />
+    </li>
+  );
+}

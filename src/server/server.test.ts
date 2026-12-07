@@ -3,7 +3,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { serve, type DocPayload, type RunningServer, type ScanPayload } from "./server.js";
+import {
+  serve,
+  type DocPayload,
+  type FilePayload,
+  type RunningServer,
+  type ScanPayload,
+} from "./server.js";
 
 const medium = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -50,6 +56,21 @@ describe("serve", () => {
     const body = (await res.json()) as DocPayload;
     expect(body.doc.classification.kind).toBe("spec");
     expect(body.content).toContain("# Taskflow spec");
+  });
+
+  it("serves source files the scan saw, and nothing else", async () => {
+    const res = await get(`/api/file?path=${encodeURIComponent("src/auth/session.ts")}`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as FilePayload;
+    expect(body.content).toContain("SESSION_TTL_SECONDS");
+    expect((await get("/api/file?path=../../etc/passwd")).status).toBe(404);
+    expect((await get(`/api/file?path=${encodeURIComponent("/etc/passwd")}`)).status).toBe(404);
+  });
+
+  it("sends verification findings with the scan", async () => {
+    const body = (await (await get("/api/scan")).json()) as ScanPayload;
+    expect(body.verification.findings.some((f) => f.status === "contradicted")).toBe(true);
+    expect("code" in body).toBe(false);
   });
 
   it("404s for unknown docs and endpoints", async () => {

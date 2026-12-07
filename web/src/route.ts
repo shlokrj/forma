@@ -2,7 +2,7 @@ import type { EntityType } from "./api";
 
 /** App location, kept in the URL hash so links and the back button work. */
 
-export const VIEWS = ["docs", "features", "architecture", "timeline"] as const;
+export const VIEWS = ["docs", "features", "architecture", "timeline", "checks"] as const;
 export type View = (typeof VIEWS)[number];
 
 export const VIEW_LABELS: Record<View, string> = {
@@ -10,6 +10,7 @@ export const VIEW_LABELS: Record<View, string> = {
   features: "Features",
   architecture: "Architecture",
   timeline: "Timeline",
+  checks: "Checks",
 };
 
 export interface Route {
@@ -18,7 +19,7 @@ export interface Route {
   doc: string | null;
   /** Line of that doc to scroll to. */
   line: number | null;
-  /** Selected entity in the features, architecture or timeline view. */
+  /** Selected entity in the features, architecture or timeline view, or check group in checks. */
   entity: string | null;
 }
 

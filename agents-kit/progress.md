@@ -4,12 +4,17 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 4: verification**, in progress: the code index and the checks are done, and the exit criterion is met on monica. Next: alerts and statuses in the web views, then re-running on change. Phases 0–3 are done.
+**Phase 4: verification**, in progress: the code index, the checks and their views are done, and the exit criterion is met on monica. Next: re-running on file change or commit. Phases 0–3 are done.
 
 ## Log
 
 ### 2026-12-07
 
+- Verification in the web app:
+  - A Checks tab, with the number of discrepancies on it. Findings are grouped by kind and then by doc (with the doc's feature). Each shows the doc's words, what the code or the other doc says (`≠ SESSION_TTL_SECONDS = 7 * 24 * 60 * 60`), and the message, with links to both lines. The tab's search filters findings.
+  - Feature workspace: requirements and tasks show "Found in code", "Partly in code", "Code disagrees" and the like, linking to the code. A feature lists its discrepancies under its title, the feature list shows a count, and "What the docs state" says whether the code agrees with each row.
+  - A code panel opens source files at the line verification points to, and lists the doc lines that point at the file. The server's `/api/file` only serves files the scan saw; for GitHub sources the clone is kept while the server runs.
+  - On monica the Checks tab shows 389 discrepancies across the spec folders and opens quickly.
 - Checks against the code (`src/verify/code.ts`), with all five statuses:
   - Stated values against config values: "Session expiry: 24 hours" in the medium fixture's spec is contradicted by `SESSION_TTL_SECONDS = 7 * 24 * 60 * 60`, and the architecture doc's "7 days" is verified. On monica, 13 values in the self-hosting guide (`SESSION_LIFETIME: 120`, `AUTH_PASSWORD_TIMEOUT: 10800`, …) are verified against `config/*.php` and `.env.example`.
   - File paths named in docs: a ticked task whose file does not exist is missing, prose in a living doc naming a missing file is stale, and a ticked task whose files exist is verified. A file in the same folder with nearly the same name is offered as the likely rename.

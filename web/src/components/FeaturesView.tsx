@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Entity, ScanPayload } from "../api";
+import type { Entity, Finding, ScanPayload } from "../api";
+import { indexFindings, isAlert, lineKey, VERIFY_LABELS, type FindingIndex } from "../checks";
 import { ENTITY_COLORS, ENTITY_LABELS } from "../kinds";
 import {
   entityRoute,
@@ -36,8 +37,9 @@ const STATUS_GROUPS: { label: string; statuses: Entity["status"][] }[] = [
 /** How many docs to list before "Show all". */
 const DOCS_SHOWN = 4;
 
-export function FeaturesView({ ix, route, navigate, query, onMatchCount }: Props) {
+export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }: Props) {
   const features = useMemo(() => ix.model.entities.filter((e) => e.type === "feature"), [ix]);
+  const fi = useMemo(() => indexFindings(ix, scan.verification.findings), [ix, scan]);
   const q = query.trim().toLowerCase();
   const shown = useMemo(
     () =>
@@ -90,6 +92,14 @@ export function FeaturesView({ ix, route, navigate, query, onMatchCount }: Props
         <span className="entity-item-name" title={f.name}>
           {f.name}
         </span>
+        {(fi.alertsByFeature.get(f.id)?.length ?? 0) > 0 && (
+          <span
+            className="alert-count"
+            title={`${fi.alertsByFeature.get(f.id)!.length} discrepancies with the code`}
+          >
+            {fi.alertsByFeature.get(f.id)!.length}
+          </span>
+        )}
         {f.progress ? (
           <span className="entity-item-meta">
             <span className="mini-bar" aria-hidden="true">
@@ -147,6 +157,11 @@ export function FeaturesView({ ix, route, navigate, query, onMatchCount }: Props
                 />
               )}
               <WorkspaceStats ws={ws} />
+              <FeatureAlerts
+                alerts={fi.alertsByFeature.get(ws.feature.id) ?? []}
+                onSource={openSource}
+                onAll={() => navigate({ view: "checks" })}
+              />
               <p className="ws-meta">
                 {ws.feature.aliases.length > 0 && (
                   <>Also called {ws.feature.aliases.join(", ")}. </>
@@ -187,6 +202,10 @@ export function FeaturesView({ ix, route, navigate, query, onMatchCount }: Props
                               </span>
                               {requirement.name}
                             </p>
+                            <VerifyMark
+                              findings={fi.byEntity.get(requirement.id)}
+                              onSource={openSource}
+                            />
                             {(tasks.length > 0 || mentionedIn.length > 0) && (
                               <p className="req-trace">
                                 {tasks.map((t) => (
@@ -212,7 +231,7 @@ export function FeaturesView({ ix, route, navigate, query, onMatchCount }: Props
                   )}
                 </section>
 
-                <TaskGroups ws={ws} onSource={openSource} />
+                <TaskGroups ws={ws} fi={fi} onSource={openSource} />
 
                 {ws.feature.facts.length > 0 && (
                   <section className="ws-section" aria-labelledby="ws-facts">
@@ -223,6 +242,13 @@ export function FeaturesView({ ix, route, navigate, query, onMatchCount }: Props
                           <tr key={i}>
                             <th scope="row">{f.key}</th>
                             <td>{f.value}</td>
+                            <td className="facts-check">
+                              <VerifyMark
+                                findings={fi.valuesByLine.get(lineKey(f.anchor))}
+                                onSource={openSource}
+                                short
+                              />
+                            </td>
                             <td className="facts-src">
                               <SourceLink anchor={f.anchor} onOpen={openSource} />
                             </td>
@@ -469,9 +495,11 @@ function allTasks(ws: FeatureWorkspace): TrackedTask[] {
 /** The feature's tasks, grouped by the phase or milestone they belong to. */
 function TaskGroups({
   ws,
+  fi,
   onSource,
 }: {
   ws: FeatureWorkspace;
+  fi: FindingIndex;
   onSource: (doc: string, line: number) => void;
 }) {
   const tasks = allTasks(ws);
@@ -488,7 +516,13 @@ function TaskGroups({
         {[...groups.entries()].map(([name, list]) => {
           const done = list.filter((t) => t.task.status === "done").length;
           return (
-            <details key={name} className="task-group" open={done < list.length}>
+            <details
+              key={name}
+              className="task-group"
+              open={
+                done < list.length || list.some((t) => fi.byEntity.get(t.task.id)?.some(isAlert))
+              }
+            >
               <summary>
                 <span className="task-group-name">{name}</span>
                 <span className="task-group-count">
@@ -506,6 +540,7 @@ function TaskGroups({
                         </span>
                         {task.name}
                       </p>
+                      <VerifyMark findings={fi.byEntity.get(task.id)} onSource={onSource} />
                     </div>
                     <SourceLink anchor={task.sources[0]!.anchor} onOpen={onSource} />
                   </li>
@@ -515,6 +550,79 @@ function TaskGroups({
           );
         })}
       </div>
+    </section>
+  );
+}
+
+/** What the code says about one requirement or task: its most important finding. */
+function VerifyMark({
+  findings,
+  onSource,
+  short = false,
+}: {
+  findings: Finding[] | undefined;
+  onSource: (doc: string, line: number) => void;
+  /** Label and evidence link only, the message as a tooltip. */
+  short?: boolean;
+}) {
+  const f = findings?.[0];
+  if (!f) return null;
+  const alert = isAlert(f) && !short;
+  const ev = f.evidence[0];
+  const label =
+    f.kind === "value-vs-docs"
+      ? "Another doc disagrees"
+      : f.kind === "value-vs-code" && f.status === "verified"
+        ? "Code agrees"
+        : VERIFY_LABELS[f.status];
+  return (
+    <p className={`vmark vmark-${isAlert(f) ? "alert" : f.status}`} title={f.message}>
+      <span className="vmark-label">{label}</span>
+      {alert ? (
+        <span className="vmark-msg"> {f.message}</span>
+      ) : (
+        ev && (
+          <>
+            {" "}
+            <SourceLink anchor={ev.anchor} onOpen={onSource} title={`Open ${ev.label}`} />
+          </>
+        )
+      )}
+    </p>
+  );
+}
+
+/** Discrepancies about the feature or anything in it, under its title. */
+function FeatureAlerts({
+  alerts,
+  onSource,
+  onAll,
+}: {
+  alerts: Finding[];
+  onSource: (doc: string, line: number) => void;
+  onAll: () => void;
+}) {
+  if (alerts.length === 0) return null;
+  const shown = alerts.slice(0, 3);
+  return (
+    <section className="ws-alerts" aria-label="Discrepancies with the code">
+      <h2>
+        {alerts.length === 1
+          ? "1 discrepancy with the code"
+          : `${alerts.length} discrepancies with the code`}
+      </h2>
+      <ul>
+        {shown.map((f) => (
+          <li key={f.id}>
+            {f.message} <SourceLink anchor={f.claim.anchor} onOpen={onSource} />
+          </li>
+        ))}
+      </ul>
+      {alerts.length > shown.length && (
+        <button type="button" className="text-btn" onClick={onAll}>
+          See all {alerts.length} in Checks
+        </button>
+      )}
     </section>
   );
 }

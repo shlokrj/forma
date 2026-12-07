@@ -6,6 +6,8 @@ interface Props {
   view: View;
   onView: (view: View) => void;
   featureCount: number;
+  /** Discrepancies between docs and code, or between docs. */
+  alertCount: number;
   query: string;
   onQuery: (q: string) => void;
   onSubmitQuery: () => void;
@@ -32,6 +34,7 @@ const TABS: { view: View; label: string; placeholder: string }[] = [
   { view: "features", label: "Features", placeholder: "Find a feature" },
   { view: "architecture", label: "Architecture", placeholder: "Find a component or decision" },
   { view: "timeline", label: "Timeline", placeholder: "Find a task or progress note" },
+  { view: "checks", label: "Checks", placeholder: "Find a check by doc or text" },
 ];
 
 export function TopBar({
@@ -39,6 +42,7 @@ export function TopBar({
   view,
   onView,
   featureCount,
+  alertCount,
   query,
   onQuery,
   onSubmitQuery,
@@ -73,6 +77,14 @@ export function TopBar({
             {t.label}
             {t.view === "features" && featureCount > 0 && (
               <span className="tab-count">{featureCount}</span>
+            )}
+            {t.view === "checks" && alertCount > 0 && (
+              <span
+                className="tab-count is-alert"
+                aria-label={`${alertCount} ${alertCount === 1 ? "discrepancy" : "discrepancies"}`}
+              >
+                {alertCount}
+              </span>
             )}
           </button>
         ))}

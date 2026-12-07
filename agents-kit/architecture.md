@@ -1,6 +1,6 @@
 # Architecture
 
-> Status: components 1–4 and 6 are built (phases 0–3). Component 5 is being built in phase 4: the code index and the checks exist; the views do not show them yet. 7 and 8 are still the proposed design. "Built" notes under each component say what the code does today. Update this file as decisions are made.
+> Status: components 1–4 and 6 are built (phases 0–3). Component 5 is being built in phase 4: the code index, the checks and their views exist; re-running on change does not yet. 7 and 8 are still the proposed design. "Built" notes under each component say what the code does today. Update this file as decisions are made.
 
 ## Where the code is
 
@@ -129,12 +129,15 @@ All views are projections of the project model:
 
 The system picks a default view for each entity or document type. Users can switch freely.
 
-**Built:** four views share one URL scheme (`#/view?entity=&doc=&line=`):
+**Built:** five views share one URL scheme (`#/view?entity=&doc=&line=`):
 
 - **Docs:** the doc map.
 - **Features:** the feature workspace, with UI component sketches drawn from design-system or spec bullets and themed by design tokens.
 - **Architecture:** a dependency graph with impact highlighting.
 - **Timeline:** milestones on a rail plus the progress log.
+- **Checks:** verification findings by kind (docs and code disagree, docs disagree with each other, done but the files are missing, docs mention files that are gone, values the code confirms), each doc's findings together. A finding shows the doc's own words, what the code or the other doc says, and links to both lines.
+
+Verification also shows where the work is: each requirement and task in the feature workspace carries its most important finding ("Found in code", "Code disagrees", …), a feature lists its discrepancies under its title, and the "What the docs state" table says whether the code agrees. Evidence in source files opens in a code panel at the line (`/api/file`, which serves only files the scan saw). For GitHub sources the server keeps its clone while it runs and removes it after.
 
 Every entity link opens the view that suits it (`entityRoute`), and docs offer "Show in …" (`docRoute`). Workflow views are not built yet.
 
