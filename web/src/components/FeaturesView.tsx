@@ -56,9 +56,13 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
 
   const sure = shown.filter((f) => f.confidence >= SURE);
   const possible = shown.filter((f) => f.confidence < SURE);
+  // With nothing picked, open the first feature as the list shows it: grouped by status.
+  const listed = STATUS_GROUPS.flatMap(({ statuses }) =>
+    sure.filter((f) => statuses.includes(f.status)),
+  );
   const selectedId = route.entity?.startsWith("feature:")
     ? route.entity
-    : (sure[0] ?? possible[0])?.id;
+    : (listed[0] ?? possible[0])?.id;
   const ws = selectedId ? featureWorkspace(ix, selectedId) : null;
 
   const openSource = (doc: string, line: number) => navigate({ doc, line });
