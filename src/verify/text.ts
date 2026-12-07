@@ -84,14 +84,20 @@ export function words(text: string): string[] {
 
 /** Folded, stemmed concepts in a text, without stop words, units or bare numbers. */
 export function concepts(text: string): string[] {
-  const out = new Set<string>();
+  return [...conceptWords(text).keys()];
+}
+
+/** Each concept in a text with the first word that gave it, for messages: teammat → "teammate". */
+export function conceptWords(text: string): Map<string, string> {
+  const out = new Map<string, string>();
   for (const w of words(text)) {
     if (STOP.has(w) || /^\d+$/.test(w)) continue;
     const s = stem(w);
     if (UNITS.test(w) || UNITS.test(s) || STOP.has(s)) continue;
-    out.add(FOLD.get(s) ?? FOLD.get(w) ?? s);
+    const c = FOLD.get(s) ?? FOLD.get(w) ?? s;
+    if (!out.has(c)) out.set(c, w);
   }
-  return [...out];
+  return out;
 }
 
 export const measuresIn = (cs: string[]) => cs.filter((c) => MEASURES.has(c));

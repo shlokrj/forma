@@ -12,6 +12,20 @@ export interface CodeIndexOptions {
   maxFileBytes?: number;
 }
 
+/** Identifier words: `hashPassword`, `SESSION_TTL` and `create-session.ts` all split into words. */
+export function wordsOf(text: string): string[] {
+  const out = new Set<string>();
+  for (const id of text.match(/[A-Za-z][A-Za-z0-9]*/g) ?? []) {
+    const parts = id
+      .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+      .replace(/([A-Z]+)([A-Z][a-z])/g, "$1 $2")
+      .toLowerCase()
+      .split(" ");
+    for (const p of parts) if (p.length >= 3 && p.length <= 30) out.add(p);
+  }
+  return [...out].sort();
+}
+
 /** Bundled or minified code: lines this long are not written by hand. */
 const MAX_AVERAGE_LINE = 300;
 
@@ -49,7 +63,13 @@ export async function indexCode(
       index.skipped.push({ path: rel, reason: "looks minified" });
       continue;
     }
-    const file: CodeFile = { path: rel, lang, lines, test: isTestPath(rel) };
+    const file: CodeFile = {
+      path: rel,
+      lang,
+      lines,
+      test: isTestPath(rel),
+      words: wordsOf(`${rel} ${content}`),
+    };
     index.files.push(file);
     const found = extractCode(rel, lang, content);
     index.symbols.push(...found.symbols);

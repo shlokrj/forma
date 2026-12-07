@@ -4,12 +4,23 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 4: verification**, in progress: the code index and doc-vs-doc conflicts are done. Phases 0–3 are done.
+**Phase 4: verification**, in progress: the code index and the checks are done, and the exit criterion is met on monica. Next: alerts and statuses in the web views, then re-running on change. Phases 0–3 are done.
 
 ## Log
 
 ### 2026-12-07
 
+- Checks against the code (`src/verify/code.ts`), with all five statuses:
+  - Stated values against config values: "Session expiry: 24 hours" in the medium fixture's spec is contradicted by `SESSION_TTL_SECONDS = 7 * 24 * 60 * 60`, and the architecture doc's "7 days" is verified. On monica, 13 values in the self-hosting guide (`SESSION_LIFETIME: 120`, `AUTH_PASSWORD_TIMEOUT: 10800`, …) are verified against `config/*.php` and `.env.example`.
+  - File paths named in docs: a ticked task whose file does not exist is missing, prose in a living doc naming a missing file is stale, and a ticked task whose files exist is verified. A file in the same folder with nearly the same name is offered as the likely rename.
+  - Requirements and tasks matched to the source file that shares most of their words, weighted by rarity. Evidence only (verified, partial), never an alert.
+  - The cli prints counts and the first 20 discrepancies.
+- Phase 4 exit criterion met on monicahq/monica. Forma flags ticked spec-kit tasks whose files are not in the code, for example:
+  - specs/073 T015 works in `app/Actions/DeliverNotification.php`; the file is now `DeliverNotifications.php`.
+  - specs/003 creates `resources/docs/api/02-health.php`, `03-authentication.php`, …; the API docs were renumbered (`10-health.php`, `02-authentication.php`).
+  - specs/002 T056 writes `tests/Unit/Actions/DestroyPasskeyTest.php`, which does not exist.
+  - In all, 388 ticked tasks name files that are not there, and 5,055 ticked tasks' files were found. Prose mentions count only in living docs: agent tooling names files it creates as it runs, a feature folder's research describes the code as it was, and logs, databases and keys are made at runtime. That leaves one stale mention.
+  - A first version also called non-code tasks ("Walk the panel with a screen reader") missing; word matching no longer raises alerts (decision 008).
 - Doc-vs-doc conflicts (`src/verify/`):
   - Docs' stated amounts are read as claims: table rows such as "Session expiry | 24 hours" and amounts in sentences such as "expire after **7 days**" or "after 5 failed attempts". Time, size, percentages and counts (with what they count) are understood, including number words ("seven days").
   - Two claims about the same setting with different amounts are flagged, citing both lines. The cli lists them under "verification".

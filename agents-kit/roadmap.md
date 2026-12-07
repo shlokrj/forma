@@ -42,8 +42,8 @@ Phases build on each other. Each phase should ship something usable on its own.
 ## Phase 4: verification
 
 - [x] Lightweight code index (files, symbols, routes, config values)
-- [ ] Match requirements and tasks to code
-- [ ] Statuses: verified / partial / missing / contradicted / stale doc
+- [x] Match requirements and tasks to code
+- [x] Statuses: verified / partial / missing / contradicted / stale doc
 - [ ] Discrepancy alerts (docs vs code, and docs vs docs)
 - [ ] Re-run on file change or commit
 

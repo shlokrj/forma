@@ -19,6 +19,7 @@ React single-page app. Talks to the API over JSON.
 Node + Fastify. Handles auth and tasks.
 
 - Sessions live in Postgres and expire after **7 days**.
+- Passwords are hashed in `src/auth/passwords.ts`.
 
 ### Database
 

@@ -1,6 +1,6 @@
 # Architecture
 
-> Status: components 1–4 and 6 are built (phases 0–3). Component 5 is being built in phase 4: the code index and doc-vs-doc checks exist, checks against the code do not yet. 7 and 8 are still the proposed design. "Built" notes under each component say what the code does today. Update this file as decisions are made.
+> Status: components 1–4 and 6 are built (phases 0–3). Component 5 is being built in phase 4: the code index and the checks exist; the views do not show them yet. 7 and 8 are still the proposed design. "Built" notes under each component say what the code does today. Update this file as decisions are made.
 
 ## Where the code is
 
@@ -12,7 +12,7 @@
 | Doc graph              | `src/graph/docgraph.ts`                                                         |
 | Extraction and merging | `src/model/extract.ts`, `src/model/resolve.ts`, `src/model/folders.ts`          |
 | Code index             | `src/code/` (symbols, routes and config values per language)                    |
-| Verification           | `src/verify/` (stated values, doc-vs-doc conflicts)                             |
+| Verification           | `src/verify/` (stated values, file mentions, work against code)                 |
 | cli and server         | `src/cli.ts`, `src/format.ts`, `src/server/server.ts`                           |
 | Views                  | `web/src/` (doc map, features, architecture, timeline), served by `forma serve` |
 
@@ -108,6 +108,10 @@ Verification so far (`src/verify/`, decision 008):
 - Claims (`claims.ts`) are amounts stated in docs: a table row whose value cell is an amount ("Session expiry | 24 hours"), or an amount in a sentence ("expire after **7 days**", "5 failed attempts"). Amounts are normalized: seconds for time, bytes for size, counts with the noun they count. Changelogs, progress logs and roadmaps are skipped, since they describe other times.
 - Concepts (`text.ts`): words from identifiers and prose are split, stemmed and folded into concepts, so "Session expiry", "sessions expire" and `SESSION_TTL_SECONDS` share {session, lifetime}. Some concepts are measures (lifetime, timeout, attempts, max, min, length, …); a claim needs one.
 - Doc-vs-doc conflicts (`docs.ts`): two claims that measure the same thing on mostly the same subject with different amounts.
+- Against the code (`code.ts`):
+  - Values: a claim against the config values that set the same thing (same key, or the same measure and subject; a count must name what it counts). Units come from the code or the setting's name; a bare number is tried in seconds, milliseconds, minutes, hours and days, with lower confidence. Agreeing gives verified, disagreeing contradicted.
+  - File paths: paths named in list items and paragraphs are looked up among the repo's files (also relative to the doc, and as the end of a longer path). A ticked task whose file is not there is **missing**; prose naming a file that is not there is **stale**, in living docs only (not agent tooling folders or feature folders, and not logs, databases or keys, which appear at runtime). Unticked tasks, ticked deletions and renames, placeholders and paths outside the repo's top folders are not checked. A file in the same folder with nearly the same name, or the same name renumbered, is offered as a likely rename.
+  - Work: requirements and tasks are matched to the one source file that shares most of their words, weighted by rarity (words the code never uses count half). Tests and agent tooling folders (`.specify/`, `.claude/`) are left out, and so are activities ("Run …", "Verify …"). This gives verified or partial, never an alert (decision 008).
 
 ### 6. Views
 

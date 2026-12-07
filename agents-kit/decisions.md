@@ -81,5 +81,6 @@ Template:
   - Two claims conflict only when they measure the same thing, of the same dimension, on mostly the same subject. Counts must count the same noun.
   - Two sentences need two subject words in common. Rows of one table are never compared with each other, and neither are docs from two different feature folders.
   - A setting named by its key (`SESSION_LIFETIME`) only matches the same key.
+  - Against the code, alerts come only from precise checks: a stated amount against a config value, and a file path a doc names. Matching a requirement's words to the code is evidence (verified, partial), never an alert: on monica it called tasks such as "Walk the panel with a screen reader" missing code.
   - Every finding cites both lines.
-- consequences: Real conflicts phrased very differently are missed. The medium fixture's session expiry conflict is found, and monica gives no doc-vs-doc findings. Each new rule is checked against a real repo before it is kept.
+- consequences: Real conflicts phrased very differently are missed, and so is unbuilt work described only in prose. The medium fixture's session expiry conflict is found, and monica gives no doc-vs-doc findings but real doc-vs-code ones (ticked tasks naming files that were renamed or never written). Each new rule is checked against a real repo before it is kept.

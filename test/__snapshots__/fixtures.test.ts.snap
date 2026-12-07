@@ -2,7 +2,7 @@
 
 exports[`fixture: medium > matches snapshot 1`] = `
 "forma · <fixtures>/medium
-10 docs, 172 lines
+10 docs, 173 lines
 3 agent instructions, 1 architecture, 1 decision, 1 design system, 1 progress, 1 readme, 1 roadmap, 1 spec
 
 .cursor/rules/style.mdc  [agent instructions]  Style
@@ -27,13 +27,13 @@ docs/adr/001-use-postgres.md  [decision]  ADR 001: use Postgres
     ## Consequences L14–16
 
 docs/architecture.md  [architecture]  Architecture
-  29 lines · 1 link · 1 code block
-  # Architecture L1–29
-    ## Components L11–29
+  30 lines · 1 link · 1 code block
+  # Architecture L1–30
+    ## Components L11–30
       ### Web app L13–15
-      ### API server L17–21
-      ### Database L23–25
-      ### Job queue L27–29
+      ### API server L17–22
+      ### Database L24–26
+      ### Job queue L28–30
 
 docs/design-system.md  [design system]  Design system
   23 lines · 0 links · 1 table
@@ -81,8 +81,10 @@ project model  3 features · 9 requirements · 5 components · 2 design componen
 
 code  5 source files (4 ts, 1 env) · 11 symbols · 5 routes · 4 config values
 
-verification  3 stated values · 1 discrepancy
-  contradicted  docs/architecture.md:21 says "7 days", but docs/spec.md:23 says "24 hours".
+verification  6 verified · 3 partly found · 3 discrepancies
+  contradicted docs/architecture.md:21 says "7 days", but docs/spec.md:23 says "24 hours".
+  contradicted docs/spec.md:23 says "24 hours", but src/auth/session.ts:5 sets SESSION_TTL_SECONDS = 7 * 24 * 60 * 60 (7 days).
+  stale        docs/architecture.md:22 mentions src/auth/passwords.ts, which does not exist.
 "
 `;
 

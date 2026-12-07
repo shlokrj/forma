@@ -7,9 +7,14 @@ type Style = Parameters<typeof styleText>[0];
 
 export interface FormatOptions {
   color?: boolean;
+  /** Most discrepancies to list. Default 20. */
+  maxAlerts?: number;
   /** Deepest heading level to show in outlines. Default 3. */
   maxDepth?: number;
 }
+
+/** Findings that need someone to look: the docs and the code (or two docs) disagree. */
+const ALERTS = new Set(["contradicted", "missing", "stale"]);
 
 const plural = (n: number, word: string) =>
   `${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`;
@@ -142,16 +147,21 @@ export function formatScan(result: ScanResult, options: FormatOptions = {}): str
     );
   }
 
-  const { findings, checked } = result.verification;
-  if (checked) {
-    const alerts = findings.filter((f) => f.status === "contradicted" || f.status === "stale");
-    out.push(
-      `${s("bold", "verification")}  ${s(
-        "dim",
-        `${plural(checked, "stated value")} · ${alerts.length === 1 ? "1 discrepancy" : `${alerts.length || "no"} discrepancies`}`,
-      )}`,
-    );
-    for (const f of alerts) out.push(`  ${s("yellow", f.status)}  ${f.message}`);
+  const { findings } = result.verification;
+  if (findings.length) {
+    const count = (status: string) => findings.filter((f) => f.status === status).length;
+    const alerts = findings.filter((f) => ALERTS.has(f.status));
+    const parts = [
+      count("verified") && `${count("verified")} verified`,
+      count("partial") && `${count("partial")} partly found`,
+      alerts.length === 1 ? "1 discrepancy" : `${alerts.length || "no"} discrepancies`,
+    ].filter(Boolean);
+    out.push(`${s("bold", "verification")}  ${s("dim", parts.join(" · "))}`);
+    const shown = alerts.slice(0, options.maxAlerts ?? 20);
+    for (const f of shown) out.push(`  ${s("yellow", f.status.padEnd(12))} ${f.message}`);
+    if (alerts.length > shown.length) {
+      out.push(s("dim", `  and ${alerts.length - shown.length} more (--json lists them all)`));
+    }
     out.push("");
   }
 

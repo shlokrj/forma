@@ -80,6 +80,19 @@ describe("fixture: medium", () => {
     });
   });
 
+  it("checks stated values and file mentions against the code", async () => {
+    const { result } = await scanFixture("medium");
+    const found = result.verification.findings
+      .filter((f) => f.kind === "value-vs-code" || f.kind === "path")
+      .map((f) => [f.status, `${f.claim.anchor.path}:${f.claim.anchor.startLine}`]);
+    expect(found).toEqual([
+      ["verified", "docs/architecture.md:21"],
+      ["contradicted", "docs/spec.md:23"],
+      ["verified", "docs/spec.md:24"],
+      ["stale", "docs/architecture.md:22"],
+    ]);
+  });
+
   it("indexes the source code next to the docs", async () => {
     const { result } = await scanFixture("medium");
     const { code } = result;

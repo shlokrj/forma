@@ -122,7 +122,7 @@ const GENERIC_HEADER =
 const sentences = (text: string) => text.split(/(?<=[.!?])\s+(?=[A-Z*_`"])/);
 
 /** Locates the most specific entity whose source covers a line. */
-function entityLocator(model: ProjectModel) {
+export function entityLocator(model: ProjectModel) {
   const RANK: Partial<Record<Entity["type"], number>> = {
     requirement: 0,
     "ui-component": 1,
@@ -207,6 +207,8 @@ export function extractClaims(docs: ScannedDoc[], model: ProjectModel): Claim[] 
     const prose = [...doc.paragraphs, ...doc.listItems];
     for (const block of prose) {
       for (const sentence of sentences(block.text)) {
+        // "with SESSION_LIFETIME=1 in .env" sets a value for a test; it does not state the default.
+        if (/\b[A-Z][A-Z0-9_]{2,}=\S/.test(sentence)) continue;
         const qs = quantitiesIn(sentence);
         // A bare number in prose says nothing about what it counts.
         const real = qs.filter((q) => q.dim !== "count" || q.noun);
@@ -249,7 +251,6 @@ export function formatQuantity(q: Pick<Quantity, "value" | "dim">): string {
     q.dim === "time"
       ? [
           [31536000, "year"],
-          [604800, "week"],
           [86400, "day"],
           [3600, "hour"],
           [60, "minute"],

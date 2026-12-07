@@ -23,6 +23,8 @@ export interface CodeFile {
   lines: number;
   /** Tests, specs and fixtures: code that describes behaviour rather than having it. */
   test: boolean;
+  /** Every word in the file's identifiers and its path, lowercased and split (`hashPassword` → hash, password). */
+  words: string[];
 }
 
 export type SymbolKind = "function" | "class" | "interface" | "type" | "enum" | "const" | "method";
