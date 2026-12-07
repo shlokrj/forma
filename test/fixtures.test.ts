@@ -69,6 +69,17 @@ describe("fixture: medium", () => {
     expect((await scanFixture("medium")).text).toMatchSnapshot();
   });
 
+  it("flags the docs that disagree on session expiry", async () => {
+    const { result } = await scanFixture("medium");
+    const conflicts = result.verification.findings.filter((f) => f.kind === "value-vs-docs");
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]).toMatchObject({
+      status: "contradicted",
+      claim: { anchor: { path: "docs/architecture.md", startLine: 21 } },
+      evidence: [{ kind: "doc", anchor: { path: "docs/spec.md", startLine: 23 } }],
+    });
+  });
+
   it("indexes the source code next to the docs", async () => {
     const { result } = await scanFixture("medium");
     const { code } = result;

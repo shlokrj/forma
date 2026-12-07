@@ -4,12 +4,17 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 4: verification**, in progress: the code index is done. Phases 0–3 are done.
+**Phase 4: verification**, in progress: the code index and doc-vs-doc conflicts are done. Phases 0–3 are done.
 
 ## Log
 
 ### 2026-12-07
 
+- Doc-vs-doc conflicts (`src/verify/`):
+  - Docs' stated amounts are read as claims: table rows such as "Session expiry | 24 hours" and amounts in sentences such as "expire after **7 days**" or "after 5 failed attempts". Time, size, percentages and counts (with what they count) are understood, including number words ("seven days").
+  - Two claims about the same setting with different amounts are flagged, citing both lines. The cli lists them under "verification".
+  - The medium fixture's spec (24 hours) and architecture doc (7 days) are flagged.
+  - Tested on monica: the first version flagged 1,034 conflicts, almost all false. Rules that fixed it are in decision 008. It now flags none there.
 - Code index (`src/code/`), the first step of verification:
   - `scan()` now also reads the repo's source code and returns `code`: the files read, every file path, symbols, routes and config values, each with its file and line. The cli prints a one-line summary.
   - Regexes per language: TS/JS, Python, Go, PHP, Ruby, Java, Kotlin, Rust, C#, Swift, and the script block of Vue and Svelte files. Routes from the common frameworks, including Next.js and SvelteKit file routes.

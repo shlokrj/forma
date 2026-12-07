@@ -80,6 +80,9 @@ project model  3 features · 9 requirements · 5 components · 2 design componen
   Notifications   planned     0/1   docs/spec.md
 
 code  5 source files (4 ts, 1 env) · 11 symbols · 5 routes · 4 config values
+
+verification  3 stated values · 1 discrepancy
+  contradicted  docs/architecture.md:21 says "7 days", but docs/spec.md:23 says "24 hours".
 "
 `;
 

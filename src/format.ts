@@ -142,6 +142,19 @@ export function formatScan(result: ScanResult, options: FormatOptions = {}): str
     );
   }
 
+  const { findings, checked } = result.verification;
+  if (checked) {
+    const alerts = findings.filter((f) => f.status === "contradicted" || f.status === "stale");
+    out.push(
+      `${s("bold", "verification")}  ${s(
+        "dim",
+        `${plural(checked, "stated value")} · ${alerts.length === 1 ? "1 discrepancy" : `${alerts.length || "no"} discrepancies`}`,
+      )}`,
+    );
+    for (const f of alerts) out.push(`  ${s("yellow", f.status)}  ${f.message}`);
+    out.push("");
+  }
+
   if (result.brokenLinks.length) {
     out.push(s(["bold", "yellow"], `${plural(result.brokenLinks.length, "broken internal link")}`));
     for (const { from, link } of result.brokenLinks) {

@@ -9,3 +9,4 @@ export * from "./model/types.js";
 export { buildProjectModel } from "./model/resolve.js";
 export { extractDoc } from "./model/extract.js";
 export * from "./code/index.js";
+export * from "./verify/index.js";

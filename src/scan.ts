@@ -7,6 +7,7 @@ import { classifyDoc, type Classification } from "./classify/classify.js";
 import { buildDocGraph, type DocGraph, type PathStatus } from "./graph/docgraph.js";
 import { buildProjectModel } from "./model/resolve.js";
 import type { ProjectModel } from "./model/types.js";
+import { verify, type Verification } from "./verify/index.js";
 import { parseMarkdown } from "./parse/markdown.js";
 import type { DocLink, ParsedDoc } from "./parse/types.js";
 
@@ -31,6 +32,8 @@ export interface ScanResult {
   model: ProjectModel;
   /** Files, symbols, routes and config values read from the source code. */
   code: CodeIndex;
+  /** What the docs say, checked against each other and against the code. */
+  verification: Verification;
   /** Internal links whose target does not exist under the root. */
   brokenLinks: BrokenLink[];
   skipped: { path: string; reason: string }[];
@@ -84,6 +87,7 @@ export async function scan(input: string, options: ScanOptions = {}): Promise<Sc
     const graph = buildDocGraph(docs, (p) => status.get(p) ?? "missing");
     const model = buildProjectModel(docs);
     const code = await indexCode(ingested.root, ingested.files);
+    const verification = verify(docs, model, code);
 
     return {
       source: ingested.source,
@@ -92,6 +96,7 @@ export async function scan(input: string, options: ScanOptions = {}): Promise<Sc
       graph,
       model,
       code,
+      verification,
       brokenLinks,
       skipped: ingested.skipped,
     };

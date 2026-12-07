@@ -70,3 +70,16 @@ Template:
 - context: spec-kit (`specs/085-groups/{spec,plan,tasks,research,…}.md`) and Kiro (`.kiro/specs/<name>/`) write a folder per feature. Read doc by doc, their template headings became features shared by every spec, and task phases became hundreds of global milestones.
 - decision: Every doc in such a folder describes one feature. The spec file names it and gives its requirements, tasks and plan files give its tasks (with their phase), and other docs count as describing it. Two folders never merge into one feature.
 - consequences: Task phases are not milestones on the timeline. Progress comes from tasks when requirements carry no checkboxes. A loose `specs/foo.md` file is still read section by section.
+
+## 008: verification flags only what it can stand behind
+
+- date: 2026-12-07
+- status: accepted
+- context: Verification compares amounts stated in docs ("Session expiry: 24 hours", "expire after 7 days") with each other and, next, with the code. A first pass on monicahq/monica flagged 1,034 "conflicts", almost all between different things that happened to share a word ("life event" read as a lifetime, two fields' character limits, test-run durations). An alert list that is mostly wrong gets ignored, and then it is worthless.
+- decision: Prefer missing a discrepancy to inventing one.
+  - A claim must name what it measures (expiry, timeout, retries, a maximum, …). Its subject is a table row's key, or the words next to the amount in a sentence, not the whole line.
+  - Two claims conflict only when they measure the same thing, of the same dimension, on mostly the same subject. Counts must count the same noun.
+  - Two sentences need two subject words in common. Rows of one table are never compared with each other, and neither are docs from two different feature folders.
+  - A setting named by its key (`SESSION_LIFETIME`) only matches the same key.
+  - Every finding cites both lines.
+- consequences: Real conflicts phrased very differently are missed. The medium fixture's session expiry conflict is found, and monica gives no doc-vs-doc findings. Each new rule is checked against a real repo before it is kept.

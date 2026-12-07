@@ -1,6 +1,6 @@
 # Architecture
 
-> Status: components 1–4 and 6 are built (phases 0–3). Component 5 is being built in phase 4: the code index exists, verification does not yet. 7 and 8 are still the proposed design. "Built" notes under each component say what the code does today. Update this file as decisions are made.
+> Status: components 1–4 and 6 are built (phases 0–3). Component 5 is being built in phase 4: the code index and doc-vs-doc checks exist, checks against the code do not yet. 7 and 8 are still the proposed design. "Built" notes under each component say what the code does today. Update this file as decisions are made.
 
 ## Where the code is
 
@@ -12,6 +12,7 @@
 | Doc graph              | `src/graph/docgraph.ts`                                                         |
 | Extraction and merging | `src/model/extract.ts`, `src/model/resolve.ts`, `src/model/folders.ts`          |
 | Code index             | `src/code/` (symbols, routes and config values per language)                    |
+| Verification           | `src/verify/` (stated values, doc-vs-doc conflicts)                             |
 | cli and server         | `src/cli.ts`, `src/format.ts`, `src/server/server.ts`                           |
 | Views                  | `web/src/` (doc map, features, architecture, timeline), served by `forma serve` |
 
@@ -100,6 +101,13 @@ Built so far (`src/code/`), the index only:
   - Config values: UPPER_CASE constants in any language, every setting in a config file (named after the file, as in `session.lifetime`), settings with tell-tale names elsewhere (`ttl`, `timeout`, `maxAge`, `limit`, …) and env file entries.
 - Values are kept only when they are literals (`src/code/values.ts`): numbers, arithmetic on numbers, strings, booleans, the default of an env lookup (`env('X', 120)`), and durations in library spellings ("7d", `24 * time.Hour`, `timedelta(days=7)`, `Duration.ofDays(7)`, `30.minutes`). The time unit comes from the code or from the name's last word (`_MS`, `Seconds`, `_DAYS`); a bare number keeps no unit.
 - Test files (tests, specs, fixtures) give symbols only, since their routes and values exercise the code rather than define it.
+
+Verification so far (`src/verify/`, decision 008):
+
+- `scan()` returns `verification`: a list of findings, each with a status (verified, partial, missing, contradicted, stale), the doc line it checked, the evidence (other doc lines, or code), a one-line message and a confidence.
+- Claims (`claims.ts`) are amounts stated in docs: a table row whose value cell is an amount ("Session expiry | 24 hours"), or an amount in a sentence ("expire after **7 days**", "5 failed attempts"). Amounts are normalized: seconds for time, bytes for size, counts with the noun they count. Changelogs, progress logs and roadmaps are skipped, since they describe other times.
+- Concepts (`text.ts`): words from identifiers and prose are split, stemmed and folded into concepts, so "Session expiry", "sessions expire" and `SESSION_TTL_SECONDS` share {session, lifetime}. Some concepts are measures (lifetime, timeout, attempts, max, min, length, …); a claim needs one.
+- Doc-vs-doc conflicts (`docs.ts`): two claims that measure the same thing on mostly the same subject with different amounts.
 
 ### 6. Views
 
