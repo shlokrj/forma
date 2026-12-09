@@ -147,6 +147,10 @@ Every entity link opens the view that suits it (`entityRoute`), and docs offer "
 - Natural-language questions over the project model ("Which design requirements aren't implemented?").
 - Answers come back as a highlighted subgraph or view, with citations to files.
 
+**Built so far** (`src/query/`): queries over a scan, each returning an `Answer`: a one-line summary, groups of items (each with why it is there and the doc or code lines it comes from) and the entities and relations to highlight.
+
+- Impact (`impact.ts`): what is affected if an entity, a doc or a source file changes. A doc changes what it defines; a source file changes the statements verification matched to it. From there the change spreads to what uses the item (`depends_on`, `designed_in`, `decided_by`) and the tasks that track it, and on to their users; to the item's parts and the milestones that plan its tasks; and up to what it is part of, but not back down to its siblings. Something that uses a changed component is affected, its requirements are not. Progress entries and links that mention the item itself are listed too. Each item says why, as a chain ("Uses API server, which uses Database"). The docs that describe what was reached and the code verification tied to it are listed to review.
+
 ### 8. Write-back (bidirectional sync)
 
 - Edits in a view (rename a node, add a dependency, tick a task, change a status) become **minimal Markdown patches** at the stored source anchors.
