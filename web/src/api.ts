@@ -1,6 +1,14 @@
-import type { DocPayload, FilePayload, ScanEvent, ScanPayload } from "../../src/server/server";
+import type {
+  AskResult,
+  DocPayload,
+  FilePayload,
+  QuestionsPayload,
+  ScanEvent,
+  ScanPayload,
+} from "../../src/server/server";
 
-export type { DocPayload, FilePayload, ScanEvent, ScanPayload };
+export type { AskResult, DocPayload, FilePayload, QuestionsPayload, ScanEvent, ScanPayload };
+export type { Answer, AnswerGroup, AnswerItem, Query, Target } from "../../src/query/types";
 export type { Evidence, Finding, VerifyStatus } from "../../src/verify/types";
 export type { DocKind } from "../../src/classify/classify";
 export type {
@@ -47,3 +55,5 @@ export const fetchDoc = (path: string) =>
   request<DocPayload>(`/api/doc?path=${encodeURIComponent(path)}`);
 export const fetchFile = (path: string) =>
   request<FilePayload>(`/api/file?path=${encodeURIComponent(path)}`);
+export const fetchAnswer = (q: string) => request<AskResult>(`/api/ask?q=${encodeURIComponent(q)}`);
+export const fetchQuestions = () => request<QuestionsPayload>("/api/questions");

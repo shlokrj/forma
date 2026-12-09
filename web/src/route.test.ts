@@ -8,9 +8,16 @@ describe("route", () => {
       doc: "docs/my spec.md",
       line: 14,
       entity: "feature:auth",
+      q: null,
     };
     expect(parseHash(formatHash(r))).toEqual(r);
     expect(formatHash(r)).toBe("#/features?entity=feature%3Aauth&doc=docs%2Fmy+spec.md&line=14");
+  });
+
+  it("keeps the question asked", () => {
+    const r = { ...EMPTY_ROUTE, view: "ask" as const, q: "What's left in v0.2: beta?" };
+    expect(parseHash(formatHash(r))).toEqual(r);
+    expect(formatHash(r)).toBe("#/ask?q=What%27s+left+in+v0.2%3A+beta%3F");
   });
 
   it("reads phase 1 links", () => {

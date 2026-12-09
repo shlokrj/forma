@@ -2,7 +2,7 @@ import type { EntityType } from "./api";
 
 /** App location, kept in the URL hash so links and the back button work. */
 
-export const VIEWS = ["docs", "features", "architecture", "timeline", "checks"] as const;
+export const VIEWS = ["docs", "features", "architecture", "timeline", "checks", "ask"] as const;
 export type View = (typeof VIEWS)[number];
 
 export const VIEW_LABELS: Record<View, string> = {
@@ -11,6 +11,7 @@ export const VIEW_LABELS: Record<View, string> = {
   architecture: "Architecture",
   timeline: "Timeline",
   checks: "Checks",
+  ask: "Ask",
 };
 
 export interface Route {
@@ -21,9 +22,11 @@ export interface Route {
   line: number | null;
   /** Selected entity in the features, architecture or timeline view, or check group in checks. */
   entity: string | null;
+  /** The question asked in the ask view. */
+  q: string | null;
 }
 
-export const EMPTY_ROUTE: Route = { view: "docs", doc: null, line: null, entity: null };
+export const EMPTY_ROUTE: Route = { view: "docs", doc: null, line: null, entity: null, q: null };
 
 const isView = (v: string): v is View => (VIEWS as readonly string[]).includes(v);
 
@@ -43,11 +46,13 @@ export function parseHash(hash: string): Route {
     doc: params.get("doc"),
     line: Number.isInteger(line) && line > 0 ? line : null,
     entity: params.get("entity"),
+    q: params.get("q"),
   };
 }
 
 export function formatHash(route: Route): string {
   const params = new URLSearchParams();
+  if (route.q) params.set("q", route.q);
   if (route.entity) params.set("entity", route.entity);
   if (route.doc) params.set("doc", route.doc);
   if (route.doc && route.line) params.set("line", String(route.line));

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { fetchScan, rescan, type ScanEvent, type ScanPayload } from "./api";
 import { clearDocCache, DocPanel } from "./components/DocPanel";
 import { ArchitectureView } from "./components/ArchitectureView";
+import { AskView } from "./components/AskView";
 import { ChecksView } from "./components/ChecksView";
 import { CodePanel } from "./components/CodePanel";
 import { cx, DocMapView } from "./components/DocMapView";
@@ -90,7 +91,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
     const r: Route = {
       ...current,
       // A new view starts without the previous view's selection.
-      ...(switching ? { entity: null } : {}),
+      ...(switching ? { entity: null, q: null } : {}),
       ...next,
     };
     const hash = formatHash(r);
@@ -208,6 +209,8 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
           <TimelineView {...viewProps} ix={ix} submitNonce={submitNonce} />
         ) : route.view === "checks" ? (
           <ChecksView {...viewProps} ix={ix} />
+        ) : route.view === "ask" ? (
+          <AskView scan={scan} ix={ix} route={route} navigate={navigate} />
         ) : (
           <DocMapView {...viewProps} submitNonce={submitNonce} />
         )}

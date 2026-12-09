@@ -54,7 +54,7 @@ Phases build on each other. Each phase should ship something usable on its own.
 - [x] Natural-language questions over the project model
 - [x] Impact analysis ("what is affected if I change X")
 - [x] Gap analysis ("which requirements aren't implemented")
-- [ ] Answers shown as highlighted views with file citations
+- [x] Answers shown as highlighted views with file citations
 
 ## Phase 6: bidirectional sync
 

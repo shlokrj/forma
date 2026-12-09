@@ -1,0 +1,420 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  fetchAnswer,
+  fetchQuestions,
+  type Answer,
+  type AnswerGroup,
+  type AnswerItem,
+  type AskResult,
+  type ScanPayload,
+} from "../api";
+import { answerMap, MAP, type AnswerMap } from "../answerMap";
+import { VERIFY_LABELS } from "../checks";
+import { ENTITY_COLORS, ENTITY_LABELS } from "../kinds";
+import { displayName, entityRoute, type ModelIndex } from "../model";
+import { VIEW_LABELS, type Route } from "../route";
+import { cx } from "./DocMapView";
+import { SourceLink } from "./SourceLink";
+
+interface Props {
+  scan: ScanPayload;
+  ix: ModelIndex;
+  route: Route;
+  navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
+}
+
+type State =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "ready"; result: AskResult }
+  | { status: "error"; message: string };
+
+/** Ask the project a question; the answer cites the doc and code lines it comes from. */
+export function AskView({ scan, ix, route, navigate }: Props) {
+  const asked = route.q?.trim() ?? "";
+  const [draft, setDraft] = useState(asked);
+  const [state, setState] = useState<State>({ status: "idle" });
+  const [questions, setQuestions] = useState<string[]>([]);
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => setDraft(asked), [asked]);
+
+  // Ask again after every scan: the answer is about the docs as they are now.
+  useEffect(() => {
+    if (!asked) {
+      setState({ status: "idle" });
+      return;
+    }
+    let live = true;
+    setState((s) => (s.status === "ready" ? s : { status: "loading" }));
+    fetchAnswer(asked).then(
+      (result) => live && setState({ status: "ready", result }),
+      (err: Error) => live && setState({ status: "error", message: err.message }),
+    );
+    return () => {
+      live = false;
+    };
+  }, [asked, scan]);
+
+  useEffect(() => {
+    let live = true;
+    fetchQuestions().then(
+      (r) => live && setQuestions(r.questions),
+      () => live && setQuestions([]),
+    );
+    return () => {
+      live = false;
+    };
+  }, [scan]);
+
+  useEffect(() => {
+    if (!asked) input.current?.focus();
+  }, [asked]);
+
+  const ask = (q: string) => {
+    const text = q.trim();
+    if (!text) return;
+    setDraft(text);
+    navigate({ q: text, entity: null });
+  };
+
+  const open = (path: string, line: number) => navigate({ doc: path, line });
+
+  const result = state.status === "ready" ? state.result : null;
+  const answer = result && !("error" in result) ? result : null;
+
+  return (
+    <main className="ask" aria-label="Ask">
+      <div className="ask-col">
+        <form
+          className="ask-form"
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            ask(draft);
+          }}
+        >
+          <label htmlFor="ask-q" className="ask-prompt">
+            Ask about {scan.source.type === "github" ? scan.source.repo : "this project"}
+          </label>
+          <div className="ask-row">
+            <input
+              id="ask-q"
+              ref={input}
+              className="ask-input"
+              type="text"
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder="What is affected if I change…"
+              autoComplete="off"
+              maxLength={500}
+            />
+            <button type="submit" className="btn ask-submit" disabled={!draft.trim()}>
+              Ask
+            </button>
+          </div>
+        </form>
+
+        {state.status === "idle" && (
+          <Suggestions questions={questions} onAsk={ask} lead="Questions these docs can answer" />
+        )}
+        {state.status === "loading" && <p className="ask-status">Reading the docs…</p>}
+        {state.status === "error" && (
+          <p className="ask-status" role="alert">
+            Couldn't get an answer. {state.message}
+          </p>
+        )}
+        {result && "error" in result && (
+          <div className="ask-unread" role="status">
+            <p>{result.error}</p>
+            <Suggestions questions={result.suggestions} onAsk={ask} lead="Try one of these" />
+          </div>
+        )}
+        {answer && (
+          <AnswerBody
+            key={answer.question}
+            answer={answer}
+            understood={answer.understood}
+            scan={scan}
+            ix={ix}
+            navigate={navigate}
+            onOpen={open}
+          />
+        )}
+      </div>
+    </main>
+  );
+}
+
+function Suggestions({
+  questions,
+  onAsk,
+  lead,
+}: {
+  questions: string[];
+  onAsk: (q: string) => void;
+  lead: string;
+}) {
+  if (!questions.length) return null;
+  return (
+    <section className="ask-suggest" aria-label={lead}>
+      <h2>{lead}</h2>
+      <ul>
+        {questions.map((q) => (
+          <li key={q}>
+            <button type="button" onClick={() => onAsk(q)}>
+              {q}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function AnswerBody({
+  answer,
+  understood,
+  scan,
+  ix,
+  navigate,
+  onOpen,
+}: {
+  answer: Answer;
+  understood: string;
+  scan: ScanPayload;
+  ix: ModelIndex;
+  navigate: Props["navigate"];
+  onOpen: (path: string, line: number) => void;
+}) {
+  const map = useMemo(() => answerMap(scan.model, answer), [scan.model, answer]);
+  const openItem = (item: AnswerItem) => {
+    const cite = item.cite[0];
+    if (item.ref.kind === "entity") {
+      const e = ix.byId.get(item.ref.id);
+      const dest = e ? entityRoute(ix, e) : null;
+      if (dest) return navigate({ ...dest, doc: null, line: null, q: null });
+    }
+    if (item.ref.kind !== "entity") return onOpen(item.ref.path, cite?.startLine ?? 1);
+    if (cite) onOpen(cite.path, cite.startLine);
+  };
+  const view = viewLink(answer, ix);
+
+  return (
+    <article className="ask-answer" aria-live="polite">
+      <p className="ask-read">Read as: {understood}</p>
+      <p className="ask-summary">{answer.summary}</p>
+      {view && (
+        <p className="ask-views">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => navigate({ ...view.route, doc: null, line: null, q: null })}
+          >
+            {view.label}
+          </button>
+        </p>
+      )}
+      {map && <ImpactMap map={map} onOpen={(id) => openItemById(id, answer, openItem)} />}
+      {answer.groups.map((g) => (
+        <Group
+          key={g.id}
+          group={g}
+          onItem={openItem}
+          onOpen={onOpen}
+          showCheck={answer.query.kind !== "gaps"}
+        />
+      ))}
+    </article>
+  );
+}
+
+function openItemById(id: string, answer: Answer, open: (item: AnswerItem) => void) {
+  for (const g of answer.groups) {
+    const item = g.items.find((i) => i.ref.kind === "entity" && i.ref.id === id);
+    if (item) return open(item);
+  }
+  const target = answer.focus[0];
+  if (target) open({ ref: target, label: "", why: "", depth: 0, cite: [] });
+}
+
+/** The view that already shows this answer best, highlighted. */
+function viewLink(answer: Answer, ix: ModelIndex): { label: string; route: Partial<Route> } | null {
+  const focus = answer.focus[0];
+  if (!focus) return null;
+  if (focus.kind !== "entity") {
+    return {
+      label: `Open ${focus.path.split("/").pop()}`,
+      route: { doc: focus.path, line: null },
+    };
+  }
+  const e = ix.byId.get(focus.id);
+  const dest = e ? entityRoute(ix, e) : null;
+  if (!e || !dest) return null;
+  return {
+    label: `Show ${displayName(e)} in ${VIEW_LABELS[dest.view]}`,
+    route: dest,
+  };
+}
+
+function Group({
+  group,
+  onItem,
+  onOpen,
+  showCheck,
+}: {
+  group: AnswerGroup;
+  onItem: (item: AnswerItem) => void;
+  onOpen: (path: string, line: number) => void;
+  /** Gap groups already say how each item stands. */
+  showCheck: boolean;
+}) {
+  const more = group.total - group.items.length;
+  // A tag says what each item is, when the group's title does not.
+  const mixed = new Set(group.items.map((i) => i.type ?? i.ref.kind)).size > 1;
+  return (
+    <section className="ask-group" aria-labelledby={`ask-g-${group.id}`}>
+      <h2 id={`ask-g-${group.id}`}>
+        {group.title}
+        <span className="ask-count">{group.total.toLocaleString("en")}</span>
+      </h2>
+      <ol>
+        {group.items.map((item, i) => (
+          <Item
+            key={`${refKey(item)}-${i}`}
+            item={item}
+            onItem={onItem}
+            onOpen={onOpen}
+            showTag={mixed}
+            showCheck={showCheck}
+          />
+        ))}
+      </ol>
+      {more > 0 && (
+        <p className="ask-more">
+          And {more.toLocaleString("en")} more. Ask about one feature or milestone to narrow it.
+        </p>
+      )}
+    </section>
+  );
+}
+
+const refKey = (i: AnswerItem) =>
+  i.ref.kind === "entity" ? i.ref.id : `${i.ref.kind}:${i.ref.path}`;
+
+function Item({
+  item,
+  onItem,
+  onOpen,
+  showTag,
+  showCheck,
+}: {
+  item: AnswerItem;
+  onItem: (item: AnswerItem) => void;
+  onOpen: (path: string, line: number) => void;
+  showTag: boolean;
+  showCheck: boolean;
+}) {
+  const kind =
+    item.type !== undefined
+      ? { label: ENTITY_LABELS[item.type], color: ENTITY_COLORS[item.type] }
+      : item.ref.kind === "code"
+        ? { label: "code", color: "#3a4558" }
+        : { label: "doc", color: "#6B7686" };
+  const alert = item.check === "contradicted" || item.check === "missing" || item.check === "stale";
+  return (
+    <li className="ask-item">
+      <div className="ask-item-body">
+        {showTag && (
+          <span className="ask-tag" style={{ "--kind": kind.color } as React.CSSProperties}>
+            {kind.label}
+          </span>
+        )}
+        <button
+          type="button"
+          className={cx("ask-label", item.ref.kind !== "entity" && "is-path")}
+          onClick={() => onItem(item)}
+        >
+          {item.label}
+        </button>
+        {showCheck && item.check && (
+          <span className={cx("ask-check", alert ? "is-alert" : `is-${item.check}`)}>
+            {VERIFY_LABELS[item.check]}
+          </span>
+        )}
+        <p className="ask-why">{item.why}</p>
+        {item.cite.length > 0 && (
+          <p className="ask-cites">
+            {item.cite.slice(0, 6).map((a) => (
+              <SourceLink key={`${a.path}:${a.startLine}`} anchor={a} onOpen={onOpen} />
+            ))}
+          </p>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/** What a change reaches, column by column, along the relations it spread by. */
+function ImpactMap({ map, onOpen }: { map: AnswerMap; onOpen: (id: string) => void }) {
+  return (
+    <figure className="ask-map" aria-label="What the change reaches">
+      <div className="ask-map-scroll">
+        <div className="ask-map-canvas" style={{ width: map.width, height: map.height }}>
+          <svg width={map.width} height={map.height} aria-hidden="true">
+            {map.edges.map((e) => {
+              const x1 = e.from.x + MAP.colW;
+              const y1 = e.from.y + MAP.nodeH / 2;
+              const x2 = e.to.x;
+              const y2 = e.to.y + MAP.nodeH / 2;
+              const mid = (x1 + x2) / 2;
+              const d = `M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}`;
+              return (
+                <g key={e.id}>
+                  <path d={d} className="ask-map-lit" />
+                  <path d={d} className="ask-map-line" />
+                </g>
+              );
+            })}
+          </svg>
+          {map.nodes.map((n) => (
+            <button
+              key={n.id}
+              type="button"
+              className={cx("ask-node", n.col === 0 && "is-changed")}
+              style={
+                {
+                  left: n.x,
+                  top: n.y,
+                  width: MAP.colW,
+                  height: MAP.nodeH,
+                  "--kind": n.entity ? ENTITY_COLORS[n.entity.type] : "#3a4558",
+                } as React.CSSProperties
+              }
+              onClick={() => onOpen(n.id)}
+              title={n.label}
+            >
+              <span className="ask-node-type">
+                {n.entity ? ENTITY_LABELS[n.entity.type] : "changed file"}
+              </span>
+              <span className="ask-node-name">{n.label}</span>
+            </button>
+          ))}
+          {map.more.map((m) => (
+            <span
+              key={m.col}
+              className="ask-node-more"
+              style={{ left: m.x, top: m.y, width: MAP.colW }}
+            >
+              and {m.count} more
+            </span>
+          ))}
+        </div>
+      </div>
+      <figcaption>
+        Left to right: what changes, then what it reaches, one step at a time. Lines follow the
+        relations in the docs.
+      </figcaption>
+    </figure>
+  );
+}

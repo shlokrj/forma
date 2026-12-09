@@ -1,6 +1,6 @@
 # Architecture
 
-> Status: components 1–4 and 6 are built (phases 0–3). Component 5 is built (phase 4). 7 and 8 are still the proposed design. "Built" notes under each component say what the code does today. Update this file as decisions are made.
+> Status: components 1–4 and 6 are built (phases 0–3). Component 5 is built (phase 4), and 7 (phase 5). 8 is still the proposed design. "Built" notes under each component say what the code does today. Update this file as decisions are made.
 
 ## Where the code is
 
@@ -142,12 +142,14 @@ Verification also shows where the work is: each requirement and task in the feat
 
 Every entity link opens the view that suits it (`entityRoute`), and docs offer "Show in …" (`docRoute`). Workflow views are not built yet.
 
+The Ask view (`AskView.tsx`, `#/ask?q=…`) puts questions to the query layer (component 7) and shows the answer: what the question was read as, the summary, a button to the view that already shows the answer highlighted (a component's impact in Architecture, a feature in Features), and the answer's groups, each item with why it is there and links to its doc and code lines. An impact answer is also drawn as a map (`answerMap.ts`): what changed on the left, what it reaches in columns by steps away, joined by the relations the change spread along, in the highlighter yellow. Long columns are cut with "and N more". The question is asked again after every scan.
+
 ### 7. Query layer
 
 - Natural-language questions over the project model ("Which design requirements aren't implemented?").
 - Answers come back as a highlighted subgraph or view, with citations to files.
 
-**Built so far** (`src/query/`): questions in words are read into queries by rules (decision 009), and queries are answered from a scan. Each answer is an `Answer`: a one-line summary, groups of items (each with why it is there and the doc or code lines it comes from) and the entities and relations to highlight. `forma ask` prints answers; the server answers `GET /api/ask?q=` and suggests questions on `GET /api/questions`, from indexes built on the first question after each scan.
+**Built** (`src/query/`): questions in words are read into queries by rules (decision 009), and queries are answered from a scan. Each answer is an `Answer`: a one-line summary, groups of items (each with why it is there and the doc or code lines it comes from) and the entities and relations to highlight. `forma ask` prints answers; the server answers `GET /api/ask?q=` and suggests questions on `GET /api/questions`, from indexes built on the first question after each scan.
 
 - Reading a question (`ask.ts`, `resolve.ts`): first what it names. Paths of docs and source files (or the end of one), then entity names as phrases of the question, ignoring case and endings, longest first. A word that is also a kind of thing ("tasks") only names an entity when capitalized or after "in", "for", "of". Failing a phrase, the entity sharing the most of its name's words with the question, weighted by rarity: one rare word is enough for a feature, component or milestone, two for a requirement or task. Then what it asks, outside the names found: what is affected (impact), what is not built (gaps), entities of a kind or status (list), or else everything about the thing named (about). A question that matches none of these gets suggested questions built from the project's names.
 

@@ -37,12 +37,14 @@ function sourceName(scan: ScanPayload): { name: string; detail: string } {
   return { name: parts[parts.length - 1] ?? s.root, detail: s.root };
 }
 
-const TABS: { view: View; label: string; placeholder: string }[] = [
+/** Each view's tab, and what its search box finds. The ask view has its own question box. */
+const TABS: { view: View; label: string; placeholder: string | null }[] = [
   { view: "docs", label: "Docs", placeholder: "Find a doc by title or path" },
   { view: "features", label: "Features", placeholder: "Find a feature" },
   { view: "architecture", label: "Architecture", placeholder: "Find a component or decision" },
   { view: "timeline", label: "Timeline", placeholder: "Find a task or progress note" },
   { view: "checks", label: "Checks", placeholder: "Find a check by doc or text" },
+  { view: "ask", label: "Ask", placeholder: null },
 ];
 
 export function TopBar({
@@ -98,31 +100,35 @@ export function TopBar({
           </button>
         ))}
       </nav>
-      <form
-        className="topbar-search"
-        role="search"
-        onSubmit={(e) => {
-          e.preventDefault();
-          onSubmitQuery();
-        }}
-      >
-        <label htmlFor="search" className="sr-only">
-          {TABS.find((t) => t.view === view)?.placeholder ?? "Search"}
-        </label>
-        <input
-          id="search"
-          type="search"
-          placeholder={TABS.find((t) => t.view === view)?.placeholder ?? "Search"}
-          value={query}
-          onChange={(e) => onQuery(e.target.value)}
-          autoComplete="off"
-        />
-        {matchCount !== null && (
-          <span className="topbar-matches" aria-live="polite">
-            {matchCount === 0 ? "No matches" : `${matchCount} found`}
-          </span>
-        )}
-      </form>
+      {TABS.find((t) => t.view === view)?.placeholder === null ? (
+        <span className="topbar-search" aria-hidden="true" />
+      ) : (
+        <form
+          className="topbar-search"
+          role="search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onSubmitQuery();
+          }}
+        >
+          <label htmlFor="search" className="sr-only">
+            {TABS.find((t) => t.view === view)?.placeholder ?? "Search"}
+          </label>
+          <input
+            id="search"
+            type="search"
+            placeholder={TABS.find((t) => t.view === view)?.placeholder ?? "Search"}
+            value={query}
+            onChange={(e) => onQuery(e.target.value)}
+            autoComplete="off"
+          />
+          {matchCount !== null && (
+            <span className="topbar-matches" aria-live="polite">
+              {matchCount === 0 ? "No matches" : `${matchCount} found`}
+            </span>
+          )}
+        </form>
+      )}
       <span
         className={liveNote ? "topbar-live is-fresh" : "topbar-live"}
         role="status"
