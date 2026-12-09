@@ -319,7 +319,13 @@ const SOME = 0.4;
  * Requirements and tasks against the code, by the words they share with one file. Words are
  * weighted by rarity, so "contact" in a contacts app counts for little and "argon2" for a lot.
  */
-export function checkWork(model: ProjectModel, code: CodeIndex, skipLines: Set<string>): Finding[] {
+export function checkWork(
+  model: ProjectModel,
+  code: CodeIndex,
+  skipLines: Set<string>,
+  /** Filled with requirements and tasks (done, or with no checkbox) that matched no code. */
+  unmatched?: string[],
+): Finding[] {
   // Agent tooling (.specify/, .claude/, .github/) is not the product the docs describe.
   const files = code.files.filter((f) => !f.test && f.lang !== "env" && !/(^|\/)\./.test(f.path));
   if (!files.length) return [];
@@ -381,7 +387,10 @@ export function checkWork(model: ProjectModel, code: CodeIndex, skipLines: Set<s
     const matched = best >= 0 ? cs.filter((c) => fileConcepts[best]!.has(c)) : [];
     const share = lenient ? bestScore / lenient : 0;
     const status = statusFor(e, share, matched.length);
-    if (!status) continue;
+    if (!status) {
+      if (e.status === "done" || e.status === "unknown") unmatched?.push(e.id);
+      continue;
+    }
 
     const file = best >= 0 ? files[best]! : undefined;
     const evidence = file ? evidenceIn(file, matched, code) : [];

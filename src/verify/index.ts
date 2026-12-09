@@ -18,13 +18,14 @@ export function verify(docs: ScannedDoc[], model: ProjectModel, code: CodeIndex)
   const paths = checkPaths(docs, code, entityLocator(model));
   // A line that names its files is checked by them, not by its words.
   const byPath = new Set(paths.map((f) => `${f.claim.anchor.path}:${f.claim.anchor.startLine}`));
+  const unmatched: string[] = [];
   const findings = [
     ...docConflicts(claims),
     ...checkValues(claims, code),
     ...paths,
-    ...checkWork(model, code, byPath),
+    ...checkWork(model, code, byPath, unmatched),
   ];
-  return { findings: findings.map(clipText), checked: claims.length };
+  return { findings: findings.map(clipText), checked: claims.length, unmatched };
 }
 
 /** Findings quote their lines for display; the doc itself has the rest. */

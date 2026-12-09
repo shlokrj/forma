@@ -59,4 +59,9 @@ export interface Verification {
   findings: Finding[];
   /** How many doc statements had something to check against. */
   checked: number;
+  /**
+   * Requirements and tasks marked done (or with no checkbox) whose words were checked against the
+   * code and matched no file. Not alerts (decision 008), but gap analysis lists them.
+   */
+  unmatched: string[];
 }
