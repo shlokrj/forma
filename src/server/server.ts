@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { ask, contextOf, suggest, type AskResult, type QueryContext } from "../query/index.js";
 import { scan, type ScanOptions, type ScanResult, type ScannedDoc } from "../scan.js";
 import { watchSource, type WatchOptions } from "./watch.js";
 
@@ -26,6 +27,16 @@ export interface DocPayload {
   doc: Omit<ScannedDoc, "content">;
   content: string;
 }
+
+/** GET /api/questions: questions the current docs can answer, built from their own names. */
+export interface QuestionsPayload {
+  questions: string[];
+}
+
+export type { AskResult };
+
+/** Questions longer than this are refused. */
+const MAX_QUESTION = 500;
 
 /** A source file, for showing code that verification points at. */
 export interface FilePayload {
@@ -128,6 +139,9 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       ? "polling"
       : "watching";
   let payload = toPayload(current, new Date(), live);
+  /** Indexes for questions, built on the first question after each scan. */
+  let queries: QueryContext | null = null;
+  const queryContext = () => (queries ??= contextOf(current));
   let rescanning: Promise<void> | null = null;
   /** Files changed while a scan was running: scan once more when it is done. */
   let stale: string | null = null;
@@ -146,6 +160,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       .then(async (result) => {
         const previous = current;
         current = result;
+        queries = null;
         payload = toPayload(result, new Date(), live);
         send("scan", { scannedAt: payload.scannedAt, reason } satisfies ScanEvent);
         await removeClone(previous);
@@ -230,6 +245,21 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       if (pathname === "/api/rescan" && req.method === "POST") {
         await rescan();
         return sendJson(res, 200, payload);
+      }
+      if (pathname === "/api/ask" && req.method === "GET") {
+        const q = (url.searchParams.get("q") ?? "").trim();
+        if (!q) return sendJson(res, 400, { error: "Ask a question with ?q=" });
+        if (q.length > MAX_QUESTION) {
+          return sendJson(res, 413, {
+            error: `Questions can be up to ${MAX_QUESTION} characters.`,
+          });
+        }
+        return sendJson(res, 200, ask(queryContext(), q) satisfies AskResult);
+      }
+      if (pathname === "/api/questions" && req.method === "GET") {
+        return sendJson(res, 200, {
+          questions: suggest(queryContext()),
+        } satisfies QuestionsPayload);
       }
       if (pathname === "/api/doc" && req.method === "GET") {
         const docPath = url.searchParams.get("path");

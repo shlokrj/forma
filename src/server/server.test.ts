@@ -5,8 +5,10 @@ import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   serve,
+  type AskResult,
   type DocPayload,
   type FilePayload,
+  type QuestionsPayload,
   type RunningServer,
   type ScanPayload,
 } from "./server.js";
@@ -71,6 +73,20 @@ describe("serve", () => {
     const body = (await (await get("/api/scan")).json()) as ScanPayload;
     expect(body.verification.findings.some((f) => f.status === "contradicted")).toBe(true);
     expect("code" in body).toBe(false);
+  });
+
+  it("answers questions, and suggests some", async () => {
+    const res = await get(`/api/ask?q=${encodeURIComponent("What's left in Authentication?")}`);
+    expect(res.status).toBe(200);
+    const answer = (await res.json()) as AskResult;
+    expect(answer).toMatchObject({
+      understood: "Work not built yet in Authentication",
+      query: { kind: "gaps", scope: "feature:authentication" },
+    });
+    expect((await get("/api/ask?q=")).status).toBe(400);
+    expect((await get(`/api/ask?q=${"x".repeat(501)}`)).status).toBe(413);
+    const { questions } = (await (await get("/api/questions")).json()) as QuestionsPayload;
+    expect(questions).toContain("Which requirements aren't implemented?");
   });
 
   it("404s for unknown docs and endpoints", async () => {

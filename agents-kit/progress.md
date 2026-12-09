@@ -4,9 +4,20 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 5: visual reasoning**, not started. Phases 0–4 are done.
+**Phase 5: visual reasoning**, in progress: questions, impact and gap analysis work from the cli and the server. Next: answers in the web app as highlighted views. Phases 0–4 are done.
 
 ## Log
+
+### 2026-12-09
+
+- Questions over the project model (`src/query/`):
+  - `forma ask <path> "<question>"` answers in the terminal; `GET /api/ask?q=` answers for the web app, and `GET /api/questions` suggests questions built from the project's own names. Each answer says what the question was read as, sums it up in a sentence, and lists items with why each is there and the doc or code lines it comes from.
+  - Impact: "What is affected if I change the database?" lists what uses it (API server, Web app, Authentication, Tasks) with the chain for each ("Uses API server, which uses Database"), the tasks and milestones that plan them, the progress entries that mention it, and the docs and code to review. Also for a doc ("what breaks if I change docs/adr/001-use-postgres.md") and a source file (the doc statements verification matched to it).
+  - Gaps: "Which requirements aren't implemented?" groups requirements as contradicted by the code, matching no code, partly in the code, and not done yet; "What's left in Authentication?" and "what's left in v0.2: beta" narrow it to a feature or milestone. On monica, "what's left in webauthn?" lists 55 requirements: one matches no code, 30 partly.
+  - Lists ("Which features are in progress?", "What's planned in v0.2: beta?") and questions about one thing ("Tell me about the API server", "what does docs/spec.md say", "tell me about app/Models/Contact.php").
+  - Rules read the question (decision 009). Names are found as phrases, or by their rarest words ("webauthn" for WebAuthn Authentication); a question that names nothing and asks nothing known gets suggestions instead of a guess.
+  - Verification now also records requirements and tasks whose words match no code (`unmatched`), for gap analysis.
+  - Fast enough to answer as you type: on monica, impact for all 318 features takes 68 ms and gaps 7 ms.
 
 ### 2026-12-07
 

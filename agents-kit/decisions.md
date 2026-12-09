@@ -84,3 +84,11 @@ Template:
   - Against the code, alerts come only from precise checks: a stated amount against a config value, and a file path a doc names. Matching a requirement's words to the code is evidence (verified, partial), never an alert: on monica it called tasks such as "Walk the panel with a screen reader" missing code.
   - Every finding cites both lines.
 - consequences: Real conflicts phrased very differently are missed, and so is unbuilt work described only in prose. The medium fixture's session expiry conflict is found, and monica gives no doc-vs-doc findings but real doc-vs-code ones (ticked tasks naming files that were renamed or never written). Each new rule is checked against a real repo before it is kept.
+
+## 009: questions are read by rules, answered from the model
+
+- date: 2026-12-09
+- status: accepted
+- context: Phase 5 asks questions in words over the project model. An LLM could read any phrasing, but it costs money and a key, needs the network, is slower than typing, and can answer from what it imagines rather than from the docs. The useful questions are few in kind: what a change affects, what is not built, what there is of some kind or status, and what is known about one thing.
+- decision: Rules read a question into one of four queries (impact, gaps, list, about), finding what it names among the model's entities, docs and source files. The queries are plain graph walks and lookups over the model and verification, so every answer item cites the doc or code lines it comes from. The answer says what the question was read as. When the rules cannot read a question, the answer says so and suggests questions built from the project's own names, rather than guessing. An LLM may later read questions the rules cannot, into the same queries, so answers still come only from the model.
+- consequences: Phrasings the rules do not know are not understood; the suggestions and the "read as" line show what works. Answers are instant, free, offline and testable. Names the model resolves badly (an alias on the wrong entity) are matched badly too.

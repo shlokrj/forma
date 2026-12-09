@@ -75,6 +75,29 @@ describe("cli", () => {
     expect(data.brokenLinks).toHaveLength(1);
   });
 
+  it("answers a question, citing where the answer comes from", async () => {
+    const medium = path.resolve(__dirname, "../test/fixtures/medium");
+    const { code, stdout } = await capture([
+      "ask",
+      medium,
+      "What is affected if I change the database?",
+      "--no-color",
+    ]);
+    expect(code).toBe(0);
+    expect(stdout).toContain("read as: What changing Database affects");
+    expect(stdout).toContain("Web app  Uses API server, which uses Database.");
+    expect(stdout).toContain("docs/architecture.md:13");
+
+    const json = JSON.parse((await capture(["ask", medium, "list decisions", "--json"])).stdout);
+    expect(json.query).toEqual({ kind: "list", type: "decision" });
+
+    const unread = await capture(["ask", medium, "hello", "--no-color"]);
+    expect(unread.code).toBe(1);
+    expect(unread.stdout).toContain("Questions these docs can answer:");
+    expect((await capture(["ask", medium])).stdout).toContain("Ask a question in quotes.");
+    expect((await capture(["ask"])).code).toBe(2);
+  });
+
   it("handles help, version and bad input", async () => {
     expect((await capture(["--help"])).stdout).toContain("usage");
     expect((await capture(["-v"])).stdout).toBe("0.0.0\n");

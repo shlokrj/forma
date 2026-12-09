@@ -3,7 +3,8 @@ import { execFile } from "node:child_process";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { formatScan } from "./format.js";
+import { formatAnswer, formatScan } from "./format.js";
+import { ask, contextOf, suggest } from "./query/index.js";
 import { docGraphToMermaid } from "./graph/docgraph.js";
 import { scan } from "./scan.js";
 import { serve } from "./server/server.js";
@@ -14,6 +15,7 @@ const HELP = `forma: visualize the markdown docs of a repo
 usage
   forma <path | github-url> [options]        print a summary of every doc
   forma serve <path | github-url> [options]  open the interactive doc map
+  forma ask <path | github-url> "<question>"  answer a question from the docs and code
 
 examples
   forma .
@@ -22,6 +24,8 @@ examples
   forma https://github.com/owner/repo/tree/main/docs
   forma serve . --open
   forma serve github:owner/repo#v2 --port 5000
+  forma ask . "What is affected if I change the database?"
+  forma ask . "Which requirements aren't implemented?"
 
 options
   --json              print the full scan as json
@@ -95,6 +99,19 @@ export async function main(argv: string[]): Promise<number> {
     });
   }
 
+  if (positionals[0] === "ask") {
+    if (positionals.length < 2 || positionals.length > 3) {
+      process.stderr.write(`forma: ask expects a path or github url, then a question\n\n${HELP}`);
+      return 2;
+    }
+    return runAsk(positionals[1]!, positionals[2], {
+      json: values.json,
+      color: values.color ?? (Boolean(process.stdout.isTTY) && !process.env.NO_COLOR),
+      exclude: values.exclude,
+      respectGitignore: values.gitignore,
+    });
+  }
+
   if (positionals.length !== 1) {
     process.stderr.write(`forma: expected exactly one path or github url\n\n${HELP}`);
     return 2;
@@ -128,6 +145,38 @@ export async function main(argv: string[]): Promise<number> {
       }
     }
     return 0;
+  } catch (err) {
+    process.stderr.write(`forma: ${(err as Error).message}\n`);
+    return 1;
+  }
+}
+
+async function runAsk(
+  input: string,
+  question: string | undefined,
+  opts: { json: boolean; color: boolean; exclude?: string[]; respectGitignore: boolean },
+): Promise<number> {
+  try {
+    const result = await scan(input, {
+      exclude: opts.exclude,
+      respectGitignore: opts.respectGitignore,
+    });
+    const cx = contextOf(result);
+    if (!question?.trim()) {
+      process.stdout.write(
+        `Ask a question in quotes. Questions these docs can answer:\n${suggest(cx)
+          .map((q) => `  ${q}`)
+          .join("\n")}\n`,
+      );
+      return 0;
+    }
+    const answer = ask(cx, question);
+    process.stdout.write(
+      opts.json
+        ? JSON.stringify(answer, null, 2) + "\n"
+        : formatAnswer(answer, { color: opts.color }),
+    );
+    return "error" in answer ? 1 : 0;
   } catch (err) {
     process.stderr.write(`forma: ${(err as Error).message}\n`);
     return 1;

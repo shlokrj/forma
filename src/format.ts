@@ -1,6 +1,7 @@
 import { styleText } from "node:util";
 import { DOC_KIND_LABELS } from "./classify/classify.js";
 import type { Section } from "./parse/types.js";
+import type { AskResult } from "./query/index.js";
 import type { ScanResult } from "./scan.js";
 
 type Style = Parameters<typeof styleText>[0];
@@ -180,4 +181,36 @@ export function formatScan(result: ScanResult, options: FormatOptions = {}): str
   }
 
   return out.join("\n");
+}
+
+const clipLine = (text: string, max: number) => {
+  const t = text.replace(/\s+/g, " ").trim();
+  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+};
+
+/** An answer to a question, with each item's reason and where it comes from. */
+export function formatAnswer(
+  result: AskResult,
+  options: { color?: boolean; maxItems?: number } = {},
+): string {
+  const s = (style: Style, text: string) => (options.color ? styleText(style, text) : text);
+  const max = options.maxItems ?? 10;
+  const out: string[] = [s("bold", result.question), ""];
+  if ("error" in result) {
+    out.push(result.error, "", "Questions these docs can answer:");
+    for (const q of result.suggestions) out.push(`  ${q}`);
+    return out.join("\n") + "\n";
+  }
+  out.push(s("dim", `read as: ${result.understood}`), "", result.summary);
+  for (const g of result.groups) {
+    out.push("", s("bold", `${g.title} (${g.total.toLocaleString("en-US")})`));
+    for (const item of g.items.slice(0, max)) {
+      out.push(`  ${clipLine(item.label, 90)}  ${s("dim", clipLine(item.why, 160))}`);
+      const cites = item.cite.slice(0, 3).map((a) => `${a.path}:${a.startLine}`);
+      if (cites.length) out.push(`    ${s("cyan", cites.join(", "))}`);
+    }
+    const more = g.total - Math.min(max, g.items.length);
+    if (more > 0) out.push(s("dim", `  … and ${more.toLocaleString("en-US")} more`));
+  }
+  return out.join("\n") + "\n";
 }

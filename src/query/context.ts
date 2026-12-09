@@ -31,6 +31,16 @@ const RANK: Record<VerifyStatus, number> = {
   verified: 4,
 };
 
+/** A query context for a scan result. */
+export function contextOf(scan: Omit<QuerySource, "codePaths"> & { code: { paths: string[] } }) {
+  return queryContext({
+    model: scan.model,
+    verification: scan.verification,
+    graph: scan.graph,
+    codePaths: scan.code.paths,
+  });
+}
+
 /** Indexes a scan for queries. Cheap enough to do once per scan. */
 export function queryContext(src: QuerySource): QueryContext {
   const byId = new Map(src.model.entities.map((e) => [e.id, e]));
