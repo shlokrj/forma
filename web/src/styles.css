@@ -180,6 +180,7 @@ code {
 .topbar-stats {
   color: var(--muted);
   font-size: 12px;
+  white-space: nowrap;
 }
 
 .topbar-search {
@@ -4700,4 +4701,50 @@ code {
 .next-dot {
   flex: none;
   aspect-ratio: 1;
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--rule-strong);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.link-btn:hover {
+  color: var(--ink);
+  text-decoration-color: currentColor;
+}
+
+.home-source-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin: 0 0 24px;
+  font-size: 13px;
+}
+.home-source-row .home-source {
+  margin: 0;
+}
+.topbar-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.topbar-open svg {
+  flex: none;
+  color: var(--ink-2);
+}
+@media (max-width: 760px) {
+  .topbar-open span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }

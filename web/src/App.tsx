@@ -240,7 +240,12 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
       )}
       <div className="workspace">
         {route.view === "home" ? (
-          <HomeView scan={scan} ix={ix} navigate={navigate} />
+          <HomeView
+            scan={scan}
+            ix={ix}
+            navigate={navigate}
+            onOpenProject={() => setSwitching(true)}
+          />
         ) : route.view === "features" ? (
           <FeaturesView {...viewProps} ix={ix} />
         ) : route.view === "architecture" ? (

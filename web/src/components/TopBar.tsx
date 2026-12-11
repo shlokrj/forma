@@ -186,6 +186,18 @@ export function TopBar({
       >
         {liveNote ?? (scan.live === "off" ? "" : "Live")}
       </span>
+      <button type="button" className="btn topbar-open" onClick={onSwitch}>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path
+            d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.6l1.4 1.5h5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7Z"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinejoin="round"
+          />
+          <path d="M8 7v4M6 9h4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+        </svg>
+        <span>Open project</span>
+      </button>
       <button type="button" className="btn" onClick={onRescan} disabled={rescanning}>
         {rescanning ? "Rescanning…" : "Rescan"}
       </button>

@@ -12,6 +12,8 @@ interface Props {
   scan: ScanPayload;
   ix: ModelIndex;
   navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
+  /** Open another folder or GitHub repo. */
+  onOpenProject: () => void;
 }
 
 const plural = (n: number, one: string, many = `${one}s`) =>
@@ -22,7 +24,7 @@ const listing = (parts: string[]) =>
   parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 
 /** The start page: what the docs describe, drawn small, and the ways to read it. */
-export function HomeView({ scan, ix, navigate }: Props) {
+export function HomeView({ scan, ix, navigate, onOpenProject }: Props) {
   const { name, detail } = sourceName(scan);
   const facts = useMemo(() => projectFacts(scan, ix), [scan, ix]);
   const ways = useMemo(() => waysToRead(scan, facts), [scan, facts]);
@@ -54,8 +56,13 @@ export function HomeView({ scan, ix, navigate }: Props) {
     <div className="home">
       <section className="home-hero">
         <div className="home-intro">
-          <p className="home-source" title={detail}>
-            {name}
+          <p className="home-source-row">
+            <span className="home-source" title={detail}>
+              {name}
+            </span>
+            <button type="button" className="link-btn" onClick={onOpenProject}>
+              Open another project
+            </button>
           </p>
           <h1>See how {name} fits together</h1>
           <p className="home-lede">
