@@ -1,3 +1,5 @@
+import type { ScanPayload } from "../api";
+import { NextSteps } from "./NextSteps";
 import { useEffect, useMemo, useRef } from "react";
 import type { Entity } from "../api";
 import { ENTITY_SWATCH, swatchFill } from "../kinds";
@@ -9,6 +11,7 @@ import { SourceLink } from "./SourceLink";
 import { ProgressBar, StatusBadge } from "./StatusBadge";
 
 interface Props {
+  scan: ScanPayload;
   ix: ModelIndex;
   route: Route;
   navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
@@ -19,7 +22,15 @@ interface Props {
 
 const TIMELINE_TYPES = new Set(["milestone", "task", "event"]);
 
-export function TimelineView({ ix, route, navigate, query, submitNonce, onMatchCount }: Props) {
+export function TimelineView({
+  scan,
+  ix,
+  route,
+  navigate,
+  query,
+  submitNonce,
+  onMatchCount,
+}: Props) {
   const t = useMemo(() => timeline(ix), [ix]);
   const rootRef = useRef<HTMLDivElement>(null);
   const selected = route.entity && ix.byId.get(route.entity);
@@ -98,6 +109,7 @@ export function TimelineView({ ix, route, navigate, query, submitNonce, onMatchC
   return (
     <div className="split timeline-split">
       <main className="tl" ref={rootRef} aria-label="Timeline">
+        <NextSteps scan={scan} ix={ix} navigate={navigate} />
         {roadmaps.map(([path, milestones]) => (
           <section key={path} className="tl-section" aria-label={`Roadmap in ${path}`}>
             <header className="tl-head">

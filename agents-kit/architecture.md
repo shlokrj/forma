@@ -136,7 +136,7 @@ The system picks a default view for each entity or document type. Users can swit
 - **Docs:** the doc map.
 - **Features:** the feature workspace, with UI component sketches drawn from design-system or spec bullets and themed by design tokens.
 - **Architecture:** a dependency graph with impact highlighting.
-- **Timeline:** milestones on a rail plus the progress log.
+- **Timeline:** what to do next (`NextSteps.tsx`: alerts to fix, tasks left in the first unfinished milestone, requirements not done yet), then milestones on a rail plus the progress log.
 - **Ask:** questions in words, described below.
 - **Checks:** verification findings by kind (docs and code disagree, docs disagree with each other, done but the files are missing, docs mention files that are gone, values the code confirms), each doc's findings together. A finding shows the doc's own words, what the code or the other doc says, and links to both lines.
 

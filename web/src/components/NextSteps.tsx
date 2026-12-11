@@ -105,10 +105,12 @@ export function NextSteps({ scan, ix, navigate }: Props) {
 
   return (
     <section className="next reveal" aria-labelledby="next-title">
-      <h2 id="next-title">What to do next</h2>
+      <header className="tl-head">
+        <h1 id="next-title">What to do next</h1>
+      </header>
       <p className="next-lede">
-        Read from the docs and checked against the code, so you can say where the project stands and
-        pick up the next piece.
+        From the docs, checked against the code: what to fix, what is next on the roadmap and what
+        is not built yet.
       </p>
       <div className="next-grid">
         {columns.map((c) => (
