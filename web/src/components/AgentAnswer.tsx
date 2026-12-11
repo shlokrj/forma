@@ -17,6 +17,15 @@ const CITE_PART = /^([\w@./-]+\.[\w]+):(\d+)(?:[-–]\d+)?$/;
  * that line. Anything else in brackets is left as written.
  */
 export function linkCitations(text: string): string {
+  return bracketed(text).replace(
+    // "docs/spec.md:23 says…": file references written into a sentence link too.
+    /(^|[\s(“"])((?:[\w@.-]+\/)*[\w@-][\w@.-]*\.[a-z]{1,5}):(\d+)\b/g,
+    (_m, pre: string, file: string, line: string) =>
+      `${pre}[${file}:${line}](cite:${encodeURIComponent(file)}:${line})`,
+  );
+}
+
+function bracketed(text: string): string {
   return text.replace(/\[([^[\]\n]{3,300})\](?!\()/g, (whole, inner: string) => {
     const parts = inner.split(/\s*[;,]\s*/).map((p) => p.replace(/^`|`$/g, ""));
     if (!parts.every((p) => CITE_PART.test(p))) return whole;

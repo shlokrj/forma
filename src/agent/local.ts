@@ -6,6 +6,7 @@
  */
 import path from "node:path";
 import type { DocKind } from "../classify/classify.js";
+import type { Entity } from "../model/types.js";
 import type { Section } from "../parse/types.js";
 import {
   about,
@@ -203,6 +204,91 @@ function docSummary(doc: ScannedDoc): string {
   return out.join(" ");
 }
 
+const STATUS_WORDS: Record<string, string> = {
+  done: "done",
+  "in-progress": "in progress",
+  planned: "planned",
+  open: "not started",
+};
+
+/** "How does Authentication work?": what it is, what it uses and is made of, where it stands. */
+function describe(cx: QueryContext, scan: ScanResult, e: Entity): string {
+  const at = (x: Entity) => {
+    const a = x.sources[0]?.anchor;
+    return a ? ` ${cite(a.path, a.startLine)}` : "";
+  };
+  const names = (xs: Entity[]) => listing(xs.map((x) => `**${x.name}**`));
+  const out = cx.out.get(e.id) ?? [];
+  const inc = cx.in.get(e.id) ?? [];
+  const ends = (rels: typeof out, type: string, side: "source" | "target") =>
+    rels
+      .filter((r) => r.type === type)
+      .map((r) => cx.byId.get(r[side]))
+      .filter((x): x is Entity => Boolean(x));
+
+  const kind = e.type === "ui-component" ? "screen in the design system" : e.type;
+  const progress = e.progress
+    ? `, ${e.progress.done} of ${e.progress.total} ${e.progress.of ?? "items"} done`
+    : "";
+  const status =
+    e.type === "feature" || e.type === "milestone"
+      ? `, ${STATUS_WORDS[e.status] ?? e.status}${progress}`
+      : "";
+  const lines = [`**${e.name}** is a ${kind}${status}.${at(e)}`];
+
+  const uses = ends(out, "depends_on", "target");
+  const usedBy = ends(inc, "depends_on", "source");
+  const designs = ends(out, "designed_in", "target");
+  const decisions = ends(out, "decided_by", "target");
+  const rel: string[] = [];
+  if (uses.length) rel.push(`It uses ${names(uses)}.`);
+  if (usedBy.length) rel.push(`${names(usedBy)} ${usedBy.length === 1 ? "uses" : "use"} it.`);
+  if (designs.length) rel.push(`Its screens are ${names(designs)}.`);
+  if (decisions.length) {
+    rel.push(`The decision behind it: ${names(decisions)}.`);
+  }
+  if (rel.length) lines.push(rel.join(" "));
+
+  // A feature is its requirements; a component, its own lines in the docs.
+  const reqs = ends(inc, "part_of", "source").filter((x) => x.type === "requirement");
+  if (reqs.length) {
+    const shown = reqs.slice(0, 6).map((r) => {
+      const tick = r.status === "done" ? "done" : "not yet";
+      return `- ${r.name} (${tick})${at(r)}`;
+    });
+    const more = reqs.length > 6 ? `\n- and ${reqs.length - 6} more` : "";
+    lines.push(`What it has to do:\n${shown.join("\n")}${more}`);
+  } else {
+    // Its own words: the first lines under its heading.
+    const a = e.sources[0]?.anchor;
+    const doc = a && scan.docs.find((d) => d.path === a.path);
+    if (a && doc) {
+      const own = (doc.content ?? "")
+        .split(/\r?\n/)
+        .slice(a.startLine, a.endLine)
+        .map((l, i) => ({ line: a.startLine + 1 + i, text: plain(l) }))
+        .filter((l) => l.text.length >= 4 && !/^#/.test(l.text))
+        .slice(0, 2);
+      if (own.length)
+        lines.push(own.map((l) => `${clip(l.text)} ${cite(a.path, l.line)}`).join(" "));
+    }
+    const details = e.facts
+      .slice(0, 3)
+      .map((f) => `${f.key}: ${f.value} ${cite(f.anchor.path, f.anchor.startLine)}`);
+    if (details.length) lines.push(details.join(". "));
+  }
+
+  const alert = cx.findings
+    .get(e.id)
+    ?.find((f) => f.status === "contradicted" || f.status === "missing" || f.status === "stale");
+  if (alert) {
+    lines.push(
+      `Watch out: ${alert.message} ${cite(alert.claim.anchor.path, alert.claim.anchor.startLine)}`,
+    );
+  }
+  return lines.join("\n\n");
+}
+
 const lowerFirst = (s: string) => (s ? s[0]!.toLowerCase() + s.slice(1) : s);
 
 /** An answer from the rules as a few lines: the summary and the first items, cited. */
@@ -241,6 +327,7 @@ export async function* localAnswer(
   ]);
   const parts: string[] = [];
   const used = new Set<string>();
+  const usedSections = new Set<string>();
 
   // What is this project? The readme's opening and what the docs describe.
   if (OVERVIEW.test(low)) {
@@ -315,10 +402,15 @@ export async function* localAnswer(
     !("reason" in parsed ? false : parsed.query.kind !== "about")
   ) {
     yield { type: "step", tool: "about", label: `Looked up ${mention.label}` };
-    const a = about(cx, mention.target);
     const e = cx.byId.get(mention.target.id);
-    const src = e?.sources[0]?.anchor;
-    parts.push(`${a.summary}${src ? ` ${cite(src.path, src.startLine)}` : ""}`);
+    if (e) {
+      parts.push(describe(cx, scan, e));
+      // Its own section is quoted above; don't quote it again below.
+      const src = e.sources[0]?.anchor;
+      if (src) usedSections.add(`${src.path}:${src.startLine}`);
+    } else {
+      parts.push(about(cx, mention.target).summary);
+    }
   }
 
   // The sections that answer best, in their own words.
@@ -328,7 +420,12 @@ export async function* localAnswer(
     const ranked = rank(passages(scan), query);
     const best = ranked[0]?.score ?? 0;
     const picked = ranked
-      .filter((r) => r.score >= best * 0.35 && !(used.has(r.p.doc.path) && r.p.start === 1))
+      .filter(
+        (r) =>
+          r.score >= best * 0.35 &&
+          !(used.has(r.p.doc.path) && r.p.start === 1) &&
+          !usedSections.has(`${r.p.doc.path}:${r.p.start}`),
+      )
       .slice(0, parts.length ? 3 : 4);
     if (picked.length) {
       for (const d of new Set(picked.map((r) => r.p.doc.path))) {
@@ -390,6 +487,6 @@ const EXPAND: { when: RegExp; drop: string[]; add: string[]; words: string }[] =
 /** Words of a question that say what kind of question it is, not what it is about. */
 const QUESTION_WORDS = new Set(
   concepts(
-    "what whats how does do did is are where which why when who explain tell describe show give list mean means work works working use used happen happens anything something thing things project app repo doc docs documentation say says said about know",
+    "what whats how does do did is are where which why when who explain tell describe show give list mean means work works working use used happen happens anything something thing things project app repo doc docs documentation say says said about know me we us our i you my",
   ),
 );

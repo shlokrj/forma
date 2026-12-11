@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-10
 
+- The built-in reader describes a named part in plain words: what it is and where it stands, what it uses and what uses it, a feature's requirements ticked or not, a component's own lines, and any disagreement with the code. File references in an answer are links. Ask starts with broad questions (what is this project about, what to build next, how a feature works), and does not repeat the same description below.
 - Rescan is a small icon in the bar that spins while the project is read again; Forma already does this on its own when files change.
 - Features, Checks and the other list-and-detail views work on a phone again: the detail no longer leaves a band of empty space under the list, and the list shows all its groups.
 - Ask no longer offers to connect a model: the reader answers, and a model is used only if the environment or a running Ollama provides one. The setup endpoint and the saved key file are gone. The "Live" dot in the bar is gone too; the bar still says briefly when the project changed and was read again.

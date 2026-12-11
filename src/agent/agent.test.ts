@@ -287,6 +287,6 @@ describe("Forma's own reader", () => {
   it("quotes plain text, not Markdown links", async () => {
     const { text } = await answer("how does authentication work");
     expect(text).not.toMatch(/\]\(design-system/);
-    expect(text).toContain("Authentication is a feature");
+    expect(text).toContain("**Authentication** is a feature");
   });
 });

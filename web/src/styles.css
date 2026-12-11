@@ -2564,7 +2564,6 @@ code {
   .split > .entity-list ~ * .entity-main::before {
     height: 0;
   }
-
   .ws,
   .tl,
   .checks {
@@ -4956,4 +4955,8 @@ code {
   .topbar-rescan.is-busy svg {
     animation-duration: 3s;
   }
+}
+
+.ask-views-after {
+  margin-top: 24px;
 }

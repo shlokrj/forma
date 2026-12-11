@@ -97,9 +97,18 @@ export function AskView({ scan, ix, route, navigate }: Props) {
 
   useEffect(() => {
     let live = true;
+    // The reader answers broad questions too; lead with those, then the project's own names.
+    const feature = scan.model.entities.find((e) => e.type === "feature");
+    const broad = [
+      "What is this project about?",
+      "What should I build next?",
+      ...(feature ? [`How does ${displayName(feature)} work?`] : []),
+    ];
+    const merge = (more: string[]) =>
+      [...broad, ...more.filter((q) => !broad.includes(q))].slice(0, 6);
     fetchQuestions().then(
-      (r) => live && setQuestions(r.questions),
-      () => live && setQuestions([]),
+      (r) => live && setQuestions(merge(r.questions)),
+      () => live && setQuestions(merge([])),
     );
     return () => {
       live = false;
@@ -174,8 +183,13 @@ export function AskView({ scan, ix, route, navigate }: Props) {
             <Suggestions questions={result.suggestions} onAsk={ask} lead="Or try one of these" />
           </div>
         )}
-        {answer && run && <h2 className="ask-model-head">From the project model</h2>}
-        {answer && (
+        {answer && run && answer.query.kind !== "about" && (
+          <h2 className="ask-model-head">From the project model</h2>
+        )}
+        {answer && run && answer.query.kind === "about" && (
+          <ViewButton answer={answer} ix={ix} navigate={navigate} />
+        )}
+        {answer && !(run && answer.query.kind === "about") && (
           <AnswerBody
             key={answer.question}
             answer={answer}
@@ -271,6 +285,31 @@ function AnswerBody({
         />
       ))}
     </article>
+  );
+}
+
+/** The reader already describes the thing asked about; this just offers its view. */
+function ViewButton({
+  answer,
+  ix,
+  navigate,
+}: {
+  answer: Answer;
+  ix: ModelIndex;
+  navigate: Props["navigate"];
+}) {
+  const view = viewLink(answer, ix);
+  if (!view) return null;
+  return (
+    <p className="ask-views ask-views-after">
+      <button
+        type="button"
+        className="btn"
+        onClick={() => navigate({ ...view.route, doc: null, line: null, q: null })}
+      >
+        {view.label}
+      </button>
+    </p>
   );
 }
 
