@@ -218,6 +218,20 @@ describe("extractDoc: roadmaps", () => {
     expect(x.candidates[1]!.parentRelation).toBe("scheduled_in");
   });
 
+  it("needs a plan's milestone to list its work", () => {
+    const prose = extract(
+      "proposal.md",
+      "plan",
+      "# Proposal\n\n## Stage 3: video localization\n\nNo contract is needed today.\n",
+    );
+    expect(summary(prose)).toEqual([]);
+    const listed = extract("plan.md", "plan", "# Plan\n\n## Phase 1\n\n- [ ] Ship it\n");
+    expect(summary(listed)).toEqual([
+      "milestone: Phase 1 (unknown)",
+      "task: Ship it <- Phase 1 (open)",
+    ]);
+  });
+
   it("doesn't take a page's next steps for a milestone, but keeps Now, Next and Later", () => {
     const page = extract(
       "the-timeline.md",

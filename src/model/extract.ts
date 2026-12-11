@@ -610,6 +610,9 @@ export function extractDoc(doc: ExtractInputDoc): DocExtraction {
       const hasTasks = direct.some((i) => i.checked !== null);
       if (!looksLikeMilestone && !(kind === "roadmap" && hasTasks && !isGeneric(s.heading)))
         continue;
+      // In a plan, "Stage 3: video localization" with only prose under it is a section about
+      // stage 3, not a milestone: a plan's milestones list their work.
+      if (kind === "plan" && !direct.some((i) => i.text)) continue;
       const attrs: Record<string, string> = { order: String(order++) };
       const date = s.heading.match(DATE)?.[1];
       if (date) attrs.date = date;

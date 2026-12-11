@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- A plan's section that is only named like a milestone ("Stage 3: video localization" in a contract proposal, with prose under it) is no longer drawn as the roadmap; a plan's milestones need work listed under them. Roadmap docs keep the looser rule.
 - Each tab says what it is for on hover ("Where the docs and the code disagree", "What to do next, the roadmap and the progress log"), with its number key.
 - No more false "files that are gone". On shlokrj/surg-f at 9da2d20, all 13 were wrong and none are left: files in test fixture folders are listed (not read) so docs that name them check out, files the repo's `.gitignore` keeps out on purpose don't count, nor does where a copy or move is going ("Copy a.json to shared/b.json"), nor a placeholder like `CASE.json` (decision 017, amended).
 - A repo read at a commit is kept after another project is opened (the last three), since a commit never changes: going back to it is instant instead of downloading it again. On surg-f at 9da2d20, reopening took 0.01 s instead of 59 s. Kept clones are removed when Forma stops.
