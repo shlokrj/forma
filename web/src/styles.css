@@ -3035,3 +3035,76 @@ code {
     stroke-dasharray: none;
   }
 }
+
+/* A change spreading: what it reaches lights up in the order it is reached, one step every 220 ms,
+   and on a selected entity a pulse runs against the arrows, from what changed to what uses it. */
+
+.react-flow__node.is-lit .doc-title-text {
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  animation: highlighter-swipe 420ms calc(var(--step, 1) * 220ms - 60ms)
+    cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+.react-flow__edge.is-lit .edge-highlighter {
+  animation: edge-light 260ms calc(var(--step, 1) * 220ms - 220ms) ease-out both;
+}
+@keyframes edge-light {
+  from {
+    opacity: 0;
+  }
+}
+.react-flow__edge.is-spread .edge-ink {
+  stroke-dasharray: 3 9;
+  stroke-linecap: round;
+  stroke-width: 2;
+  animation: edge-flow 900ms linear infinite reverse;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react-flow__node.is-lit .doc-title-text {
+    animation: none;
+  }
+  .react-flow__edge.is-lit .edge-highlighter {
+    animation: none;
+  }
+  .react-flow__edge.is-spread .edge-ink {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}
+
+/* The impact map builds as the change spreads: what changed, then each column in turn, every link
+   drawing itself toward the column it reaches before that column appears. */
+
+.ask-node,
+.ask-node-more {
+  animation: map-reveal 320ms calc(var(--col, 0) * 360ms + 120ms) ease-out both;
+}
+.ask-map-lit,
+.ask-map-line {
+  stroke-dasharray: 1;
+  animation: map-draw 360ms calc(var(--col, 0) * 360ms + 200ms) ease-in-out both;
+}
+@keyframes map-reveal {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+@keyframes map-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-node,
+  .ask-node-more,
+  .ask-map-lit,
+  .ask-map-line {
+    animation: none;
+  }
+}

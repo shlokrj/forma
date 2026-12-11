@@ -14,7 +14,10 @@ export function ArchEdge(props: EdgeProps<ArchEdgeType>) {
     targetPosition,
   });
   return (
-    <g className={`rel rel-${data?.relation.type ?? "depends_on"}`}>
+    <g
+      className={`rel rel-${data?.relation.type ?? "depends_on"}`}
+      style={data?.step ? ({ "--step": data.step } as React.CSSProperties) : undefined}
+    >
       <path className="edge-highlighter" d={path} fill="none" />
       <BaseEdge path={path} markerEnd={markerEnd} className="edge-ink" interactionWidth={12} />
     </g>

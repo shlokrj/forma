@@ -4,12 +4,16 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 6: explain the project**, in progress: the architecture tour is done. Next: changes that spread step by step on the map. Phases 0–5 are done; bidirectional sync moved to phase 7, after this.
+**Phase 6: explain the project**, in progress: the architecture tour and changes that spread step by step are done. Next: tours of a feature and of the timeline. Phases 0–5 are done; bidirectional sync moved to phase 7, after this.
 
 ## Log
 
 ### 2026-12-10
 
+- Changes spread step by step:
+  - Architecture: selecting a card lights what a change to it reaches in the order it reaches it, one step every 220 ms: the highlighter swipes each name and each arrow lights as the change crosses it. On a selected card a pulse runs against the arrows, from what changed to what uses it. Hovering shows the same order without the pulse.
+  - Ask: an impact map builds as the change spreads. What changed first, then each link draws itself toward the next column before that column appears.
+  - Arrows show their direction in both: in the tour the pulse runs toward what is used, in an impact it runs back along the way a change travels.
 - New phase 6, explain the project, before write-back: Forma's first job is to make a project's architecture clear and easy to follow, with motion that explains (decision 010).
 - Guided tour of the architecture ("Walk me through it" on the Architecture view):
   - Steps come from the model (`web/src/tour.ts`): the big picture (what the docs describe, how to read an arrow), then from the components nothing else uses, along what each one uses, breadth first, to the decisions behind them; then what the features rely on, and what nothing connects to. Long walks are cut at 12 stops and summed up.

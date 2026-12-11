@@ -370,9 +370,9 @@ function ImpactMap({ map, onOpen }: { map: AnswerMap; onOpen: (id: string) => vo
               const mid = (x1 + x2) / 2;
               const d = `M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}`;
               return (
-                <g key={e.id}>
-                  <path d={d} className="ask-map-lit" />
-                  <path d={d} className="ask-map-line" />
+                <g key={e.id} style={{ "--col": e.from.col } as React.CSSProperties}>
+                  <path d={d} className="ask-map-lit" pathLength={1} />
+                  <path d={d} className="ask-map-line" pathLength={1} />
                 </g>
               );
             })}
@@ -388,6 +388,7 @@ function ImpactMap({ map, onOpen }: { map: AnswerMap; onOpen: (id: string) => vo
                   top: n.y,
                   width: MAP.colW,
                   height: MAP.nodeH,
+                  "--col": n.col,
                   "--kind": n.entity ? ENTITY_COLORS[n.entity.type] : "#3a4558",
                 } as React.CSSProperties
               }
@@ -404,7 +405,9 @@ function ImpactMap({ map, onOpen }: { map: AnswerMap; onOpen: (id: string) => vo
             <span
               key={m.col}
               className="ask-node-more"
-              style={{ left: m.x, top: m.y, width: MAP.colW }}
+              style={
+                { left: m.x, top: m.y, width: MAP.colW, "--col": m.col } as React.CSSProperties
+              }
             >
               and {m.count} more
             </span>

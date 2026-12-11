@@ -38,7 +38,7 @@ export function architectureGraph(ix: ModelIndex): ArchGraph {
 export type ArchFlowNode = Node<{ entity: Entity } & Record<string, unknown>, "entity">;
 export type ArchLabelNode = Node<{ text: string }, "label">;
 export type ArchNode = ArchFlowNode | ArchLabelNode;
-export type ArchEdge = Edge<{ relation: Relation }, "arch">;
+export type ArchEdge = Edge<{ relation: Relation; step?: number }, "arch">;
 
 export const UNCONNECTED_LABEL = "Not connected to anything else";
 

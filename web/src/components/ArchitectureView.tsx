@@ -119,6 +119,8 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
     const { dependents, dependencies } = impact(ix, focus);
     return {
       affected: new Set(dependents.map((r) => r.entity.id)),
+      /** Steps from the focus, so a change can be shown spreading in the order it reaches. */
+      step: new Map(dependents.map((r) => [r.entity.id, r.depth])),
       upstream: new Set(dependencies.map((r) => r.entity.id)),
     };
   }, [focus, ix]);
@@ -174,6 +176,9 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
             dim && "is-dim",
             matchIds?.has(n.id) && "is-match",
           ),
+          style: affected
+            ? ({ "--step": reach!.step.get(n.id) } as React.CSSProperties)
+            : undefined,
           data: { ...n.data, onOpen: select },
         } as ArchNode;
       }),
@@ -204,11 +209,17 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
           (e.source === focus || reach.upstream.has(e.source));
         return {
           ...e,
-          className: cx(lit && "is-lit", reach !== null && !lit && !upstream && "is-dim"),
-          markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: "#3A4558" },
+          // A selected entity shows the change moving; a hovered one only where it goes.
+          className: cx(
+            lit && "is-lit",
+            lit && focus === selected && "is-spread",
+            reach !== null && !lit && !upstream && "is-dim",
+          ),
+          data: { ...e.data!, step: lit ? (reach!.step.get(e.source) ?? 1) : undefined },
+          markerEnd,
         };
       }),
-    [layout.edges, reach, focus, tourFlow],
+    [layout.edges, reach, focus, selected, tourFlow],
   );
 
   const counts = useMemo(() => {
