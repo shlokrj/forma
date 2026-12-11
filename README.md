@@ -1,6 +1,8 @@
-# forma
+<p align="center"><img src="docs/logo.svg" width="96" height="96" alt="forma logo"></p>
 
-**https://forma-xni2.onrender.com/**
+<h1 align="center">forma</h1>
+
+<p align="center"><a href="https://forma-xni2.onrender.com/"><strong>forma-xni2.onrender.com</strong></a></p>
 
 Forma reads a project's Markdown docs and draws them as a model of the project you can explore. Paste a GitHub link (a repo, a folder in it, or a single commit) and it shows:
 
