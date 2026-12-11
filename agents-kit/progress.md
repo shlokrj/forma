@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-10
 
+- Dig into the stack, on the home page: the project as glass plates in 3D, from what it does (features) and what people see (design) through the components, one plate per level of how deep they are used, to the decisions underneath (`web/src/stack.ts`). Scrolling the captions lifts one plate at a time, peels away the plates above it, and rings what it uses in the plates below. Each caption is built from the docs: "Used by API server. Job queue uses Mailer." It ends with the tour.
 - Liquid glass and scroll motion (decision 012): the top bar floats over the content as frosted glass, and so do the legend, zoom, inspector and tour card; the doc panel floats as a card. Sections rise into place as they scroll in, in every view. On the home page the map tilts toward the pointer with its chips floating above it, and a soft glow drifts behind the hero.
 - Logo and favicon: three stacked plates, apricot over lilac over sky, the same picture as the stack. It tilts when you hover the wordmark.
 - New look and a home page (decision 011):

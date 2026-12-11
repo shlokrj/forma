@@ -6,6 +6,7 @@ import { ENTITY_LABELS, ENTITY_SWATCH, SWATCHES, swatchFill, type Swatch } from 
 import { displayName, type ModelIndex } from "../model";
 import type { Route, View } from "../route";
 import { cx } from "./DocMapView";
+import { StackStory } from "./StackStory";
 import { sourceName } from "./TopBar";
 
 interface Props {
@@ -90,6 +91,13 @@ export function HomeView({ scan, ix, navigate }: Props) {
         </div>
         <MiniMap ix={ix} onOpen={(id) => navigate({ view: "architecture", entity: id })} />
       </section>
+
+      <StackStory
+        ix={ix}
+        name={name}
+        onOpen={(id) => navigate({ view: "architecture", entity: id })}
+        onTour={() => navigate({ view: "architecture", tour: true })}
+      />
 
       <section className="home-ways reveal" aria-labelledby="home-ways-title">
         <h2 id="home-ways-title">Ways to read it</h2>

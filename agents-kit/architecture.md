@@ -132,7 +132,7 @@ The system picks a default view for each entity or document type. Users can swit
 
 **Built:** seven views share one URL scheme (`#/view?entity=&doc=&line=`):
 
-- **Home** (`HomeView.tsx`, the default): what the docs describe in one sentence with the project's own counts, the architecture drawn small (laid out by `layoutArchitecture`, drawn as SVG, at most 14 cards from the left), a picker for the other views with figures for each, and questions to try from `/api/questions`. "Take the tour" opens `#/architecture?tour=1`, which starts the tour and drops the flag.
+- **Home** (`HomeView.tsx`, the default): what the docs describe in one sentence with the project's own counts, the architecture drawn small (laid out by `layoutArchitecture`, drawn as SVG, at most 14 cards from the left), a picker for the other views with figures for each, questions to try from `/api/questions`, and "Dig into the stack" (`StackStory.tsx` over `projectStack` in `stack.ts`: layers for features, design, each level of components by how deep they are used, and decisions, as CSS 3D plates; the caption crossing the middle of the window picks the plate). "Take the tour" opens `#/architecture?tour=1`, which starts the tour and drops the flag.
 - **Docs:** the doc map.
 - **Features:** the feature workspace, with UI component sketches drawn from design-system or spec bullets and themed by design tokens.
 - **Architecture:** a dependency graph with impact highlighting.
