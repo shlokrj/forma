@@ -146,14 +146,21 @@ function plain(line: string): string {
       .filter(Boolean);
     return cells.length >= 2 ? `${cells[0]}: ${cells.slice(1).join(", ")}` : (cells[0] ?? "");
   }
-  return t
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\*\*([^*]+)\*\*/g, "$1")
-    .replace(/^#{1,6}\s+/, "")
-    .replace(/^([-*+]|\d+[.)])\s+/, "")
-    .replace(/^\[[ xX]\]\s+/, "")
-    .replace(/^>\s?/, "")
-    .trim();
+  return (
+    t
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/\*\*([^*]+)\*\*/g, "$1")
+      .replace(/^#{1,6}\s+/, "")
+      .replace(/^([-*+]|\d+[.)])\s+/, "")
+      .replace(/^\[[ xX]\]\s+/, "")
+      .replace(/^>\s?/, "")
+      // Decision records' fields read as sentences: "Context: …".
+      .replace(
+        /^(context|decision|consequences|later|status):\s+/,
+        (k) => k[0]!.toUpperCase() + k.slice(1),
+      )
+      .trim()
+  );
 }
 
 /** The lines of a passage that answer best: most of the question's words, earliest first. */
@@ -175,9 +182,10 @@ function bestLines(p: Passage, query: string[], max = 2): { line: number; text: 
     .filter((s) => s.score > 0)
     .sort((a, b) => b.score - a.score || a.line - b.line);
   const chosen = (top.length ? top : scored).slice(0, max);
+  const prose = chosen.some((c) => c.text.endsWith(":")) ? proseLines(p.doc) : null;
   return chosen
     .sort((a, b) => a.line - b.line)
-    .map(({ line, text }) => ({ line, text: clip(text) }));
+    .map(({ line, text }) => ({ line, text: clip(prose ? withItems(prose, line) : text) }));
 }
 
 const clip = (s: string, max = 260) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
@@ -221,6 +229,73 @@ const STATUS_WORDS: Record<string, string> = {
   planned: "planned",
   open: "not started",
 };
+
+/** Lines outside code blocks, 1-based, as plain text; fenced lines (a Mermaid diagram) are left out. */
+function proseLines(doc: ScannedDoc): Map<number, { raw: string; text: string }> {
+  const out = new Map<number, { raw: string; text: string }>();
+  let fence = false;
+  (doc.content ?? "").split(/\r?\n/).forEach((raw, i) => {
+    if (/^\s*(```|~~~)/.test(raw)) {
+      fence = !fence;
+      return;
+    }
+    if (!fence) out.set(i + 1, { raw, text: plain(raw) });
+  });
+  return out;
+}
+
+const isItem = (raw: string) => /^\s*([-*+]|\d+[.)])\s+/.test(raw);
+
+/** A line that ends in a colon introduces a list: bring its first items along. */
+function withItems(prose: Map<number, { raw: string; text: string }>, line: number): string {
+  const text = prose.get(line)?.text ?? "";
+  if (!text.endsWith(":")) return text;
+  const items: string[] = [];
+  for (let i = line + 1; items.length < 3 && prose.has(i); i++) {
+    const l = prose.get(i)!;
+    if (!l.raw.trim()) {
+      if (items.length) break;
+      continue;
+    }
+    if (!isItem(l.raw)) break;
+    items.push(l.text.replace(/[.;]$/, ""));
+  }
+  return items.length ? `${text} ${items.join("; ")}.` : text.replace(/:$/, ".");
+}
+
+/** A part's own words: the first lines under its heading, else the line that defines it. */
+function ownLines(scan: ScanResult, e: Entity): { path: string; line: number; text: string }[] {
+  const name = e.name.toLowerCase();
+  for (const src of e.sources) {
+    const a = src.anchor;
+    const doc = scan.docs.find((d) => d.path === a.path);
+    if (!doc) continue;
+    const prose = proseLines(doc);
+    const own: { path: string; line: number; text: string }[] = [];
+    const heading = /^#{1,6}\s/.test(prose.get(a.startLine)?.raw ?? "");
+    for (let i = heading ? a.startLine + 1 : a.startLine; i <= a.endLine && own.length < 2; i++) {
+      const l = prose.get(i);
+      if (!l || /^#{1,6}\s/.test(l.raw) || l.text.length < 4) continue;
+      own.push({ path: a.path, line: i, text: withItems(prose, i) });
+      // A list it introduces is in that line now.
+      if (l.text.endsWith(":")) break;
+    }
+    if (own.length) return own;
+  }
+  // Drawn only in a diagram: the table row or line elsewhere in its docs that starts with its name.
+  for (const p of new Set(e.sources.map((s) => s.anchor.path))) {
+    const doc = scan.docs.find((d) => d.path === p);
+    if (!doc) continue;
+    const prose = proseLines(doc);
+    for (const [line, l] of prose) {
+      const t = l.text.toLowerCase();
+      if (/^#{1,6}\s/.test(l.raw) || !t.startsWith(name)) continue;
+      if (!/^[\s:(—–-]/.test(t.slice(name.length)) || t.length < name.length + 8) continue;
+      return [{ path: p, line, text: withItems(prose, line) }];
+    }
+  }
+  return [];
+}
 
 /** "How does Authentication work?": what it is, what it uses and is made of, where it stands. */
 function describe(cx: QueryContext, scan: ScanResult, e: Entity): string {
@@ -270,27 +345,9 @@ function describe(cx: QueryContext, scan: ScanResult, e: Entity): string {
     const more = reqs.length > 6 ? `\n- and ${reqs.length - 6} more` : "";
     lines.push(`What it has to do:\n${shown.join("\n")}${more}`);
   } else {
-    // Its own words: the first lines under its heading.
-    const a = e.sources[0]?.anchor;
-    const doc = a && scan.docs.find((d) => d.path === a.path);
-    if (a && doc) {
-      const all = (doc.content ?? "").split(/\r?\n/);
-      // Code blocks (a Mermaid diagram the part was drawn in) are not its words.
-      let fence = all.slice(0, a.startLine).filter((l) => /^\s*(```|~~~)/.test(l)).length % 2 === 1;
-      const own: { line: number; text: string }[] = [];
-      for (let i = a.startLine; i < a.endLine && own.length < 2; i++) {
-        const raw = all[i] ?? "";
-        if (/^\s*(```|~~~)/.test(raw)) {
-          fence = !fence;
-          continue;
-        }
-        if (fence || /^#{1,6}\s/.test(raw)) continue;
-        const text = plain(raw);
-        if (text.length >= 4) own.push({ line: i + 1, text });
-      }
-      if (own.length)
-        lines.push(own.map((l) => `${clip(l.text)} ${cite(a.path, l.line)}`).join(" "));
-    }
+    // Its own words: the first lines under its heading, or the line that defines it.
+    const own = ownLines(scan, e);
+    if (own.length) lines.push(own.map((l) => `${clip(l.text)} ${cite(l.path, l.line)}`).join(" "));
     const details = e.facts
       .slice(0, 3)
       .map((f) => `${f.key}: ${f.value} ${cite(f.anchor.path, f.anchor.startLine)}`);
