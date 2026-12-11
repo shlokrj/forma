@@ -217,6 +217,26 @@ describe("extractDoc: roadmaps", () => {
     expect(x.candidates[0]!.attrs).toEqual({ order: "0", exit: "people can sign in." });
     expect(x.candidates[1]!.parentRelation).toBe("scheduled_in");
   });
+
+  it("doesn't take a page's next steps for a milestone, but keeps Now, Next and Later", () => {
+    const page = extract(
+      "the-timeline.md",
+      "roadmap",
+      "# How the timeline works\n\n## Next steps\n\n- Record something that happened.\n- Link two people.\n",
+    );
+    expect(summary(page)).toEqual([]);
+    const plan = extract(
+      "roadmap.md",
+      "roadmap",
+      "# Roadmap\n\n## Next\n\n- Search\n\n## Later\n\n- Teams\n",
+    );
+    expect(summary(plan)).toEqual([
+      "milestone: Next (unknown)",
+      "task: Search <- Next (unknown)",
+      "milestone: Later (unknown)",
+      "task: Teams <- Later (unknown)",
+    ]);
+  });
 });
 
 describe("extractDoc: progress and changelogs", () => {

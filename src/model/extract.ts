@@ -211,7 +211,7 @@ const GENERIC_HEADINGS = new Set(
 const REQUIREMENT_HEADING =
   /^(functional |non-functional )?(requirements?|acceptance criteria|user stories|must[- ]haves?|capabilities|behaviou?rs?|rules)\b/i;
 const MILESTONE_HEADING =
-  /^(v\d+(\.\d+)*\b|phase\s*\d+|milestone|stage\s*\d+|sprint\s*\d+|q[1-4]\b|h[12]\b|now\b|next\b|later\b|mvp\b|alpha\b|beta\b|ga\b|launch\b|\d{4}-\d{2}(-\d{2})?\b)/i;
+  /^(v\d+(\.\d+)*\b|phase\s*\d+|milestone|stage\s*\d+|sprint\s*\d+|q[1-4]\b|h[12]\b|now\b|next\b(?!\s+steps?\b)|later\b|mvp\b|alpha\b|beta\b|ga\b|launch\b|\d{4}-\d{2}(-\d{2})?\b)/i;
 const ARCH_CONTAINER =
   /^(components?|services?|modules?|building blocks|containers|subsystems|system components|packages|layers)\b/i;
 const UI_CONTAINER = /^(components?|patterns|elements|widgets|ui components)\b/i;
