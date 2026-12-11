@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- A repo read at a commit is kept after another project is opened (the last three), since a commit never changes: going back to it is instant instead of downloading it again. On surg-f at 9da2d20, reopening took 0.01 s instead of 59 s. Kept clones are removed when Forma stops.
 - Opening a GitHub link names it properly ("shlokrj/surg-f at commit 9da2d20", not "commit/9da2d20f260b…"), in the wait and in the recent projects, and the wait counts the seconds from 3 s on; past 15 s it says it is still downloading from GitHub and that the time depends on the connection, so a slow clone doesn't look stuck.
 - The doc and code panels can be made wider or narrower by dragging their left edge (or focusing it and using the arrow keys); double-click puts the width back, and Forma remembers it. Clicking a doc's or file's path copies it and says "Copied".
 - A doc opened while searching has the words marked wherever they appear, as find in a browser marks them (the CSS Custom Highlight API, so the doc's markup is untouched). "Open in VS Code" and "View on GitHub" in the doc panel open at the line the doc was opened at.

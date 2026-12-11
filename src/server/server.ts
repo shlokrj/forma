@@ -16,6 +16,7 @@ import {
 } from "../agent/provider.js";
 import { ask, contextOf, suggest, type AskResult, type QueryContext } from "../query/index.js";
 import { scan, type ScanOptions, type ScanResult, type ScannedDoc } from "../scan.js";
+import { isCommitRef, parseGithubUrl } from "../ingest/github.js";
 import { earlierDocs, type EarlierDocs } from "../ingest/history.js";
 import { pickFolder } from "./pickFolder.js";
 import { watchSource, type WatchOptions } from "./watch.js";
@@ -152,6 +153,36 @@ function toPayload(
   };
 }
 
+/** How many repos read at a commit stay on disk after another project is opened. */
+const KEPT_COMMITS = 3;
+
+/** Who a pinned read is: the repo, the commit and the folder in it. */
+const pinnedKey = (r: ScanResult): string | null =>
+  r.source.type === "github" && r.source.pinned && r.source.commit
+    ? `${r.source.owner}/${r.source.repo}@${r.source.commit}/${r.source.subpath ?? ""}`.toLowerCase()
+    : null;
+
+/**
+ * A pinned read already done for this link, if any: a commit never changes, so reading it again
+ * would only download the same files. A short id matches the full one it starts.
+ */
+export function keptFor(kept: readonly ScanResult[], input: string): ScanResult | undefined {
+  const ref = parseGithubUrl(input);
+  if (!ref?.ref || !isCommitRef(ref.ref)) return undefined;
+  const want = ref.ref.toLowerCase();
+  return kept.find((r) => {
+    const s = r.source;
+    return (
+      s.type === "github" &&
+      s.pinned === true &&
+      s.owner.toLowerCase() === ref.owner.toLowerCase() &&
+      s.repo.toLowerCase() === ref.repo.toLowerCase() &&
+      (s.subpath ?? "") === (ref.subpath ?? "") &&
+      (s.commit ?? "").toLowerCase().startsWith(want)
+    );
+  });
+}
+
 /** Remove the GitHub clone a scan was read from. Local folders are left alone. */
 async function removeClone(result: ScanResult) {
   if (result.source.type !== "github") return;
@@ -280,13 +311,25 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
   };
   await startWatching();
 
+  /** Repos read at a commit, kept after another project is opened so going back is instant. */
+  let kept: ScanResult[] = [];
+  /** Done with a project: a pinned one is kept (the oldest kept goes), anything else removed. */
+  const retire = async (result: ScanResult) => {
+    const key = pinnedKey(result);
+    if (!key) return removeClone(result);
+    kept = [result, ...kept.filter((k) => pinnedKey(k) !== key)];
+    for (const old of kept.splice(KEPT_COMMITS)) await removeClone(old);
+  };
+
   /** Opening runs one at a time; a failed open leaves the current project as it was. */
   let opening: Promise<unknown> = Promise.resolve();
   const open = (next: string): Promise<ScanPayload> => {
     const run = opening.then(async () => {
       await rescanning?.catch(() => {});
-      const result = await scan(next, scanOptions);
-      const previous = current;
+      const again = keptFor(current ? [current, ...kept] : kept, next);
+      if (again) kept = kept.filter((k) => k !== again);
+      const result = again ?? (await scan(next, scanOptions));
+      const previous = current === result ? null : current;
       input = next;
       current = result;
       queries = null;
@@ -295,7 +338,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       payload = opened;
       await startWatching();
       send("scan", { scannedAt: opened.scannedAt, reason: "opened" } satisfies ScanEvent);
-      if (previous) await removeClone(previous);
+      if (previous) await retire(previous);
       return opened;
     });
     opening = run.catch(() => {});
@@ -587,6 +630,8 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await rescanning?.catch(() => {});
       if (current) await removeClone(current);
+      for (const k of kept) await removeClone(k);
+      kept = [];
     },
   };
 }

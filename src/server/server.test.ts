@@ -3,7 +3,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { ScanResult } from "../scan.js";
 import {
+  keptFor,
   serve,
   type AskResult,
   type DocPayload,
@@ -211,5 +213,37 @@ describe("opening a project from the app", () => {
     expect(form.status).toBe(415);
     expect((await open("  ")).status).toBe(400);
     expect((await open("x".repeat(501))).status).toBe(413);
+  });
+});
+
+describe("repos read at a commit", () => {
+  const read = (commit: string, subpath?: string) =>
+    ({
+      source: {
+        type: "github",
+        url: "https://github.com/acme/app",
+        owner: "acme",
+        repo: "app",
+        commit,
+        pinned: true,
+        ...(subpath ? { subpath } : {}),
+      },
+    }) as unknown as ScanResult;
+  const sha = "9da2d20f260b2d539cc5f7aa774694256399106e";
+
+  it("are opened again from what was read, by full or short id", () => {
+    const kept = [read(sha)];
+    expect(keptFor(kept, `https://github.com/acme/app/commit/${sha}`)).toBe(kept[0]);
+    expect(keptFor(kept, "https://github.com/Acme/App/commit/9da2d20")).toBe(kept[0]);
+  });
+
+  it("are not mixed up with another commit, folder or a branch", () => {
+    const kept = [read(sha)];
+    expect(keptFor(kept, "https://github.com/acme/app/commit/604527a")).toBeUndefined();
+    expect(keptFor(kept, `https://github.com/acme/app/tree/${sha}/docs`)).toBeUndefined();
+    expect(keptFor(kept, "https://github.com/acme/app")).toBeUndefined();
+    expect(
+      keptFor([read(sha, "docs")], `https://github.com/acme/app/commit/${sha}`),
+    ).toBeUndefined();
   });
 });
