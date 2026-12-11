@@ -1231,7 +1231,8 @@ code {
 
 .view-empty {
   max-width: 38rem;
-  margin: 12vh auto 0;
+  /* Below the floating bar, however tall it is: on a phone it takes two rows. */
+  margin: max(12vh, calc(var(--chrome) + 24px)) auto 0;
   padding: 0 24px;
   color: var(--ink-2);
 }
