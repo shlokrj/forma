@@ -70,6 +70,17 @@ export function TimelineView({ scan, ix, route, navigate, query, step, onMatchCo
     });
   }, [selectedEntity]);
 
+  // A long roadmap scrolls sideways: open it where the work is, with the last done step beside it.
+  useEffect(() => {
+    rootRef.current?.querySelectorAll<HTMLElement>(".tl-track").forEach((track) => {
+      const items = [...track.children] as HTMLElement[];
+      const now = items.findIndex((li) => !li.classList.contains("tl-done"));
+      const from = items[Math.max(0, now - 1)];
+      if (now <= 0 || !from || track.scrollWidth <= track.clientWidth) return;
+      track.scrollLeft += from.getBoundingClientRect().left - track.getBoundingClientRect().left;
+    });
+  }, [t]);
+
   // The tour of the plan: each stop scrolls its milestones or the log into view and lights them.
   const tour = useMemo(() => timelineTour(t), [t]);
   const [stepIx, setStepIx] = useState<number | null>(null);
