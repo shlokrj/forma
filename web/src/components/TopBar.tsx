@@ -37,7 +37,9 @@ export function sourceName(scan: ScanPayload): { name: string; detail: string } 
     };
   }
   const parts = s.root.split("/").filter(Boolean);
-  return { name: parts[parts.length - 1] ?? s.root, detail: s.root };
+  const folder = parts[parts.length - 1] ?? s.root;
+  // A folder unpacked from a GitHub download is named "repo-<commit>": the repo is its name.
+  return { name: folder.replace(/^(.+)-[0-9a-f]{40}$/, "$1"), detail: s.root };
 }
 
 /** The views in the order of their tabs, which is also the order of the number keys. */

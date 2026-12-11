@@ -3438,6 +3438,8 @@ code {
   line-height: 1.02;
   letter-spacing: -0.045em;
   text-wrap: balance;
+  /* A long name with no spaces breaks rather than running under the map. */
+  overflow-wrap: anywhere;
 }
 .home-lede {
   max-width: 34rem;

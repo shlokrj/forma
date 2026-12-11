@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- A folder unpacked from a GitHub download ("surg-f-9da2d20f…") goes by the repo's name, "surg-f", and a long name with no spaces breaks in the home headline instead of running under the map.
 - Features no longer says "No features match." above a list of possible features when nothing was searched; with a search that finds nothing it names the search. The sentence naming a feature's docs ends with a period before what follows.
 - The bar fits every width above a phone. Below 1280 px "Open project" folds to its folder icon (named on hover); below 1100 px the bar tightens and shows the mark without the word; below 960 px the project name leaves it. The buttons never shrink: at 1280 px with a long name the reload button had been squeezed to half its width.
 - Features with none found offers the timeline when the docs have a roadmap, instead of ending at how to write a spec.
