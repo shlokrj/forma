@@ -5511,17 +5511,21 @@ body.is-resizing {
 }
 
 /* When the bar is full, the project name and the search box give way; the buttons never do. */
-.wordmark,
-.tabs,
 .topbar-open,
 .topbar-rescan {
   flex: none;
 }
-.topbar-search {
-  min-width: 168px;
-}
-.topbar-source {
-  min-width: 96px;
+@media (min-width: 761px) {
+  .wordmark,
+  .tabs {
+    flex: none;
+  }
+  .topbar-search {
+    min-width: 168px;
+  }
+  .topbar-source {
+    min-width: 96px;
+  }
 }
 /* Between a phone and a wide window, the bar tightens: closer items, narrower tabs, the mark alone. */
 @media (min-width: 761px) and (max-width: 1100px) {
