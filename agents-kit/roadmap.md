@@ -63,7 +63,7 @@ Make a project's architecture clear at a glance and easy to follow for someone n
 - [x] Guided tour of the architecture: step by step from where nothing points in, along what each part uses, with captions that quote and cite the docs
 - [x] Changes that spread step by step on the map, and arrows that show their direction
 - [x] A home page that says what the docs describe, draws the architecture small and shows where to start
-- [x] Dig into the stack: the project's layers in 3D, explained one at a time as you scroll
+- [x] Architecture as layers: the project's layers in 3D, explained one at a time
 - [x] What to do next: what to fix, what to build next and what is not built, from the docs and the checks
 - [ ] Tours of a feature (from its requirements to the code that builds it) and of the timeline
 - [ ] Transitions between views that keep your place, so going from a feature to its architecture shows where you went

@@ -16,6 +16,7 @@ import { entityRoute, impact, type ModelIndex } from "../model";
 import type { Route } from "../route";
 import { ArchEdge } from "./ArchEdge";
 import { cx, reduceMotion } from "./DocMapView";
+import { StackView } from "./StackView";
 import { EntityDetails } from "./EntityDetails";
 import { EntityNode } from "./EntityNode";
 import { TourCard } from "./TourCard";
@@ -44,6 +45,7 @@ interface Props {
 export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMatchCount }: Props) {
   const rf = useReactFlow();
   const graph = useMemo(() => architectureGraph(ix), [ix]);
+  const [mode, setMode] = useState<"map" | "layers">("map");
   const [hidden, setHidden] = useState<ReadonlySet<EntityType>>(new Set());
   const [hovered, setHovered] = useState<string | null>(null);
   const layout = useMemo(() => layoutArchitecture(graph, hidden), [graph, hidden]);
@@ -255,8 +257,42 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
     else navigate({ doc: e.sources[0]!.anchor.path, line: e.sources[0]!.anchor.startLine });
   };
 
+  const modeSwitch = (
+    <div className="mode-switch glass" role="group" aria-label="Show the architecture as">
+      {(["map", "layers"] as const).map((m) => (
+        <button
+          key={m}
+          type="button"
+          aria-pressed={mode === m}
+          onClick={() => {
+            setStepIx(null);
+            setMode(m);
+          }}
+        >
+          {m === "map" ? "Map" : "Layers"}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (mode === "layers") {
+    return (
+      <main className="canvas layers-view" aria-label="Architecture as layers">
+        {modeSwitch}
+        <StackView
+          ix={ix}
+          onOpen={(id) => {
+            setMode("map");
+            navigate({ entity: id });
+          }}
+        />
+      </main>
+    );
+  }
+
   return (
     <main className="canvas" aria-label="Architecture">
+      {modeSwitch}
       <ReactFlow
         nodes={nodes}
         edges={edges}

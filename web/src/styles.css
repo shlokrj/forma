@@ -3892,85 +3892,7 @@ code {
   box-shadow: var(--glass-rim);
 }
 
-/* Dig into the stack: glass plates in 3D, lifted one at a time as the captions scroll by. */
-.stack {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 56px;
-  max-width: 1320px;
-  margin: 0 auto;
-  padding: 32px 40px 64px;
-}
-.stack-copy {
-  padding-bottom: 20vh;
-}
-.stack-step {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: flex-start;
-  min-height: 72vh;
-  opacity: 0.28;
-  transition: opacity 500ms var(--ease);
-}
-.stack-step.is-current,
-.stack-intro {
-  opacity: 1;
-}
-.stack-intro {
-  min-height: 60vh;
-}
-.stack-intro h2 {
-  margin: 0;
-  font-size: clamp(44px, 5.2vw, 72px);
-  font-weight: 600;
-  line-height: 1.02;
-  letter-spacing: -0.045em;
-}
-.stack-step h3 {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: 0;
-  font-size: clamp(30px, 3.2vw, 44px);
-  font-weight: 600;
-  line-height: 1.08;
-  letter-spacing: -0.035em;
-}
-.stack-step p {
-  max-width: 30rem;
-  margin: 16px 0 0;
-  font-size: 19px;
-  line-height: 1.5;
-  color: var(--ink-2);
-}
-.stack-step .btn {
-  margin-top: 28px;
-}
-.stack-step p.stack-count {
-  margin: 0 0 12px;
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.stack-dot {
-  flex: none;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.6);
-}
-
-.stack-stage {
-  position: sticky;
-  top: calc(var(--chrome) + 8px);
-  display: grid;
-  place-items: center;
-  height: calc(100vh - var(--chrome) - 32px);
-  perspective: 2200px;
-  perspective-origin: 50% 30%;
-}
+/* The stack: the architecture as glass plates in 3D, one per layer. */
 .stack-scene {
   --gap: 14px;
   --spin: -38deg;
@@ -4211,31 +4133,6 @@ code {
 }
 
 @media (max-width: 900px) {
-  .stack {
-    grid-template-columns: 1fr;
-    gap: 0;
-    padding-inline: 20px;
-  }
-  .stack-stage {
-    order: -1;
-    top: var(--chrome);
-    z-index: 1;
-    height: 48vh;
-    margin: 0 -20px;
-    background: linear-gradient(var(--card) 80%, transparent);
-  }
-  .stack-scene {
-    scale: 0.55;
-  }
-  .stack-stage {
-    height: 44vh;
-    background: linear-gradient(var(--card) 88%, rgba(255, 255, 255, 0));
-  }
-  .stack-step {
-    justify-content: flex-end;
-    min-height: 70vh;
-    padding-bottom: 12vh;
-  }
   .next {
     padding-inline: 20px;
   }
@@ -4248,9 +4145,11 @@ code {
   .home-map,
   .stack-scene,
   .stack-layer,
-  .stack-tile,
-  .stack-step {
+  .stack-tile {
     transition: none;
+  }
+  .layers-view .stack-layer {
+    animation: none;
   }
   .reveal,
   .ws-section,
@@ -4349,5 +4248,190 @@ code {
   }
   .tab-pill {
     transition: none;
+  }
+}
+
+/* Architecture as layers: a list of layers on glass beside the 3D stack. The plates drop in
+   one after another, closed, then fan open. */
+
+.mode-switch {
+  position: absolute;
+  top: calc(var(--chrome) + 4px);
+  right: 16px;
+  z-index: 7;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--pill);
+}
+.mode-switch button {
+  height: 30px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--pill);
+  background: none;
+  font-weight: 500;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color 200ms var(--ease),
+    color 200ms var(--ease);
+}
+.mode-switch button[aria-pressed="true"] {
+  background: var(--card);
+  color: var(--ink);
+  box-shadow:
+    0 0 0 1px var(--rule),
+    var(--shadow-sm);
+}
+
+.layers-view {
+  background-color: var(--paper);
+  background-image: radial-gradient(#d6d6cf 1.1px, transparent 1.4px);
+  background-size: 22px 22px;
+  overflow: hidden;
+}
+.layers-panel {
+  position: absolute;
+  top: calc(var(--chrome) + 4px);
+  left: 16px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+  max-height: calc(100% - var(--chrome) - 24px);
+  padding: 20px;
+  border-radius: 20px;
+  animation: view-in 500ms var(--ease) backwards;
+}
+.layers-panel header {
+  min-height: 132px;
+}
+.layers-panel h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+.layers-panel header p {
+  margin: 8px 0 0;
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.layers-list {
+  flex: 1;
+  min-height: 0;
+  margin: 16px -8px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.layers-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease);
+}
+.layers-item:hover {
+  background: rgba(255, 255, 255, 0.6);
+}
+.layers-item[aria-current="step"] {
+  background: var(--card);
+  box-shadow:
+    0 0 0 1px var(--rule),
+    var(--shadow-sm);
+}
+.layers-num {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  font-variant-numeric: tabular-nums;
+}
+.layers-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.layers-count {
+  font-size: 12.5px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.layers-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.layers-where {
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.layers-stage {
+  position: absolute;
+  inset: var(--chrome) 0 0 380px;
+  display: grid;
+  place-items: center;
+  perspective: 2200px;
+  perspective-origin: 50% 30%;
+}
+.layers-view .stack-layer {
+  cursor: pointer;
+  animation: plate-in 800ms var(--ease) calc(var(--i) * 80ms) backwards;
+}
+@keyframes plate-in {
+  from {
+    opacity: 0;
+    transform: translateZ(calc(var(--z) * var(--gap) + 320px));
+  }
+}
+
+@media (max-width: 760px) {
+  .layers-panel {
+    top: auto;
+    bottom: 12px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: 46%;
+    padding: 16px;
+  }
+  .layers-panel header {
+    min-height: 0;
+  }
+  .layers-stage {
+    inset: var(--chrome) 0 46% 0;
+  }
+  .layers-stage .stack-scene {
+    scale: 0.5;
+  }
+  .mode-switch {
+    right: 12px;
   }
 }
