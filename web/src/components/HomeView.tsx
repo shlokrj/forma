@@ -1,8 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fetchQuestions, type ScanPayload } from "../api";
+import { fetchQuestions, type DocKind, type ScanPayload } from "../api";
 import { architectureGraph } from "../archGraph";
 import { isAlert } from "../checks";
-import { ENTITY_LABELS, ENTITY_SWATCH, SWATCHES, swatchFill, type Swatch } from "../kinds";
+import {
+  ENTITY_LABELS,
+  ENTITY_SWATCH,
+  KIND_SWATCH,
+  SWATCHES,
+  kindLabel,
+  swatchFill,
+  type Swatch,
+} from "../kinds";
 import { displayName, type ModelIndex } from "../model";
 import type { Route, View } from "../route";
 import type { Entity } from "../api";
@@ -96,7 +104,12 @@ export function HomeView({ scan, ix, navigate, onOpenProject }: Props) {
             </button>
           </div>
         </div>
-        <MiniMap ix={ix} onOpen={(id) => navigate({ view: "architecture", entity: id })} />
+        <MiniMap
+          ix={ix}
+          scan={scan}
+          onOpen={(id) => navigate({ view: "architecture", entity: id })}
+          onDocs={() => navigate({ view: "docs" })}
+        />
       </section>
 
       <section className="home-ways reveal" aria-labelledby="home-ways-title">
@@ -454,7 +467,17 @@ function useNarrow(): boolean {
  * on one side and what it uses on the other. Clicking a neighbour moves to it; clicking the
  * middle opens it in the architecture view.
  */
-function MiniMap({ ix, onOpen }: { ix: ModelIndex; onOpen: (id: string) => void }) {
+function MiniMap({
+  ix,
+  scan,
+  onOpen,
+  onDocs,
+}: {
+  ix: ModelIndex;
+  scan: ScanPayload;
+  onOpen: (id: string) => void;
+  onDocs: () => void;
+}) {
   const graph = useMemo(() => architectureGraph(ix), [ix]);
   const hub = useMemo(() => hubOf(graph), [graph]);
   const [focusId, setFocusId] = useState<string | null>(hub);
@@ -641,9 +664,7 @@ function MiniMap({ ix, onOpen }: { ix: ModelIndex; onOpen: (id: string) => void 
           )}
         </svg>
       ) : (
-        <p className="home-map-empty">
-          The docs don't describe components yet. The doc map shows how the docs link instead.
-        </p>
+        <DocKinds scan={scan} onDocs={onDocs} />
       )}
       <figcaption className="home-map-chips">
         {counts.features > 0 ? (
@@ -658,13 +679,57 @@ function MiniMap({ ix, onOpen }: { ix: ModelIndex; onOpen: (id: string) => void 
           <button type="button" className="home-chip home-chip-btn" onClick={() => setFocusId(hub)}>
             Back to {clip(displayName(ix.byId.get(hub)!), 20)}
           </button>
-        ) : (
+        ) : counts.components > 0 ? (
           <span className="home-chip">
             <span className="home-chip-dot" style={{ background: swatchFill("sky") }} />
             {plural(counts.components, "component")}
           </span>
-        )}
+        ) : null}
       </figcaption>
     </figure>
+  );
+}
+
+/** With no architecture to draw: what the docs are, biggest kinds first, each a readable row. */
+function DocKinds({ scan, onDocs }: { scan: ScanPayload; onDocs: () => void }) {
+  const kinds = useMemo(() => {
+    const by = new Map<DocKind, number>();
+    for (const d of scan.docs)
+      by.set(d.classification.kind, (by.get(d.classification.kind) ?? 0) + 1);
+    return [...by].sort((a, b) => b[1] - a[1]);
+  }, [scan]);
+  if (!kinds.length) return <p className="home-map-empty">No Markdown docs were found.</p>;
+  const shown = kinds.slice(0, 6);
+  const top = shown[0]![1];
+  const rest = kinds.slice(6).reduce((n, [, c]) => n + c, 0);
+  return (
+    <div className="home-kinds">
+      <p className="home-kinds-title">What the {plural(scan.docs.length, "doc")} are</p>
+      <ul>
+        {shown.map(([kind, n], i) => (
+          <li key={kind} style={{ "--i": i } as React.CSSProperties}>
+            <button type="button" className="home-kind" onClick={onDocs}>
+              <span
+                className="home-kind-dot"
+                style={{ background: swatchFill(KIND_SWATCH[kind]) }}
+              />
+              <span className="home-kind-name">{kindLabel(kind)}</span>
+              <span className="home-kind-bar" aria-hidden="true">
+                <span
+                  style={
+                    {
+                      width: `${Math.max(3, (n / top) * 100)}%`,
+                      "--bar": SWATCHES[KIND_SWATCH[kind]][1],
+                    } as React.CSSProperties
+                  }
+                />
+              </span>
+              <span className="home-kind-count">{n.toLocaleString()}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {rest > 0 && <p className="home-kinds-more">and {plural(rest, "other doc")}</p>}
+    </div>
   );
 }

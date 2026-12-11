@@ -134,7 +134,7 @@ The system picks a default view for each entity or document type. Users can swit
 
 **Built:** seven views share one URL scheme (`#/view?entity=&doc=&line=`):
 
-- **Home** (`HomeView.tsx`, the default): what the docs describe in one sentence with the project's own counts, one part of the architecture at a readable size (`layoutFocus`: the most connected part in the middle, what uses it and what it uses on either side, at most five a side, stacked on a phone; clicking a neighbour moves to it), a picker for the other views with figures for each, questions to try from `/api/questions`. "Take the tour" opens `#/architecture?tour=1`, which starts the tour and drops the flag.
+- **Home** (`HomeView.tsx`, the default): what the docs describe in one sentence with the project's own counts, one part of the architecture at a readable size (`layoutFocus`: the most connected part in the middle, what uses it and what it uses on either side, at most five a side, stacked on a phone; clicking a neighbour moves to it; with no architecture, the doc kinds and their counts instead), a picker for the other views with figures for each, questions to try from `/api/questions`. "Take the tour" opens `#/architecture?tour=1`, which starts the tour and drops the flag.
 - **Docs:** the doc map.
 - **Features:** the feature workspace, with UI component sketches drawn from design-system or spec bullets and themed by design tokens.
 - **Architecture:** a dependency graph with impact highlighting.
