@@ -141,3 +141,11 @@ Template:
 - context: After trying the 3D stack and a "what to do next" section on the home page, the owner wants the home page short and to the point, with the diagrams and motion in the views where they explain something.
 - decision: The home page has the hero (one sentence, the small map, two actions), the ways to read it, and questions to try. The 3D stack is a way of seeing the architecture, so it is the Layers mode of the Architecture view, stepped through with a list, clicks, the arrow keys or the scroll wheel rather than by scrolling the page. What to do next belongs with the plan, in the Timeline view. Every page gets the usual load-in motion (the view fades up, the current tab's pill slides), and 012's other rules stay.
 - consequences: The home page no longer scrolls through the stack; 012's line about it is replaced by this.
+
+## 014: open projects from the page
+
+- date: 2026-12-10
+- status: accepted
+- context: The goal is that anyone can point forma at their project or a GitHub repo and understand it. Starting it with a path on the command line is a step many people will not take, and switching projects meant restarting.
+- decision: `forma serve` can start with no project, and the page opens one through `POST /api/open` with a folder or a GitHub URL. The server keeps one project open at a time. Since this endpoint makes the server read any folder or clone any repo it is given, it takes only `application/json` (which a cross-site form or image cannot send), refuses requests whose `Origin` is not the server's own, caps the input at 500 characters, and the server keeps binding to `127.0.0.1` only.
+- consequences: The command-line path is optional. The answers still only show what the scan saw, so opening a folder exposes no more than `forma <folder>` would. Pages open on the old project reload when another is opened.

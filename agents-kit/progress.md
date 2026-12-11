@@ -4,11 +4,13 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 6: explain the project**, in progress: the architecture tour and changes that spread step by step are done. Next: tours of a feature and of the timeline. Phases 0–5 are done; bidirectional sync moved to phase 7, after this.
+**Phase 6: explain the project**, in progress: the architecture tour, changes that spread step by step, the home page, layers, what to do next and opening projects from the app are done. Next: tours of a feature and of the timeline. Phases 0–5 are done; bidirectional sync moved to phase 7, after this.
 
 ## Log
 
 ### 2026-12-10
+
+- Open any folder or GitHub repo from the app: `forma serve` no longer needs a path. With none it opens a welcome screen with one field for a GitHub URL (a branch or folder in one works too) or a folder, and the project name in the bar opens the same form in a dialog to switch, with recent projects. The server gained `POST /api/open` (decision 014), with tests for opening, switching, a bad path and a foreign origin. Checked in headless Chrome: welcome, opening the medium fixture, switching to the small one.
 
 - What to do next opens the Timeline view: what to fix, what is next on the roadmap and what is not built yet, above the milestones.
 - Architecture as layers: a Map/Layers switch on the Architecture view shows the 3D stack. The plates drop in one after another and fan open; a list on glass names each layer, and picking one (or clicking a plate, scrolling over the stack, or the arrow keys) lifts it, peels the layers above away and rings what it uses below, with its caption from the docs. A tile opens that part on the map (decision 013).

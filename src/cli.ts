@@ -14,7 +14,7 @@ const HELP = `forma: visualize the markdown docs of a repo
 
 usage
   forma <path | github-url> [options]        print a summary of every doc
-  forma serve <path | github-url> [options]  open the interactive doc map
+  forma serve [path | github-url] [options]  open the web app (pick a project there if none given)
   forma ask <path | github-url> "<question>"  answer a question from the docs and code
 
 examples
@@ -23,6 +23,7 @@ examples
   forma . --mermaid > docs-map.mmd
   forma https://github.com/owner/repo/tree/main/docs
   forma serve . --open
+  forma serve --open
   forma serve github:owner/repo#v2 --port 5000
   forma ask . "What is affected if I change the database?"
   forma ask . "Which requirements aren't implemented?"
@@ -81,8 +82,8 @@ export async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (positionals[0] === "serve") {
-    if (positionals.length !== 2) {
-      process.stderr.write(`forma: serve expects exactly one path or github url\n\n${HELP}`);
+    if (positionals.length > 2) {
+      process.stderr.write(`forma: serve takes one path or github url, or none\n\n${HELP}`);
       return 2;
     }
     const port = values.port === undefined ? 4321 : Number(values.port);
@@ -90,7 +91,7 @@ export async function main(argv: string[]): Promise<number> {
       process.stderr.write("forma: --port must be a whole number from 0 to 65535\n");
       return 2;
     }
-    return runServe(positionals[1]!, {
+    return runServe(positionals[1], {
       port,
       open: values.open,
       exclude: values.exclude,
@@ -194,7 +195,7 @@ function openInBrowser(url: string) {
 }
 
 async function runServe(
-  input: string,
+  input: string | undefined,
   opts: {
     port: number;
     open: boolean;
@@ -203,7 +204,7 @@ async function runServe(
     watch: boolean;
   },
 ): Promise<number> {
-  process.stderr.write(`forma: scanning ${input}…\n`);
+  if (input) process.stderr.write(`forma: scanning ${input}…\n`);
   let running;
   try {
     running = await serve({
@@ -216,11 +217,13 @@ async function runServe(
     process.stderr.write(`forma: ${(err as Error).message}\n`);
     return 1;
   }
-  const live = !opts.watch
-    ? ""
-    : /^(https?:\/\/)?(www\.)?github\.com\/|^github:/.test(input)
-      ? "checking github for new commits, "
-      : "scanning again when files change, ";
+  const live = !input
+    ? "open a folder or a github repo from the page, "
+    : !opts.watch
+      ? ""
+      : /^(https?:\/\/)?(www\.)?github\.com\/|^github:/.test(input)
+        ? "checking github for new commits, "
+        : "scanning again when files change, ";
   process.stdout.write(`forma doc map running at ${running.url}\n(${live}press ctrl+c to stop)\n`);
   if (opts.open) openInBrowser(running.url);
 

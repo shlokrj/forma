@@ -9,6 +9,7 @@ Status: early development (phase 0). See [agents-kit/](agents-kit/) for the visi
 ```sh
 pnpm build
 node dist/cli.js serve . --open              # interactive doc map in the browser
+node dist/cli.js serve --open                # pick a folder or a GitHub repo from the page
 node dist/cli.js .                           # summary of every doc in the terminal
 node dist/cli.js . --mermaid                 # doc map as a mermaid flowchart
 node dist/cli.js ask . "What is affected if I change the database?"

@@ -139,3 +139,66 @@ describe("serve errors", () => {
     );
   });
 });
+
+describe("opening a project from the app", () => {
+  let app: RunningServer;
+  const small = path.join(path.dirname(medium), "small");
+
+  beforeAll(async () => {
+    app = await serve({ webDir: null, port: 0, watch: false });
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const open = (input: unknown, headers: Record<string, string> = {}) =>
+    fetch(`${app.url}/api/open`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify({ input }),
+    });
+
+  it("starts without a project and says so", async () => {
+    const res = await fetch(`${app.url}/api/scan`);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ code: "no-project" });
+    expect((await fetch(`${app.url}/api/questions`)).status).toBe(409);
+  });
+
+  it("opens a folder and serves its scan", async () => {
+    const res = await open(medium);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as ScanPayload;
+    expect(body.docs).toHaveLength(10);
+    const again = (await (await fetch(`${app.url}/api/scan`)).json()) as ScanPayload;
+    expect(again.scannedAt).toBe(body.scannedAt);
+  });
+
+  it("keeps the open project when the new one cannot be read", async () => {
+    const res = await open(path.join(medium, "no-such-folder"));
+    expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBeTruthy();
+    const still = (await (await fetch(`${app.url}/api/scan`)).json()) as ScanPayload;
+    expect(still.docs).toHaveLength(10);
+  });
+
+  it("switches to another project", async () => {
+    const res = await open(small);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as ScanPayload;
+    expect(body.docs.length).not.toBe(10);
+  });
+
+  it("refuses other sites, other content types and empty input", async () => {
+    expect((await open(medium, { origin: "https://evil.example" })).status).toBe(403);
+    const form = await fetch(`${app.url}/api/open`, {
+      method: "POST",
+      headers: { "content-type": "text/plain" },
+      body: JSON.stringify({ input: medium }),
+    });
+    expect(form.status).toBe(415);
+    expect((await open("  ")).status).toBe(400);
+    expect((await open("x".repeat(501))).status).toBe(413);
+  });
+});

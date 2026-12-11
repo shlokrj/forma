@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchScan, rescan, type ScanEvent, type ScanPayload } from "./api";
+import { ApiError, fetchScan, rescan, type ScanEvent, type ScanPayload } from "./api";
 import { clearDocCache, DocPanel } from "./components/DocPanel";
 import { ArchitectureView } from "./components/ArchitectureView";
 import { AskView } from "./components/AskView";
@@ -8,6 +8,7 @@ import { CodePanel } from "./components/CodePanel";
 import { cx, DocMapView } from "./components/DocMapView";
 import { FeaturesView } from "./components/FeaturesView";
 import { HomeView } from "./components/HomeView";
+import { OpenDialog, Welcome } from "./components/OpenProject";
 import { TimelineView } from "./components/TimelineView";
 import { TopBar } from "./components/TopBar";
 import { isAlert } from "./checks";
@@ -17,19 +18,33 @@ import { formatHash, parseHash, VIEW_LABELS, type Route } from "./route";
 export function App() {
   const [scan, setScan] = useState<ScanPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [noProject, setNoProject] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
     try {
       setScan(await fetchScan());
     } catch (err) {
-      setError((err as Error).message);
+      if (err instanceof ApiError && err.code === "no-project") setNoProject(true);
+      else setError((err as Error).message);
     }
   }, []);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  if (noProject && !scan) {
+    return (
+      <Welcome
+        onOpened={(next) => {
+          history.replaceState(null, "", "#/home");
+          setScan(next);
+          setNoProject(false);
+        }}
+      />
+    );
+  }
 
   if (error) {
     return (
@@ -74,6 +89,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
   const [matchCount, setMatchCount] = useState<number | null>(null);
   const [rescanning, setRescanning] = useState(false);
   const [rescanError, setRescanError] = useState<string | null>(null);
+  const [switching, setSwitching] = useState(false);
   const ix = useMemo(() => indexModel(scan.model), [scan]);
 
   useEffect(() => {
@@ -129,7 +145,13 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
           clearDocCache();
           onScan(next);
           setRescanError(null);
-          setLiveNote(reason === "manual" ? "Updated" : `Updated: ${reason}`);
+          setLiveNote(
+            reason === "manual"
+              ? "Updated"
+              : reason === "opened"
+                ? "Opened another project"
+                : `Updated: ${reason}`,
+          );
           clearTimeout(clearNote);
           clearNote = setTimeout(() => setLiveNote(null), 6000);
         },
@@ -192,9 +214,24 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         onQuery={setQuery}
         onSubmitQuery={() => setSubmitNonce((n) => n + 1)}
         onRescan={() => void doRescan()}
+        onSwitch={() => setSwitching(true)}
         rescanning={rescanning}
         matchCount={matchCount}
         liveNote={liveNote}
+      />
+      <OpenDialog
+        open={switching}
+        onClose={() => setSwitching(false)}
+        onOpened={(next) => {
+          setSwitching(false);
+          clearDocCache();
+          setQuery("");
+          onScan(next);
+          navigate(
+            { view: "home", entity: null, doc: null, line: null, q: null, tour: false },
+            { replace: true },
+          );
+        }}
       />
       {rescanError && (
         <p className="banner" role="alert">

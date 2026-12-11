@@ -14,6 +14,8 @@ interface Props {
   onQuery: (q: string) => void;
   onSubmitQuery: () => void;
   onRescan: () => void;
+  /** Open the "open a project" dialog. */
+  onSwitch: () => void;
   rescanning: boolean;
   matchCount: number | null;
   /** "Updated: docs/spec.md changed", shortly after the server scanned again on its own. */
@@ -59,6 +61,7 @@ export function TopBar({
   onQuery,
   onSubmitQuery,
   onRescan,
+  onSwitch,
   rescanning,
   matchCount,
   liveNote,
@@ -92,12 +95,30 @@ export function TopBar({
         <LogoMark />
         forma
       </button>
-      <div className="topbar-source" title={detail}>
-        <span className="topbar-name">{name}</span>
-        <span className="topbar-stats">
-          {scan.docs.length} docs, {docEdges} connections
+      <button
+        type="button"
+        className="topbar-source"
+        title={`${detail}. Open another project`}
+        onClick={onSwitch}
+      >
+        <span className="topbar-name">
+          {name}
+          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+            <path
+              d="M3 4.5l3 3 3-3"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
         </span>
-      </div>
+        <span className="topbar-stats">
+          {scan.docs.length} {scan.docs.length === 1 ? "doc" : "docs"}, {docEdges}{" "}
+          {docEdges === 1 ? "connection" : "connections"}
+        </span>
+      </button>
       <nav className="tabs" aria-label="Views" ref={nav}>
         {pill && (
           <span

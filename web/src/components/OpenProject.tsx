@@ -1,0 +1,202 @@
+import { useEffect, useRef, useState } from "react";
+import { openProject, type ScanPayload } from "../api";
+import { LogoMark } from "./Logo";
+
+const RECENT_KEY = "forma.recent";
+const MAX_RECENT = 6;
+
+export function recentProjects(): string[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]") as unknown;
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function rememberProject(input: string) {
+  const list = [input, ...recentProjects().filter((x) => x !== input)].slice(0, MAX_RECENT);
+  try {
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+  } catch {
+    // Private windows may refuse storage; recent projects are a convenience.
+  }
+}
+
+const isGithub = (s: string) => /^(https?:\/\/)?(www\.)?github\.com\/|^github:/.test(s);
+
+/** The last part of a path or repo, for a short label. */
+const shortName = (s: string) =>
+  s
+    .replace(/[#?].*$/, "")
+    .replace(/\/+$/, "")
+    .split("/")
+    .filter(Boolean)
+    .slice(isGithub(s) ? -2 : -1)
+    .join("/") || s;
+
+interface FormProps {
+  onOpened: (scan: ScanPayload, input: string) => void;
+  autoFocus?: boolean;
+}
+
+/** A GitHub link or a folder path, the recent ones, and what happens while it is read. */
+export function OpenForm({ onOpened, autoFocus }: FormProps) {
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [recent] = useState(recentProjects);
+  const input = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (autoFocus) input.current?.focus();
+  }, [autoFocus]);
+
+  const submit = async (raw: string) => {
+    const target = raw.trim();
+    if (!target || busy) return;
+    setBusy(target);
+    setError(null);
+    try {
+      const scan = await openProject(target);
+      rememberProject(target);
+      onOpened(scan, target);
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(null);
+    }
+  };
+
+  if (busy) {
+    return (
+      <div className="open-busy" role="status">
+        <span className="open-busy-mark" aria-hidden="true">
+          <LogoMark size={56} />
+        </span>
+        <p className="open-busy-title">
+          {isGithub(busy) ? "Cloning and reading" : "Reading"} {shortName(busy)}
+        </p>
+        <p className="open-busy-note">
+          Forma reads every Markdown file, draws what they describe and checks it against the code.
+          {isGithub(busy) && " A big repo can take a minute."}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      className="open-form"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit(value);
+      }}
+    >
+      <label htmlFor="open-input" className="sr-only">
+        GitHub link or folder path
+      </label>
+      <div className="open-row">
+        <input
+          id="open-input"
+          ref={input}
+          className="open-input"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          placeholder="github.com/owner/repo or ~/code/my-app"
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <button type="submit" className="btn btn-ink open-submit" disabled={!value.trim()}>
+          Open
+        </button>
+      </div>
+      {error && (
+        <p className="open-error" role="alert">
+          {error}
+        </p>
+      )}
+      <p className="open-hint">
+        A GitHub repo, or a branch or folder in one (github.com/owner/repo/tree/main/docs), or a
+        folder on this computer. Forma reads only the Markdown and the code beside it.
+      </p>
+      {recent.length > 0 && (
+        <div className="open-recent">
+          <h3>Recent</h3>
+          <ul>
+            {recent.map((r) => (
+              <li key={r}>
+                <button type="button" className="open-recent-item" onClick={() => void submit(r)}>
+                  <span className="open-recent-kind">{isGithub(r) ? "GitHub" : "Folder"}</span>
+                  <span className="open-recent-name">{shortName(r)}</span>
+                  <span className="open-recent-path">{r}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </form>
+  );
+}
+
+/** The first screen when Forma was started without a project. */
+export function Welcome({ onOpened }: FormProps) {
+  return (
+    <main className="welcome">
+      <div className="welcome-col">
+        <span className="welcome-mark" aria-hidden="true">
+          <LogoMark size={64} />
+        </span>
+        <h1>Understand any project from its docs</h1>
+        <p className="welcome-lede">
+          Point Forma at a repo. It reads the Markdown, draws the architecture, walks you through
+          it, and checks what the docs say against the code.
+        </p>
+        <OpenForm onOpened={onOpened} autoFocus />
+      </div>
+    </main>
+  );
+}
+
+/** "Open another project", from the bar. */
+export function OpenDialog({
+  open,
+  onClose,
+  onOpened,
+}: FormProps & { open: boolean; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={ref}
+      className="open-dialog"
+      onClose={onClose}
+      onClick={(e) => e.target === ref.current && onClose()}
+      aria-labelledby="open-title"
+    >
+      {open && (
+        <div className="open-dialog-body">
+          <header>
+            <h2 id="open-title">Open a project</h2>
+            <button type="button" className="panel-close" onClick={onClose} aria-label="Close">
+              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+                <path
+                  d="M4 4l8 8M12 4l-8 8"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                />
+              </svg>
+            </button>
+          </header>
+          <OpenForm onOpened={onOpened} autoFocus />
+        </div>
+      )}
+    </dialog>
+  );
+}

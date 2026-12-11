@@ -4423,3 +4423,262 @@ code {
     right: 12px;
   }
 }
+
+/* Opening a project: the welcome screen, the dialog from the bar, and the wait while a repo is
+   read, shown by the logo's plates lifting apart one after another. */
+
+.topbar-source {
+  padding: 4px 10px;
+  margin-left: -6px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease);
+}
+.topbar-source:hover {
+  background: rgba(23, 23, 26, 0.05);
+}
+.topbar-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.topbar-name svg {
+  flex: none;
+  color: var(--muted);
+}
+
+.welcome {
+  display: grid;
+  place-items: center;
+  min-height: 100%;
+  padding: 48px 24px;
+  background:
+    radial-gradient(60% 50% at 80% 0%, rgba(255, 214, 184, 0.5), transparent 70%),
+    radial-gradient(50% 50% at 0% 100%, rgba(216, 240, 255, 0.6), transparent 70%), var(--card);
+}
+.welcome-col {
+  width: min(640px, 100%);
+}
+.welcome-col > * {
+  animation: view-in 700ms var(--ease) backwards;
+}
+.welcome-col > :nth-child(2) {
+  animation-delay: 80ms;
+}
+.welcome-col > :nth-child(3) {
+  animation-delay: 160ms;
+}
+.welcome-col > :nth-child(4) {
+  animation-delay: 240ms;
+}
+.welcome-mark {
+  display: inline-flex;
+}
+.welcome h1 {
+  margin: 24px 0 0;
+  font-size: clamp(40px, 6vw, 64px);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.welcome-lede {
+  max-width: 34rem;
+  margin: 16px 0 32px;
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.open-row {
+  display: flex;
+  gap: 8px;
+  padding: 6px;
+  border: 1px solid var(--rule);
+  border-radius: var(--pill);
+  background: var(--card);
+  box-shadow: var(--shadow-md);
+  transition:
+    border-color 150ms var(--ease),
+    box-shadow 150ms var(--ease);
+}
+.open-row:focus-within {
+  border-color: var(--rule-strong);
+  box-shadow:
+    0 0 0 4px rgba(238, 125, 82, 0.16),
+    var(--shadow-md);
+}
+.open-input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 16px;
+  border: 0;
+  background: none;
+  font-size: 16px;
+  outline: none;
+}
+.open-input::placeholder {
+  color: var(--muted);
+}
+.open-submit {
+  height: 44px;
+  padding: 0 22px;
+}
+.open-error {
+  margin: 12px 4px 0;
+  color: var(--danger);
+  font-size: 14px;
+}
+.open-hint {
+  margin: 12px 4px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.open-recent {
+  margin-top: 28px;
+}
+.open-recent h3 {
+  margin: 0 0 8px 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.open-recent ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.open-recent-item {
+  display: grid;
+  grid-template-columns: 64px minmax(0, auto) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease);
+}
+.open-recent-item:hover {
+  background: var(--wash);
+}
+.open-recent-kind {
+  font-size: 12px;
+  color: var(--muted);
+}
+.open-recent-name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.open-recent-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.open-busy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 8px 0;
+  animation: view-in 400ms var(--ease) backwards;
+}
+.open-busy-mark path {
+  transform-box: fill-box;
+  animation: plate-lift 1100ms var(--ease) infinite alternate;
+}
+.open-busy-mark path:nth-of-type(2) {
+  animation-delay: 140ms;
+}
+.open-busy-mark path:nth-of-type(3) {
+  animation-delay: 280ms;
+}
+@keyframes plate-lift {
+  to {
+    transform: translateY(-3px);
+  }
+}
+.open-busy-title {
+  margin: 16px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.open-busy-note {
+  max-width: 30rem;
+  margin: 6px 0 0;
+  color: var(--ink-2);
+}
+
+.open-dialog {
+  width: min(600px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.86);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: var(--glass-rim);
+  color: var(--ink);
+}
+.open-dialog[open] {
+  animation: dialog-in 360ms var(--ease);
+}
+.open-dialog::backdrop {
+  background: rgba(23, 23, 26, 0.18);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+}
+.open-dialog-body {
+  padding: 24px;
+}
+.open-dialog-body header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.open-dialog-body h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 760px) {
+  .open-recent-item {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+  .open-recent-path {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-col > *,
+  .open-busy,
+  .open-dialog[open] {
+    animation: none;
+  }
+  .open-busy-mark path {
+    animation-duration: 2400ms;
+  }
+}

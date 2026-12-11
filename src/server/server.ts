@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { readFile, rm, stat } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ask, contextOf, suggest, type AskResult, type QueryContext } from "../query/index.js";
@@ -48,7 +49,8 @@ export interface FilePayload {
 const MAX_FILE_BYTES = 1024 * 1024;
 
 export interface ServeOptions {
-  input: string;
+  /** The folder or GitHub repo to open. Without one, the app asks for a project. */
+  input?: string;
   scanOptions?: ScanOptions;
   /** Folder with the built web app. Defaults to the bundled `dist/web`. */
   webDir?: string | null;
@@ -121,7 +123,22 @@ async function removeClone(result: ScanResult) {
   await rm(dir, { recursive: true, force: true });
 }
 
-/** Start the forma server: scans once, then serves the api and the web app. */
+/** Longest folder path or GitHub link POST /api/open accepts. */
+const MAX_INPUT = 500;
+
+/** Read a small JSON body; anything else is refused. */
+async function readJson(req: IncomingMessage, limit = 4096): Promise<unknown> {
+  let size = 0;
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > limit) throw new Error("The request is too large.");
+    chunks.push(chunk as Buffer);
+  }
+  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+}
+
+/** Start the forma server: scans once (if given a project), then serves the api and the web app. */
 export async function serve(options: ServeOptions): Promise<RunningServer> {
   // A GitHub clone is kept while the server runs, so code can be shown; it is removed after.
   const scanOptions: ScanOptions = {
@@ -131,17 +148,17 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
   };
   const webDir = options.webDir === undefined ? defaultWebDir() : options.webDir;
 
-  let current = await scan(options.input, scanOptions);
+  let input: string | null = options.input ?? null;
+  let current: ScanResult | null = input ? await scan(input, scanOptions) : null;
   const watching = options.watch ?? true;
-  const live: ScanPayload["live"] = !watching
-    ? "off"
-    : current.source.type === "github"
-      ? "polling"
-      : "watching";
-  let payload = toPayload(current, new Date(), live);
+  const liveFor = (result: ScanResult): ScanPayload["live"] =>
+    !watching ? "off" : result.source.type === "github" ? "polling" : "watching";
+  let payload: ScanPayload | null = current
+    ? toPayload(current, new Date(), liveFor(current))
+    : null;
   /** Indexes for questions, built on the first question after each scan. */
   let queries: QueryContext | null = null;
-  const queryContext = () => (queries ??= contextOf(current));
+  const queryContext = () => (queries ??= contextOf(current!));
   let rescanning: Promise<void> | null = null;
   /** Files changed while a scan was running: scan once more when it is done. */
   let stale: string | null = null;
@@ -156,14 +173,18 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       if (reason !== "manual") stale = reason;
       return rescanning;
     }
-    rescanning = scan(options.input, scanOptions)
+    const target = input;
+    if (!target) return Promise.resolve();
+    rescanning = scan(target, scanOptions)
       .then(async (result) => {
+        // Another project was opened while this one was being read.
+        if (input !== target) return void (await removeClone(result));
         const previous = current;
         current = result;
         queries = null;
-        payload = toPayload(result, new Date(), live);
+        payload = toPayload(result, new Date(), liveFor(result));
         send("scan", { scannedAt: payload.scannedAt, reason } satisfies ScanEvent);
-        await removeClone(previous);
+        if (previous) await removeClone(previous);
       })
       .catch((err: Error) => {
         send("scan-error", { message: err.message, reason });
@@ -180,18 +201,45 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
     return rescanning;
   };
 
-  const stopWatching = watching
-    ? await watchSource(
-        options.input,
-        () => current,
-        (reason) => void rescan(reason),
-        {
-          exclude: scanOptions.exclude,
-          respectGitignore: scanOptions.respectGitignore,
-          ...(typeof watching === "object" ? watching : {}),
-        },
-      )
-    : () => {};
+  let stopWatching: () => void = () => {};
+  const startWatching = async () => {
+    stopWatching();
+    stopWatching = () => {};
+    if (!watching || !input || !current) return;
+    stopWatching = await watchSource(
+      input,
+      () => current!,
+      (reason) => void rescan(reason),
+      {
+        exclude: scanOptions.exclude,
+        respectGitignore: scanOptions.respectGitignore,
+        ...(typeof watching === "object" ? watching : {}),
+      },
+    );
+  };
+  await startWatching();
+
+  /** Opening runs one at a time; a failed open leaves the current project as it was. */
+  let opening: Promise<unknown> = Promise.resolve();
+  const open = (next: string): Promise<ScanPayload> => {
+    const run = opening.then(async () => {
+      await rescanning?.catch(() => {});
+      const result = await scan(next, scanOptions);
+      const previous = current;
+      input = next;
+      current = result;
+      queries = null;
+      stale = null;
+      const opened = toPayload(result, new Date(), liveFor(result));
+      payload = opened;
+      await startWatching();
+      send("scan", { scannedAt: opened.scannedAt, reason: "opened" } satisfies ScanEvent);
+      if (previous) await removeClone(previous);
+      return opened;
+    });
+    opening = run.catch(() => {});
+    return run;
+  };
 
   async function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string) {
     if (!webDir) {
@@ -229,7 +277,43 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       const { pathname } = url;
 
       if (pathname === "/api/scan" && req.method === "GET") {
+        if (!payload) {
+          return sendJson(res, 404, { error: "No project is open yet.", code: "no-project" });
+        }
         return sendJson(res, 200, payload);
+      }
+      if (pathname === "/api/open" && req.method === "POST") {
+        // Only this app may open projects: a JSON body cannot be sent cross-site without a
+        // preflight this server never answers, and a foreign Origin is refused outright.
+        const origin = req.headers.origin;
+        if (origin && new URL(origin).host !== req.headers.host) {
+          return sendJson(res, 403, { error: "Projects can only be opened from Forma itself." });
+        }
+        if (!req.headers["content-type"]?.startsWith("application/json")) {
+          return sendJson(res, 415, { error: "Send the project as JSON." });
+        }
+        let next = "";
+        try {
+          const body = (await readJson(req)) as { input?: unknown };
+          next = typeof body.input === "string" ? body.input.trim() : "";
+        } catch {
+          return sendJson(res, 400, { error: 'Send the project as JSON: {"input": "…"}.' });
+        }
+        if (!next) return sendJson(res, 400, { error: "Give a folder path or a GitHub link." });
+        if (next === "~" || next.startsWith("~/")) next = path.join(homedir(), next.slice(1));
+        if (next.length > MAX_INPUT) {
+          return sendJson(res, 413, {
+            error: `Paths and links can be up to ${MAX_INPUT} characters.`,
+          });
+        }
+        try {
+          return sendJson(res, 200, await open(next));
+        } catch (err) {
+          return sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+        }
+      }
+      if (pathname.startsWith("/api/") && pathname !== "/api/events" && !current) {
+        return sendJson(res, 409, { error: "Open a project first." });
       }
       if (pathname === "/api/events" && req.method === "GET") {
         res.writeHead(200, {
@@ -263,7 +347,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       }
       if (pathname === "/api/doc" && req.method === "GET") {
         const docPath = url.searchParams.get("path");
-        const doc = current.docs.find((d) => d.path === docPath);
+        const doc = current!.docs.find((d) => d.path === docPath);
         if (!doc) return sendJson(res, 404, { error: `No doc at ${docPath}` });
         const { content = "", ...rest } = doc;
         return sendJson(res, 200, { doc: rest, content } satisfies DocPayload);
@@ -271,10 +355,10 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       if (pathname === "/api/file" && req.method === "GET") {
         const filePath = url.searchParams.get("path") ?? "";
         // Only files the scan saw: nothing ignored, nothing outside the root.
-        if (!current.code.paths.includes(filePath)) {
+        if (!current!.code.paths.includes(filePath)) {
           return sendJson(res, 404, { error: `No file at ${filePath}` });
         }
-        const abs = path.join(current.root, filePath);
+        const abs = path.join(current!.root, filePath);
         const st = await stat(abs).catch(() => null);
         if (!st) return sendJson(res, 404, { error: `${filePath} is no longer on disk.` });
         if (st.size > MAX_FILE_BYTES) {
@@ -326,7 +410,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       clients.clear();
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await rescanning?.catch(() => {});
-      await removeClone(current);
+      if (current) await removeClone(current);
     },
   };
 }
