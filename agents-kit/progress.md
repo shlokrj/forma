@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-10
 
+- Liquid glass and scroll motion (decision 012): the top bar floats over the content as frosted glass, and so do the legend, zoom, inspector and tour card; the doc panel floats as a card. Sections rise into place as they scroll in, in every view. On the home page the map tilts toward the pointer with its chips floating above it, and a soft glow drifts behind the hero.
 - Logo and favicon: three stacked plates, apricot over lilac over sky, the same picture as the stack. It tilts when you hover the wordmark.
 - New look and a home page (decision 011):
   - Figtree and Geist Mono replace IBM Plex. Surfaces are near white and neutral; each doc kind and entity type has a pastel swatch after Figma's hues, drawn as a small gradient dot beside its label instead of a colored folder tab. Controls, tabs, search and chips are pills; cards have soft corners and light shadows; the canvas has a dot grid.

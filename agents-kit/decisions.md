@@ -119,3 +119,17 @@ Template:
   - A home page comes first: one sentence of what the docs describe, the architecture drawn small, the ways to read it, and questions to try.
   - It refines decision 010 in one place: on the home page the small map draws itself once, column by column, left to right. That is the order the maps are read in, and it is the only motion on load.
 - consequences: The kind colors are no longer readable as white text on a tab, so labels sit beside the dot. Doc kinds that share a hue family (spec and guide, plan and decision) rely on the label as well as the color.
+
+## 012: liquid glass, scroll motion and a 3D stack
+
+- date: 2026-12-10
+- status: accepted
+- context: The owner wants Forma to feel high tech and stay easy for anyone, with much more motion: 3D models that explain, scroll animations and liquid glass. They picture using it on a hackathon project, to explain the architecture to judges and to decide what to do next. Decision 010 allowed motion only in answer to the user, which rules most of that out.
+- decision:
+  - Explaining stays the first job of motion, and 010's rules still hold inside the maps (camera, highlighter, pulses, spreading).
+  - Scrolling counts as asking. Sections rise into place as they scroll in (CSS view timelines, so the motion is tied to the scroll and costs no script), and the home page tells the stack as you scroll: one layer lifts at a time and the layers above it peel away.
+  - 3D shows structure, never decoration: the stack is the project's own layers (features, design, components by how deep they are used, decisions), built from the model and tested.
+  - Liquid glass only for chrome that floats over content: the top bar, the legend and zoom, the inspector and tour card, the home page's chips and cards. Reading surfaces (doc panel, lists) stay solid enough to read.
+  - The home page may move on its own a little: the small map draws once, the hero map tilts toward the pointer, and a soft glow drifts behind the hero.
+  - With reduced motion all of it stops; the still page says the same.
+- consequences: The bar overlays the content, so every view leaves room under it (`--chrome`) and maps frame below it. Browsers without view timelines show sections without the rise.

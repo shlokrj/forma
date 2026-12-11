@@ -73,8 +73,8 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
       void rf.fitView({
         nodes: ids.filter((x) => shown.has(x)).map((x) => ({ id: x })),
         padding: narrow
-          ? { top: "40px", right: "24px", bottom: "56%", left: "24px" }
-          : { top: "56px", right: "56px", bottom: "96px", left: "400px" },
+          ? { top: "136px", right: "24px", bottom: "56%", left: "24px" }
+          : { top: "120px", right: "56px", bottom: "96px", left: "400px" },
         maxZoom: 1,
         duration: reduceMotion() ? 0 : 450,
       });
@@ -95,8 +95,8 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
     void rf.fitView({
       nodes: step.focus.filter((x) => shown.has(x)).map((x) => ({ id: x })),
       padding: narrow
-        ? { top: "32px", right: "24px", bottom: "58%", left: "24px" }
-        : { top: "64px", right: "64px", bottom: "96px", left: "420px" },
+        ? { top: "136px", right: "24px", bottom: "58%", left: "24px" }
+        : { top: "128px", right: "64px", bottom: "96px", left: "420px" },
       maxZoom: 1,
       duration: reduceMotion() ? 0 : 700,
     });
@@ -112,7 +112,7 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
   const endTour = useCallback(() => {
     setStepIx(null);
     void rf.fitView({
-      padding: { top: "40px", right: "48px", bottom: "88px", left: "48px" },
+      padding: { top: "112px", right: "48px", bottom: "88px", left: "48px" },
       maxZoom: 1,
       duration: reduceMotion() ? 0 : 600,
     });
@@ -270,7 +270,7 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
         elementsSelectable={false}
         fitView
         fitViewOptions={{
-          padding: { top: "40px", right: "48px", bottom: "88px", left: "48px" },
+          padding: { top: "112px", right: "48px", bottom: "88px", left: "48px" },
           maxZoom: 1,
         }}
         onInit={() => {

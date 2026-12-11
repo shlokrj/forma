@@ -142,7 +142,7 @@ The system picks a default view for each entity or document type. Users can swit
 
 Verification also shows where the work is: each requirement and task in the feature workspace carries its most important finding ("Found in code", "Code disagrees", …), a feature lists its discrepancies under its title, and the "What the docs state" table says whether the code agrees. Evidence in source files opens in a code panel at the line (`/api/file`, which serves only files the scan saw). For GitHub sources the server keeps its clone while it runs and removes it after.
 
-The look (decision 011): neutral surfaces, Figtree with Geist Mono for paths and lines, and one pastel swatch per doc kind and entity type (`SWATCHES` in `kinds.ts`, after Figma's hues). Each swatch is a light and a deep tone; cards, tags and legends draw it as a small two-stop dot, and a feature's header and the home page's panels as a soft gradient. Apricot is the accent: the highlighter, the tour's progress and focus rings.
+The look (decision 011): neutral surfaces, Figtree with Geist Mono for paths and lines, and one pastel swatch per doc kind and entity type (`SWATCHES` in `kinds.ts`, after Figma's hues). Each swatch is a light and a deep tone; cards, tags and legends draw it as a small two-stop dot, and a feature's header and the home page's panels as a soft gradient. Apricot is the accent: the highlighter, the tour's progress and focus rings. Chrome that floats over content is liquid glass (decision 012); the top bar overlays every view, which leaves `--chrome` of room under it.
 
 Every entity link opens the view that suits it (`entityRoute`), and docs offer "Show in …" (`docRoute`). Workflow views are not built yet.
 

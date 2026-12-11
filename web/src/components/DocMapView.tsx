@@ -171,7 +171,7 @@ export function DocMapView({ scan, route, navigate, query, submitNonce, onMatchC
         elementsSelectable={false}
         fitView
         fitViewOptions={{
-          padding: { top: "40px", right: "48px", bottom: "88px", left: "48px" },
+          padding: { top: "112px", right: "48px", bottom: "88px", left: "48px" },
           maxZoom: 1,
         }}
         onInit={() => {

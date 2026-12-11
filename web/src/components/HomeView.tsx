@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchQuestions, type ScanPayload } from "../api";
 import { ARCH_H, ARCH_W, architectureGraph, layoutArchitecture } from "../archGraph";
 import { isAlert } from "../checks";
@@ -91,7 +91,7 @@ export function HomeView({ scan, ix, navigate }: Props) {
         <MiniMap ix={ix} onOpen={(id) => navigate({ view: "architecture", entity: id })} />
       </section>
 
-      <section className="home-ways" aria-labelledby="home-ways-title">
+      <section className="home-ways reveal" aria-labelledby="home-ways-title">
         <h2 id="home-ways-title">Ways to read it</h2>
         <div className="home-ways-grid">
           <ul className="home-ways-list" role="tablist" aria-orientation="vertical">
@@ -150,7 +150,7 @@ export function HomeView({ scan, ix, navigate }: Props) {
       </section>
 
       {questions.length > 0 && (
-        <section className="home-questions" aria-labelledby="home-questions-title">
+        <section className="home-questions reveal" aria-labelledby="home-questions-title">
           <h2 id="home-questions-title">Questions to try</h2>
           <ul>
             {questions.map((q) => (
@@ -363,8 +363,25 @@ function MiniMap({ ix, onOpen }: { ix: ModelIndex; onOpen: (id: string) => void 
   const swatches = Object.keys(SWATCHES) as Swatch[];
   const pad = 28;
 
+  const tilt = useRef<HTMLElement>(null);
+  const onMove = (e: React.PointerEvent) => {
+    const el = tilt.current;
+    if (!el || e.pointerType !== "mouse") return;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5;
+    const y = (e.clientY - r.top) / r.height - 0.5;
+    el.style.setProperty("--ry", `${(x * 8).toFixed(2)}deg`);
+    el.style.setProperty("--rx", `${(-y * 8).toFixed(2)}deg`);
+    el.style.setProperty("--mx", `${((x + 0.5) * 100).toFixed(1)}%`);
+    el.style.setProperty("--my", `${((y + 0.5) * 100).toFixed(1)}%`);
+  };
+  const onLeave = () => {
+    tilt.current?.style.setProperty("--rx", "0deg");
+    tilt.current?.style.setProperty("--ry", "0deg");
+  };
+
   return (
-    <figure className="home-map">
+    <figure className="home-map" ref={tilt} onPointerMove={onMove} onPointerLeave={onLeave}>
       {drawing ? (
         <svg
           className="home-map-svg"
