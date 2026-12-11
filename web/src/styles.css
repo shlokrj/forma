@@ -2771,6 +2771,17 @@ code {
     left: 8px;
     bottom: 8px;
     max-width: calc(100% - 64px);
+    flex-direction: column;
+    align-items: stretch;
+  }
+  /* On a phone the kinds scroll sideways in one row rather than covering the map. */
+  .legend-kinds {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .legend-kind {
+    flex: none;
   }
 }
 

@@ -76,6 +76,14 @@ export function TopBar({
   liveNote,
 }: Props) {
   const searchRef = useRef<HTMLInputElement>(null);
+  // On a phone the box is too narrow for "Find a component or decision"; it says "Search".
+  const [narrow, setNarrow] = useState(() => window.matchMedia("(max-width: 760px)").matches);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 760px)");
+    const on = () => setNarrow(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
   const hasSearch = view !== "home" && TABS.find((t) => t.view === view)?.placeholder != null;
 
   // Find conventions: / or Cmd/Ctrl+F puts the cursor in the search box (a second Cmd+F, from
@@ -221,7 +229,9 @@ export function TopBar({
             id="search"
             ref={searchRef}
             type="search"
-            placeholder={TABS.find((t) => t.view === view)?.placeholder ?? "Search"}
+            placeholder={
+              narrow ? "Search" : (TABS.find((t) => t.view === view)?.placeholder ?? "Search")
+            }
             value={query}
             onChange={(e) => onQuery(e.target.value)}
             onKeyDown={(e) => {

@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- On a phone: the doc map opens on the README at a readable size from a dozen docs up (it was sixty, so a 35-doc repo opened as specks), the doc kinds scroll sideways in one row instead of covering a third of the map, and the search box says "Search" rather than a cut-off "Find a feat".
 - Docs search looks inside the docs: a doc named for the words comes first, then docs with them in a heading, then docs with them in the text, and a doc found inside opens at that line, highlighted. On surg-f, "gallbladder" finds 24 docs; before, it found none.
 - Keyboard shortcuts: 1 to 6 switch views in tab order (keeping your place), j and k step through the features or checks list, and ? lists every key. Tabs show their number on hover.
 - A pass over every view: "What to do next" folds empty columns into one line ("Nothing is left on the roadmap. No requirements are left open.") instead of cards that say "Nothing here"; checks no longer repeat each line's own path in its message; a feature with no tasks shows 0 like the other counts, not "None"; Ask suggests questions about names short enough to read; the timeline brings a selection made elsewhere to the middle of the screen rather than its bottom edge.

@@ -61,7 +61,9 @@ export function DocMapView({ scan, route, navigate, query, step, onMatchCount }:
       padding: { top: "112px", right: "48px", bottom: "88px", left: "48px" },
       maxZoom: 1,
     } as const;
-    if (layout.nodes.length <= 60) return fit;
+    // A phone shows a dozen cards readably; a big screen about sixty.
+    const narrow = window.matchMedia("(max-width: 760px)").matches;
+    if (layout.nodes.length <= (narrow ? 12 : 60)) return fit;
     // Start where a newcomer would: the README nearest the root, else the top of the map.
     const readme = layout.nodes
       .filter((n) => n.type === "doc" && n.data.kind === "readme")
