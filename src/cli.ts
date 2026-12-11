@@ -40,7 +40,9 @@ options
   -v, --version       show the version
 
 serve options
-  --port <n>          port to listen on (default 4321, next free port if taken)
+  --port <n>          port to listen on (default $PORT, else 4321; next free port if taken)
+  --host <addr>       address to listen on (default 127.0.0.1; 0.0.0.0 to serve others,
+                      which opens GitHub links only)
   --open              open the doc map in your browser
   --no-watch          do not scan again when files change (github: new commits)
 `;
@@ -60,6 +62,7 @@ export async function main(argv: string[]): Promise<number> {
         gitignore: { type: "boolean", default: true },
         "keep-clone": { type: "boolean", default: false },
         port: { type: "string" },
+        host: { type: "string" },
         open: { type: "boolean", default: false },
         watch: { type: "boolean", default: true },
         color: { type: "boolean" },
@@ -86,13 +89,20 @@ export async function main(argv: string[]): Promise<number> {
       process.stderr.write(`forma: serve takes one path or github url, or none\n\n${HELP}`);
       return 2;
     }
-    const port = values.port === undefined ? 4321 : Number(values.port);
+    // Hosts like Render say which port to use in $PORT.
+    const port =
+      values.port !== undefined
+        ? Number(values.port)
+        : process.env.PORT
+          ? Number(process.env.PORT)
+          : 4321;
     if (!Number.isInteger(port) || port < 0 || port > 65535) {
       process.stderr.write("forma: --port must be a whole number from 0 to 65535\n");
       return 2;
     }
     return runServe(positionals[1], {
       port,
+      host: values.host,
       open: values.open,
       exclude: values.exclude,
       respectGitignore: values.gitignore,
@@ -198,6 +208,7 @@ async function runServe(
   input: string | undefined,
   opts: {
     port: number;
+    host?: string;
     open: boolean;
     exclude?: string[];
     respectGitignore: boolean;
@@ -210,6 +221,7 @@ async function runServe(
     running = await serve({
       input,
       port: opts.port,
+      host: opts.host,
       scanOptions: { exclude: opts.exclude, respectGitignore: opts.respectGitignore },
       watch: opts.watch,
     });

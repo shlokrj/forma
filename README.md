@@ -19,6 +19,19 @@ node dist/cli.js https://github.com/owner/repo/tree/main/docs
 node dist/cli.js https://github.com/owner/repo/commit/<sha>   # the repo as it was at that commit
 ```
 
+## Hosting it (Render and similar)
+
+Run Forma as a web service on Node 20 or later, with git installed:
+
+```sh
+# build
+corepack enable && pnpm install --frozen-lockfile && pnpm build
+# start: a repo to show, or none to let visitors open one
+node dist/cli.js serve https://github.com/owner/repo --host 0.0.0.0
+```
+
+The port comes from `$PORT`, which Render sets. Listening on `0.0.0.0` makes Forma a shared server: visitors can open GitHub links but not folders on the machine it runs on. To answer Ask with a model, set a key such as `GROQ_API_KEY` in the service's environment.
+
 ## Development
 
 ```sh

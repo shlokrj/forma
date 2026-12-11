@@ -247,3 +247,38 @@ describe("repos read at a commit", () => {
     ).toBeUndefined();
   });
 });
+
+describe("a server others can reach", () => {
+  let shared: RunningServer;
+  beforeAll(async () => {
+    shared = await serve({
+      input: medium,
+      port: 0,
+      host: "0.0.0.0",
+      webDir: null,
+      watch: false,
+      pickFolder: async () => "/",
+    });
+  });
+  afterAll(async () => {
+    await shared.close();
+  });
+  const post = (route: string, body: unknown) =>
+    fetch(`${shared.url}${route}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+  it("serves the project it was started with", async () => {
+    const res = await fetch(`${shared.url}/api/scan`);
+    expect(((await res.json()) as ScanPayload).docs).toHaveLength(10);
+  });
+
+  it("won't open folders on the machine it runs on", async () => {
+    const res = await post("/api/open", { input: "/etc" });
+    expect(res.status).toBe(403);
+    expect(((await res.json()) as { error: string }).error).toMatch(/GitHub links only/);
+    expect((await post("/api/pick-folder", {})).status).toBe(403);
+  });
+});

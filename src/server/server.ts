@@ -153,6 +153,13 @@ function toPayload(
   };
 }
 
+const SHARED_ONLY_GITHUB =
+  "This Forma is on a shared server, so it opens GitHub links only, not folders on the server.";
+
+/** Whether a host to listen on is reachable from this machine only. */
+export const isLoopback = (host: string) =>
+  host === "localhost" || host === "::1" || /^127\./.test(host);
+
 /** How many repos read at a commit stay on disk after another project is opened. */
 const KEPT_COMMITS = 3;
 
@@ -233,6 +240,9 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
     keepClone: true,
   };
   const webDir = options.webDir === undefined ? defaultWebDir() : options.webDir;
+  // Reachable from other machines (a hosted deploy): opening a folder would show this machine's
+  // files to anyone, so only GitHub links can be opened.
+  const shared = !isLoopback(options.host ?? "127.0.0.1");
 
   let input: string | null = options.input ?? null;
   let current: ScanResult | null = input ? await scan(input, scanOptions) : null;
@@ -437,6 +447,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       }
       if (pathname === "/api/pick-folder" && req.method === "POST") {
         if (!fromThisApp(req, res)) return;
+        if (shared) return sendJson(res, 403, { error: SHARED_ONLY_GITHUB });
         try {
           const picker = options.pickFolder ?? pickFolder;
           return sendJson(res, 200, { path: await picker() });
@@ -454,6 +465,9 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
           return sendJson(res, 400, { error: 'Send the project as JSON: {"input": "…"}.' });
         }
         if (!next) return sendJson(res, 400, { error: "Give a folder path or a GitHub link." });
+        if (shared && !parseGithubUrl(next)) {
+          return sendJson(res, 403, { error: SHARED_ONLY_GITHUB });
+        }
         if (next === "~" || next.startsWith("~/")) next = path.join(homedir(), next.slice(1));
         if (next.length > MAX_INPUT) {
           return sendJson(res, 413, {
