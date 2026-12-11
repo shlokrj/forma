@@ -165,14 +165,6 @@ code {
   cursor: pointer;
 }
 
-.wordmark::before {
-  content: "";
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: radial-gradient(120% 120% at 28% 22%, #ffe3cc 0%, #ee7d52 100%);
-}
-
 .topbar-source {
   display: flex;
   flex-direction: column;
@@ -3701,4 +3693,14 @@ code {
   .home-way-panel {
     transition: none;
   }
+}
+
+
+/* The logo mark turns a little when you point at the wordmark. */
+.wordmark .logo-mark {
+  flex: none;
+  transition: transform 500ms var(--ease);
+}
+.wordmark:hover .logo-mark {
+  transform: rotate(-8deg) scale(1.06);
 }

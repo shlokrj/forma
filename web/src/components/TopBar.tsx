@@ -1,5 +1,6 @@
 import type { ScanPayload } from "../api";
 import type { View } from "../route";
+import { LogoMark } from "./Logo";
 
 interface Props {
   scan: ScanPayload;
@@ -74,6 +75,7 @@ export function TopBar({
         aria-current={view === "home" ? "page" : undefined}
         onClick={() => onView("home")}
       >
+        <LogoMark />
         forma
       </button>
       <div className="topbar-source" title={detail}>

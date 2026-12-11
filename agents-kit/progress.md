@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-10
 
+- Logo and favicon: three stacked plates, apricot over lilac over sky, the same picture as the stack. It tilts when you hover the wordmark.
 - New look and a home page (decision 011):
   - Figtree and Geist Mono replace IBM Plex. Surfaces are near white and neutral; each doc kind and entity type has a pastel swatch after Figma's hues, drawn as a small gradient dot beside its label instead of a colored folder tab. Controls, tabs, search and chips are pills; cards have soft corners and light shadows; the canvas has a dot grid.
   - A feature's header is a soft gradient of its swatch; the Ask box is a large pill; the highlighter and the tour's progress are apricot.
