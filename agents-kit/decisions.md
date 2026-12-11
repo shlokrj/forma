@@ -92,6 +92,7 @@ Template:
 - context: Phase 5 asks questions in words over the project model. An LLM could read any phrasing, but it costs money and a key, needs the network, is slower than typing, and can answer from what it imagines rather than from the docs. The useful questions are few in kind: what a change affects, what is not built, what there is of some kind or status, and what is known about one thing.
 - decision: Rules read a question into one of four queries (impact, gaps, list, about), finding what it names among the model's entities, docs and source files. The queries are plain graph walks and lookups over the model and verification, so every answer item cites the doc or code lines it comes from. The answer says what the question was read as. When the rules cannot read a question, the answer says so and suggests questions built from the project's own names, rather than guessing. An LLM may later read questions the rules cannot, into the same queries, so answers still come only from the model.
 - consequences: Phrasings the rules do not know are not understood; the suggestions and the "read as" line show what works. Answers are instant, free, offline and testable. Names the model resolves badly (an alias on the wrong entity) are matched badly too.
+- later: decision 015 adds an agent for questions the rules cannot read. The rules stay the answer without a model, and its tools.
 
 ## 010: motion explains, it does not decorate
 
@@ -149,3 +150,11 @@ Template:
 - context: The goal is that anyone can point forma at their project or a GitHub repo and understand it. Starting it with a path on the command line is a step many people will not take, and switching projects meant restarting.
 - decision: `forma serve` can start with no project, and the page opens one through `POST /api/open` with a folder or a GitHub URL. The server keeps one project open at a time. Since this endpoint makes the server read any folder or clone any repo it is given, it takes only `application/json` (which a cross-site form or image cannot send), refuses requests whose `Origin` is not the server's own, caps the input at 500 characters, and the server keeps binding to `127.0.0.1` only.
 - consequences: The command-line path is optional. The answers still only show what the scan saw, so opening a folder exposes no more than `forma <folder>` would. Pages open on the old project reload when another is opened.
+
+## 015: an agent answers Ask, on a free model of the user's choosing
+
+- date: 2026-12-10
+- status: accepted
+- context: The rules of decision 009 answer questions about impact, gaps and lists well, but refuse anything else ("what's the spec?", "how does sign-in work?"). People expect to ask in their own words. The owner wants it free to run.
+- decision: When a model is connected, an agent answers: a language model with read-only tools over the open scan (search, read docs and code by lines, and the query engine's answers), at most 8 rounds, citing `path:line`. The rule answers stay, shown under the agent's and on their own without a model. Providers are reached through the OpenAI-style chat API, which Groq, Gemini, OpenRouter and Ollama all offer, so there is no SDK and no lock-in; Claude's API has no free tier, so it is not a default. The model is chosen from the provider's own list rather than written down, because free-tier model names change every few months.
+- consequences: Questions and the parts of the docs and code the model reads go to the chosen provider, except with Ollama; the connect card says so. Keys are kept in a file only the user can read and never sent to the browser. Docs can contain text written to steer the model; the tools are read-only and limited to what the scan saw, so the worst it can do is answer badly, and every claim cites a line to check. Answers vary with the model; the page names it.

@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  ApiError,
+  askAgent,
+  fetchAgent,
   fetchAnswer,
   fetchQuestions,
+  type AgentStatus,
   type Answer,
   type AnswerGroup,
   type AnswerItem,
@@ -13,6 +17,7 @@ import { VERIFY_LABELS } from "../checks";
 import { ENTITY_LABELS, ENTITY_SWATCH, swatchVars } from "../kinds";
 import { displayName, entityRoute, type ModelIndex } from "../model";
 import { VIEW_LABELS, type Route } from "../route";
+import { AgentAnswer, ConnectModel, type AgentRun } from "./AgentAnswer";
 import { cx } from "./DocMapView";
 import { SourceLink } from "./SourceLink";
 
@@ -36,8 +41,61 @@ export function AskView({ scan, ix, route, navigate }: Props) {
   const [state, setState] = useState<State>({ status: "idle" });
   const [questions, setQuestions] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
+  const [agent, setAgent] = useState<AgentStatus | null>(null);
+  const [run, setRun] = useState<AgentRun | null>(null);
+  const [changing, setChanging] = useState(false);
+  /** Earlier questions and answers, so a follow-up can say "and what about…". */
+  const turns = useRef<{ question: string; answer: string }[]>([]);
 
   useEffect(() => setDraft(asked), [asked]);
+
+  useEffect(() => {
+    let live = true;
+    fetchAgent().then(
+      (s) => live && setAgent(s),
+      () => live && setAgent(null),
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  // With a model connected, the agent answers in words; the model's own answer shows below.
+  const ready = agent?.ready ?? false;
+  useEffect(() => {
+    if (!asked || !ready) {
+      setRun(null);
+      return;
+    }
+    const stop = new AbortController();
+    const steps: string[] = [];
+    setRun({ status: "running", steps: [] });
+    askAgent(
+      asked,
+      turns.current.filter((t) => t.question !== asked).slice(-3),
+      (e) => {
+        if (e.type === "start") {
+          setRun((r) => r && { ...r, model: e.model, provider: e.provider });
+        } else if (e.type === "step") {
+          steps.push(e.label);
+          setRun((r) => r && { ...r, steps: [...steps] });
+        } else if (e.type === "answer") {
+          turns.current = [...turns.current, { question: asked, answer: e.text }].slice(-6);
+          setRun((r) => r && { ...r, status: "done", answer: e.text });
+        } else {
+          setRun((r) => r && { ...r, status: "error", error: e.message });
+        }
+      },
+      stop.signal,
+    ).catch((err: Error) => {
+      if (stop.signal.aborted) return;
+      if (err instanceof ApiError && err.code === "no-model") {
+        void fetchAgent().then(setAgent, () => {});
+      }
+      setRun((r) => r && { ...r, status: "error", error: err.message });
+    });
+    return () => stop.abort();
+  }, [asked, ready]);
 
   // Ask again after every scan: the answer is about the docs as they are now.
   useEffect(() => {
@@ -83,6 +141,24 @@ export function AskView({ scan, ix, route, navigate }: Props) {
   const result = state.status === "ready" ? state.result : null;
   const answer = result && !("error" in result) ? result : null;
 
+  const connect = agent && (!ready || changing) && (
+    <ConnectModel
+      status={agent}
+      lead={
+        changing
+          ? "Change the model"
+          : answer
+            ? "Get answers in your own words"
+            : "Ask anything, in your own words"
+      }
+      onConnected={(s) => {
+        setAgent(s);
+        setChanging(false);
+      }}
+      {...(changing ? { onCancel: () => setChanging(false) } : {})}
+    />
+  );
+
   return (
     <main className="ask" aria-label="Ask">
       <div className="ask-col">
@@ -105,7 +181,11 @@ export function AskView({ scan, ix, route, navigate }: Props) {
               type="text"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="What is affected if I change…"
+              placeholder={
+                ready
+                  ? "How does sign-in work? What should I build next?"
+                  : "What is affected if I change…"
+              }
               autoComplete="off"
               maxLength={500}
             />
@@ -116,20 +196,31 @@ export function AskView({ scan, ix, route, navigate }: Props) {
         </form>
 
         {state.status === "idle" && (
-          <Suggestions questions={questions} onAsk={ask} lead="Questions these docs can answer" />
+          <Suggestions
+            questions={questions}
+            onAsk={ask}
+            lead={
+              ready ? "Ask anything, or start with one of these" : "Questions these docs can answer"
+            }
+          />
         )}
-        {state.status === "loading" && <p className="ask-status">Reading the docs…</p>}
-        {state.status === "error" && (
+        {state.status === "idle" && !asked && connect}
+        {run && <AgentAnswer run={run} onOpen={open} onChange={() => setChanging(true)} />}
+        {asked && changing && connect}
+        {!run && state.status === "loading" && <p className="ask-status">Reading the docs…</p>}
+        {!run && state.status === "error" && (
           <p className="ask-status" role="alert">
             Couldn't get an answer. {state.message}
           </p>
         )}
-        {result && "error" in result && (
+        {!run && result && "error" in result && (
           <div className="ask-unread" role="status">
             <p>{result.error}</p>
-            <Suggestions questions={result.suggestions} onAsk={ask} lead="Try one of these" />
+            {connect}
+            <Suggestions questions={result.suggestions} onAsk={ask} lead="Or try one of these" />
           </div>
         )}
+        {answer && run && <h2 className="ask-model-head">From the project model</h2>}
         {answer && (
           <AnswerBody
             key={answer.question}
@@ -141,6 +232,7 @@ export function AskView({ scan, ix, route, navigate }: Props) {
             onOpen={open}
           />
         )}
+        {answer && !run && connect}
       </div>
     </main>
   );

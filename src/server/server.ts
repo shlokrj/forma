@@ -5,6 +5,21 @@ import type { AddressInfo } from "node:net";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { runAgent, type ChatFn, type Turn } from "../agent/agent.js";
+import {
+  configFrom,
+  defaultConfigPath,
+  listModels,
+  pickModel,
+  PROVIDERS,
+  readSaved,
+  resolveConfig,
+  writeSaved,
+  type ConfigSource,
+  type ModelConfig,
+  type ProviderId,
+  type SavedConfig,
+} from "../agent/provider.js";
 import { ask, contextOf, suggest, type AskResult, type QueryContext } from "../query/index.js";
 import { scan, type ScanOptions, type ScanResult, type ScannedDoc } from "../scan.js";
 import { watchSource, type WatchOptions } from "./watch.js";
@@ -35,6 +50,18 @@ export interface QuestionsPayload {
 }
 
 export type { AskResult };
+export type { AgentEvent } from "../agent/agent.js";
+
+/** GET /api/agent: whether questions can go to a language model, and which. */
+export interface AgentStatus {
+  ready: boolean;
+  provider?: string;
+  model?: string;
+  source?: ConfigSource;
+  /** Why it is not ready, when a provider is set up but does not answer. */
+  error?: string;
+  providers: { id: ProviderId; label: string; keyUrl?: string; note: string; needsKey: boolean }[];
+}
 
 /** Questions longer than this are refused. */
 const MAX_QUESTION = 500;
@@ -59,6 +86,15 @@ export interface ServeOptions {
   host?: string;
   /** Scan again when files change (or a GitHub branch gets a commit). Default true. */
   watch?: boolean | WatchOptions;
+  /** Where the agent's model comes from. Tests swap these out. */
+  agent?: {
+    /** File a key saved from the page is kept in; null to keep it in memory only. */
+    configPath?: string | null;
+    env?: Record<string, string | undefined>;
+    /** Look for Ollama on this computer. Default true. */
+    probeLocal?: boolean;
+    chat?: ChatFn;
+  };
 }
 
 export interface RunningServer {
@@ -125,6 +161,24 @@ async function removeClone(result: ScanResult) {
 
 /** Longest folder path or GitHub link POST /api/open accepts. */
 const MAX_INPUT = 500;
+
+/**
+ * Requests that change what the server reads or sends out come from this app only: a JSON body
+ * cannot be sent cross-site without a preflight this server never answers, and a foreign Origin is
+ * refused outright. Answers the request and returns false when it is refused.
+ */
+function fromThisApp(req: IncomingMessage, res: ServerResponse): boolean {
+  const origin = req.headers.origin;
+  if (origin && new URL(origin).host !== req.headers.host) {
+    sendJson(res, 403, { error: "Only Forma itself can do this." });
+    return false;
+  }
+  if (!req.headers["content-type"]?.startsWith("application/json")) {
+    sendJson(res, 415, { error: "Send JSON." });
+    return false;
+  }
+  return true;
+}
 
 /** Read a small JSON body; anything else is refused. */
 async function readJson(req: IncomingMessage, limit = 4096): Promise<unknown> {
@@ -241,6 +295,103 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
     return run;
   };
 
+  // The agent's model: resolved on first use, again after setup. Model lists are asked for once.
+  const agentOpts = options.agent ?? {};
+  const configPath =
+    agentOpts.configPath === undefined ? defaultConfigPath() : agentOpts.configPath;
+  let saved: SavedConfig | null | undefined;
+  let resolved: Promise<{
+    config: (ModelConfig & { model: string }) | null;
+    source?: ConfigSource;
+    error?: string;
+  }> | null = null;
+
+  const withModel = async (cfg: ModelConfig): Promise<ModelConfig & { model: string }> => {
+    if (cfg.model) return { ...cfg, model: cfg.model };
+    const models = await listModels(cfg);
+    const model = pickModel(cfg.provider, models);
+    if (!model) throw new Error(`${cfg.label} offers no model that can answer questions.`);
+    return { ...cfg, model };
+  };
+
+  const agentModel = () =>
+    (resolved ??= (async () => {
+      if (saved === undefined) saved = await readSaved(configPath);
+      const found = await resolveConfig({
+        saved,
+        env: agentOpts.env ?? process.env,
+        probeLocal: agentOpts.probeLocal ?? true,
+      });
+      if (!found) return { config: null };
+      try {
+        return { config: await withModel(found.config), source: found.source };
+      } catch (err) {
+        // Try again next time: the provider may be back, or the key fixed.
+        resolved = null;
+        return {
+          config: null,
+          source: found.source,
+          error: err instanceof Error ? err.message : String(err),
+        };
+      }
+    })());
+
+  const agentStatus = async (): Promise<AgentStatus> => {
+    const m = await agentModel();
+    return {
+      ready: Boolean(m.config),
+      ...(m.config ? { provider: m.config.label, model: m.config.model } : {}),
+      ...(m.source ? { source: m.source } : {}),
+      ...(m.error ? { error: m.error } : {}),
+      providers: Object.values(PROVIDERS).map((p) => ({
+        id: p.id,
+        label: p.label,
+        ...(p.keyUrl ? { keyUrl: p.keyUrl } : {}),
+        note: p.note,
+        needsKey: Boolean(p.env),
+      })),
+    };
+  };
+
+  /** Check a provider answers with this key before keeping it. `provider: null` forgets it. */
+  const setUpAgent = async (body: {
+    provider?: unknown;
+    apiKey?: unknown;
+    model?: unknown;
+    baseUrl?: unknown;
+  }) => {
+    const text = (v: unknown, max: number) =>
+      typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined;
+    if (body.provider === null) {
+      saved = null;
+      if (configPath) await writeSaved(configPath, null);
+      resolved = null;
+      return;
+    }
+    const provider = text(body.provider, 20) as ProviderId | undefined;
+    if (!provider || !(provider in PROVIDERS)) throw new Error("Pick a provider.");
+    const apiKey = text(body.apiKey, 400);
+    const model = text(body.model, 200);
+    const next: SavedConfig = {
+      provider,
+      ...(apiKey ? { apiKey } : {}),
+      ...(model ? { model } : {}),
+    };
+    const cfg = configFrom(next);
+    if (!cfg)
+      throw new Error(`${PROVIDERS[provider as keyof typeof PROVIDERS].label} needs a key.`);
+    const ready = await withModel(cfg).catch((err: Error) => {
+      throw new Error(
+        provider === "ollama" && /fetch failed|ECONNREFUSED/.test(err.message)
+          ? "Ollama isn't running. Install it from ollama.com, run `ollama pull qwen3`, then try again."
+          : err.message,
+      );
+    });
+    saved = next;
+    if (configPath) await writeSaved(configPath, next);
+    resolved = Promise.resolve({ config: ready, source: "saved" as const });
+  };
+
   async function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string) {
     if (!webDir) {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
@@ -282,16 +433,26 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         }
         return sendJson(res, 200, payload);
       }
+      if (pathname === "/api/agent" && req.method === "GET") {
+        return sendJson(res, 200, await agentStatus());
+      }
+      if (pathname === "/api/agent/setup" && req.method === "POST") {
+        if (!fromThisApp(req, res)) return;
+        let body: { provider?: unknown; apiKey?: unknown; model?: unknown; baseUrl?: unknown };
+        try {
+          body = (await readJson(req)) as typeof body;
+        } catch {
+          return sendJson(res, 400, { error: "Send the provider as JSON." });
+        }
+        try {
+          await setUpAgent(body);
+        } catch (err) {
+          return sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+        }
+        return sendJson(res, 200, await agentStatus());
+      }
       if (pathname === "/api/open" && req.method === "POST") {
-        // Only this app may open projects: a JSON body cannot be sent cross-site without a
-        // preflight this server never answers, and a foreign Origin is refused outright.
-        const origin = req.headers.origin;
-        if (origin && new URL(origin).host !== req.headers.host) {
-          return sendJson(res, 403, { error: "Projects can only be opened from Forma itself." });
-        }
-        if (!req.headers["content-type"]?.startsWith("application/json")) {
-          return sendJson(res, 415, { error: "Send the project as JSON." });
-        }
+        if (!fromThisApp(req, res)) return;
         let next = "";
         try {
           const body = (await readJson(req)) as { input?: unknown };
@@ -339,6 +500,60 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
           });
         }
         return sendJson(res, 200, ask(queryContext(), q) satisfies AskResult);
+      }
+      if (pathname === "/api/agent/ask" && req.method === "POST") {
+        if (!fromThisApp(req, res)) return;
+        let question = "";
+        let history: Turn[] = [];
+        try {
+          const body = (await readJson(req, 64 * 1024)) as {
+            question?: unknown;
+            history?: unknown;
+          };
+          question = typeof body.question === "string" ? body.question.trim() : "";
+          if (Array.isArray(body.history)) {
+            history = body.history
+              .filter(
+                (t): t is Turn => typeof t?.question === "string" && typeof t?.answer === "string",
+              )
+              .map((t) => ({ question: t.question.slice(0, MAX_QUESTION), answer: t.answer }));
+          }
+        } catch {
+          return sendJson(res, 400, { error: 'Send the question as JSON: {"question": "…"}.' });
+        }
+        if (!question) return sendJson(res, 400, { error: "Ask a question." });
+        if (question.length > MAX_QUESTION) {
+          return sendJson(res, 413, {
+            error: `Questions can be up to ${MAX_QUESTION} characters.`,
+          });
+        }
+        const model = await agentModel();
+        if (!model.config) {
+          return sendJson(res, 409, {
+            error: model.error ?? "Connect a model to get answers in words.",
+            code: "no-model",
+          });
+        }
+        // One JSON event a line, sent as the agent works.
+        res.writeHead(200, {
+          "content-type": "application/x-ndjson; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        const stop = new AbortController();
+        res.on("close", () => stop.abort());
+        for await (const event of runAgent({
+          question,
+          history,
+          tools: { scan: current!, cx: queryContext() },
+          config: model.config,
+          ...(options.agent?.chat ? { chat: options.agent.chat } : {}),
+          signal: stop.signal,
+        })) {
+          if (stop.signal.aborted) break;
+          res.write(JSON.stringify(event) + "\n");
+        }
+        res.end();
+        return;
       }
       if (pathname === "/api/questions" && req.method === "GET") {
         return sendJson(res, 200, {

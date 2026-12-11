@@ -4703,6 +4703,111 @@ code {
   aspect-ratio: 1;
 }
 
+/* The agent's answer: what it looked up, one line a step as they happen, then the answer. */
+.agent {
+  margin-top: 28px;
+  animation: view-in 400ms var(--ease) backwards;
+}
+.agent-steps {
+  position: relative;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  color: var(--muted);
+}
+.agent-steps li {
+  position: relative;
+  padding: 3px 0 3px 22px;
+  animation: step-in 320ms var(--ease) backwards;
+}
+.agent-steps li::before {
+  content: "";
+  position: absolute;
+  top: 11px;
+  left: 4px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--rule-strong);
+}
+.agent-steps li + li::after {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: 7px;
+  width: 1px;
+  height: 14px;
+  background: var(--rule);
+}
+.agent-steps li.is-now {
+  color: var(--ink-2);
+}
+.agent-steps li.is-now::before {
+  background: var(--accent);
+  animation: step-pulse 1200ms var(--ease) infinite;
+}
+.agent.is-done .agent-steps {
+  margin-bottom: 16px;
+}
+@keyframes step-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes step-pulse {
+  50% {
+    box-shadow: 0 0 0 5px rgba(238, 125, 82, 0.18);
+  }
+}
+.agent-text {
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--ink);
+  animation: view-in 500ms var(--ease) backwards;
+}
+.agent-text > :first-child {
+  margin-top: 0;
+}
+.agent-text p,
+.agent-text ul,
+.agent-text ol {
+  margin: 0 0 12px;
+}
+.agent-text ul,
+.agent-text ol {
+  padding-left: 22px;
+}
+.agent-text li + li {
+  margin-top: 4px;
+}
+.agent-text code {
+  font-family: var(--mono);
+  font-size: 0.88em;
+  padding: 1px 5px;
+  border-radius: 6px;
+  background: var(--wash);
+}
+.agent-text .source-link {
+  margin: 0 2px;
+  vertical-align: 1px;
+}
+.agent-h {
+  font-weight: 600;
+}
+.agent-error {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #fff1ec;
+  color: var(--accent-ink);
+}
+.agent-by {
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
 .link-btn {
   padding: 0;
   border: 0;
@@ -4717,6 +4822,145 @@ code {
 .link-btn:hover {
   color: var(--ink);
   text-decoration-color: currentColor;
+}
+.ask-model-head {
+  margin: 40px 0 0;
+  padding-top: 24px;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+/* Connecting a model: four providers, a key, one button. */
+.connect {
+  margin-top: 28px;
+  padding: 24px;
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  background: var(--card);
+  box-shadow: var(--shadow-md);
+  animation: view-in 500ms var(--ease) backwards;
+}
+.ask-unread .connect {
+  margin: 20px 0 8px;
+}
+.connect h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.connect-lede {
+  max-width: 36rem;
+  margin: 6px 0 20px;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+.connect-providers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.connect-provider {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--paper);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 150ms var(--ease),
+    background-color 150ms var(--ease),
+    box-shadow 150ms var(--ease);
+}
+.connect-provider:hover {
+  border-color: var(--rule-strong);
+}
+.connect-provider.is-on {
+  border-color: var(--accent);
+  background: #fff6f0;
+  box-shadow: 0 0 0 3px rgba(238, 125, 82, 0.14);
+}
+.connect-provider-name {
+  font-weight: 600;
+}
+.connect-provider-note {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.connect-row {
+  display: flex;
+  gap: 8px;
+}
+.connect-input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--pill);
+  background: var(--paper);
+  font-family: var(--mono);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 150ms var(--ease);
+}
+.connect-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(238, 125, 82, 0.14);
+}
+.connect-row .btn {
+  height: 44px;
+  padding: 0 22px;
+}
+.connect-hint {
+  margin: 10px 4px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.connect-hint a {
+  color: var(--ink-2);
+}
+.connect-hint code {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.connect-error {
+  margin: 12px 4px 0;
+  font-size: 14px;
+  color: var(--danger);
+}
+.connect-cancel {
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .connect {
+    padding: 20px;
+  }
+  .connect-providers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent,
+  .agent-text,
+  .agent-steps li,
+  .connect {
+    animation: none;
+  }
+  .agent-steps li.is-now::before {
+    animation: none;
+  }
 }
 
 .home-source-row {
