@@ -48,7 +48,7 @@ export function App() {
           withTransition(() => {
             setScan(next);
             setNoProject(false);
-          });
+          }, "arrive");
         }}
       />
     );

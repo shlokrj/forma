@@ -5488,6 +5488,35 @@ body.is-resizing {
   animation-duration: 640ms;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
+::view-transition-old(forma-mark),
+::view-transition-new(forma-mark) {
+  animation-duration: 640ms;
+}
+/*
+ * Arriving in the project: the reading screen steps back and blurs away while the mark flies to
+ * the bar; the project fades in behind it a beat later, its own parts rising as they always do.
+ */
+.vt-arrive::view-transition-group(forma-mark) {
+  animation-duration: 760ms;
+}
+.vt-arrive::view-transition-old(root) {
+  animation: arrive-out 280ms var(--ease) both;
+}
+.vt-arrive::view-transition-new(root) {
+  animation: arrive-in 520ms var(--ease) 140ms both;
+}
+@keyframes arrive-out {
+  to {
+    opacity: 0;
+    transform: scale(0.985);
+    filter: blur(6px);
+  }
+}
+@keyframes arrive-in {
+  from {
+    opacity: 0;
+  }
+}
 /* While reading, the seconds counter hangs below the text, so the text above it stays put. */
 .welcome.is-busy .open-busy {
   position: relative;
