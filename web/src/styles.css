@@ -2555,10 +2555,16 @@ code {
   }
   .entity-list {
     width: auto;
-    max-height: 32vh;
+    max-height: calc(30vh + var(--chrome));
     border-right: 0;
     border-bottom: 1px solid var(--rule);
   }
+  /* The list sits under the bar; the detail below it needs no room of its own. */
+  .split > .entity-list ~ .entity-main::before,
+  .split > .entity-list ~ * .entity-main::before {
+    height: 0;
+  }
+
   .ws,
   .tl,
   .checks {
