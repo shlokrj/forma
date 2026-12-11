@@ -477,6 +477,10 @@ code {
 .react-flow__edge.is-dim {
   opacity: 0.25;
 }
+/* A big map: arrows stay faint until a part is hovered or picked, then its own show in full. */
+.canvas.is-dense .react-flow__edge:not(.is-lit, .is-up, .is-flow) {
+  opacity: 0.16;
+}
 
 .edge-count {
   position: absolute;

@@ -414,15 +414,21 @@ export function layoutFocus(uses: Neighbour[], used: Neighbour[], narrow: boolea
 
 /** The part with the most connections: where a reader of the architecture would start. */
 function hubOf(graph: ReturnType<typeof architectureGraph>): string | null {
-  const degree = new Map<string, number>();
+  const ins = new Map<string, number>();
+  const outs = new Map<string, number>();
   for (const r of graph.relations) {
-    degree.set(r.source, (degree.get(r.source) ?? 0) + 1);
-    degree.set(r.target, (degree.get(r.target) ?? 0) + 1);
+    outs.set(r.source, (outs.get(r.source) ?? 0) + 1);
+    ins.set(r.target, (ins.get(r.target) ?? 0) + 1);
   }
   const ranked = graph.entities
-    .filter((e) => degree.has(e.id))
-    // A component makes a better centre than a feature or a decision.
-    .map((e) => ({ e, score: (degree.get(e.id) ?? 0) + (e.type === "component" ? 0.5 : 0) }))
+    .filter((e) => ins.has(e.id) || outs.has(e.id))
+    .map((e) => {
+      const i = ins.get(e.id) ?? 0;
+      const o = outs.get(e.id) ?? 0;
+      // A part with arrows both ways shows the most of the flow; a component beats a feature
+      // or a decision.
+      return { e, score: i + o + 2 * Math.min(i, o) + (e.type === "component" ? 0.5 : 0) };
+    })
     .sort((a, b) => b.score - a.score);
   return ranked[0]?.e.id ?? null;
 }
@@ -600,14 +606,16 @@ function MiniMap({ ix, onOpen }: { ix: ModelIndex; onOpen: (id: string) => void 
           {card(focus, layout.mid.x, layout.mid.y, true)}
           {layout.groups.map((g) => (
             <g key={g.dir}>
-              <text
-                className="home-map-side"
-                x={g.labelAt.x}
-                y={g.labelAt.y}
-                textAnchor={g.labelAt.anchor}
-              >
-                {g.label}
-              </text>
+              {g.cards.length > 0 && (
+                <text
+                  className="home-map-side"
+                  x={g.labelAt.x}
+                  y={g.labelAt.y}
+                  textAnchor={g.labelAt.anchor}
+                >
+                  {g.label}
+                </text>
+              )}
               {g.cards.map((n) => card(n.entity, n.x, n.y, false))}
               {g.more && (
                 <text

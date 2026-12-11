@@ -6,6 +6,7 @@ import {
   ReactFlow,
   useReactFlow,
   type EdgeTypes,
+  type FitViewOptions,
   type NodeTypes,
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -41,6 +42,19 @@ interface Props {
   submitNonce: number;
   onMatchCount: (n: number | null) => void;
 }
+
+/**
+ * The first view of the map: all of it if it fits at a size the cards can be read, otherwise
+ * its middle at that size, to pan from. Zooming out further is the reader's choice.
+ */
+/** Past this many arrows, they are drawn faintly until a part is hovered or picked. */
+const DENSE = 40;
+
+const OVERVIEW_FIT: FitViewOptions = {
+  padding: { top: "112px", right: "48px", bottom: "88px", left: "48px" },
+  maxZoom: 1,
+  minZoom: 0.7,
+};
 
 export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMatchCount }: Props) {
   const rf = useReactFlow();
@@ -113,11 +127,7 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
 
   const endTour = useCallback(() => {
     setStepIx(null);
-    void rf.fitView({
-      padding: { top: "112px", right: "48px", bottom: "88px", left: "48px" },
-      maxZoom: 1,
-      duration: reduceMotion() ? 0 : 600,
-    });
+    void rf.fitView({ ...OVERVIEW_FIT, duration: reduceMotion() ? 0 : 600 });
   }, [rf]);
 
   // Impact of the hovered or selected entity: what would change with it, and what it relies on.
@@ -222,6 +232,7 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
           className: cx(
             lit && "is-lit",
             lit && focus === selected && "is-spread",
+            upstream && "is-up",
             reach !== null && !lit && !upstream && "is-dim",
           ),
           data: { ...e.data!, step: lit ? (reach!.step.get(e.source) ?? 1) : undefined },
@@ -291,7 +302,10 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
   }
 
   return (
-    <main className="canvas" aria-label="Architecture">
+    <main
+      className={cx("canvas", layout.edges.length > DENSE && "is-dense")}
+      aria-label="Architecture"
+    >
       {modeSwitch}
       <ReactFlow
         nodes={nodes}
@@ -305,10 +319,7 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
         nodesConnectable={false}
         elementsSelectable={false}
         fitView
-        fitViewOptions={{
-          padding: { top: "112px", right: "48px", bottom: "88px", left: "48px" },
-          maxZoom: 1,
-        }}
+        fitViewOptions={OVERVIEW_FIT}
         onInit={() => {
           if (selected) requestAnimationFrame(() => frame(selected));
         }}
