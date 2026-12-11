@@ -70,6 +70,37 @@ export function ChecksView({ scan, ix, route, navigate, query, step, onMatchCoun
     );
   }
 
+  // Nothing to look at: one calm page, saying where the matches to code can be seen instead.
+  if (alerts === 0 && !q) {
+    const hasFeatures = ix.model.entities.some((e) => e.type === "feature");
+    return (
+      <main className="view-empty">
+        <h1>Nothing disagrees</h1>
+        <p>
+          Forma compared the values the docs state and the files they name with each other and with
+          the code, and found nothing that disagrees.
+        </p>
+        {evidenceCount > 0 && (
+          <>
+            <p>
+              {evidenceCount} {hasFeatures ? "requirements and tasks" : "tasks"} were matched to
+              code by their words. Pick one to see the files that match it.
+            </p>
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                navigate({ view: hasFeatures ? "features" : "timeline", entity: null })
+              }
+            >
+              {hasFeatures ? "See them in Features" : "See them in the timeline"}
+            </button>
+          </>
+        )}
+      </main>
+    );
+  }
+
   return (
     <div className="split">
       <nav className="entity-list" aria-label="Checks">
@@ -100,8 +131,8 @@ export function ChecksView({ scan, ix, route, navigate, query, step, onMatchCoun
         </ul>
         {evidenceCount > 0 && (
           <p className="entity-list-note">
-            {evidenceCount} requirements and tasks were matched to code by their words. Their marks
-            are in the feature workspace.
+            {evidenceCount} requirements and tasks were matched to code by their words. Pick one in
+            Features or the timeline to see the files that match it.
           </p>
         )}
       </nav>
