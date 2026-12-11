@@ -136,6 +136,7 @@ The system picks a default view for each entity or document type. Users can swit
 **Built:** seven views share one URL scheme (`#/view?entity=&doc=&line=`):
 
 - **Feature tour** (`featureTour.ts`, in `FeaturesView.tsx`): stops built from the feature workspace and the findings, each naming the part of the page it is about (`data-tour` on the header, requirements, rail groups, tasks and log); the page scrolls that part into view, rings it and dims the rest, with `TourCard` as the caption.
+- **Timeline tour** (`timelineTour.ts`, in `TimelineView.tsx`): stops built from `timeline(ix)`, each naming the milestones (`data-tour` is the milestone id) or the log it is about; the same scroll and dimming as the feature tour, without the ring, which the sideways-scrolling roadmap track would clip.
 - **Home** (`HomeView.tsx`, the default): what the docs describe in one sentence with the project's own counts, one part of the architecture at a readable size (`layoutFocus`: the most connected part in the middle, what uses it and what it uses on either side, at most five a side, stacked on a phone; clicking a neighbour moves to it; with no architecture, the doc kinds and their counts instead), a picker for the other views with figures for each, questions to try from `/api/questions`. "Take the tour" opens `#/architecture?tour=1`, which starts the tour and drops the flag.
 - **Docs:** the doc map.
 - **Features:** the feature workspace, with UI component sketches drawn from design-system or spec bullets and themed by design tokens.

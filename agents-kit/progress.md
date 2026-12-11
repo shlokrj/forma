@@ -4,12 +4,13 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 6: explain the project**, in progress: the architecture tour, changes that spread step by step, the home page, layers, what to do next and opening projects from the app are done. Next: tours of a feature and of the timeline. Phases 0–5 are done; bidirectional sync moved to phase 7, after this.
+**Phase 6: explain the project**, in progress: the architecture tour, changes that spread step by step, the home page, layers, what to do next and opening projects from the app and tours of a feature and of the timeline are done. Next: transitions between views that keep your place. Phases 0–5 are done; bidirectional sync moved to phase 7, after this.
 
 ## Log
 
 ### 2026-12-11
 
+- A tour of the timeline: "Walk me through it" by the roadmap goes through where the plan stands (milestones, tasks ticked, the latest log entry), what is done, the milestone being worked on and what is left in it, what comes after, and the newest progress entry, quoted. Each stop dims the rest of the timeline and cites the roadmap lines. Long task names are cut to their first clause, so "Left: Tours of a feature and Transitions between views that keep your place" stays readable.
 - A tour of each feature: "Walk me through it" on a feature's page goes through what it is, what it has to do, where the code builds it (the files the checks matched each requirement to), where the docs and the code disagree, what it looks like, what it relies on, where it is on the plan and the latest progress. Each stop scrolls its part of the page into view and rings it, dims the rest, cites the lines it comes from, and leaves out what the docs don't say. The caption moves left when the stop is in the right-hand rail. Arrow keys and Escape work as in the architecture tour.
 - Step numbers drawn into names ("② Unity Catalog volume") are dropped, from diagram labels and headings alike.
 - A GitHub commit link (`/commit/<sha>`, a short id too) reads the repo as it was at that commit, labelled "commit 9da2d20" and never polled (decision 018). Before, it read the latest version. When a repo's docs were removed, Forma finds the commit that removed them and offers the one before: the no-docs screen says what removed them and opens it, and the home page mentions it when the earlier version had at least five docs more. On shlokrj/surg-f, it found 35 docs at 9da2d20 before "chore: remove internal notes", in about 5 seconds. The home heading uses the repo's name without its owner and doesn't break a line at a hyphen.

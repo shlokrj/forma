@@ -5141,23 +5141,30 @@ code {
 .ws-tour {
   margin-top: 16px;
 }
+.tl-tour {
+  margin-left: auto;
+}
 .feature-tour.is-left {
   right: auto;
   left: 24px;
 }
-.ws.is-touring [data-tour] {
+.is-touring [data-tour] {
   transition:
     opacity 300ms var(--ease),
     box-shadow 300ms var(--ease);
 }
-.ws.is-touring [data-tour]:not(.is-tour-focus) {
+.is-touring [data-tour]:not(.is-tour-focus) {
   opacity: 0.38;
 }
-.ws.is-touring .is-tour-focus {
+.is-touring .is-tour-focus {
   border-radius: 14px;
   box-shadow:
     0 0 0 2px var(--card),
     0 0 0 4px var(--highlighter);
+}
+/* The roadmap track scrolls sideways and would clip a ring: dimming the rest says enough. */
+.tl.is-touring .is-tour-focus {
+  box-shadow: none;
 }
 @media (max-width: 760px) {
   .feature-tour {
@@ -5172,7 +5179,7 @@ code {
   .feature-tour {
     animation: none;
   }
-  .ws.is-touring [data-tour] {
+  .is-touring [data-tour] {
     transition: none;
   }
 }

@@ -1,6 +1,6 @@
 import type { ScanPayload } from "../api";
 import { NextSteps } from "./NextSteps";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Entity } from "../api";
 import { ENTITY_SWATCH, swatchFill } from "../kinds";
 import { displayName, entityRoute, timeline, type ModelIndex } from "../model";
@@ -9,6 +9,8 @@ import { cx, reduceMotion } from "./DocMapView";
 import { EntityDetails } from "./EntityDetails";
 import { SourceLink } from "./SourceLink";
 import { ProgressBar, StatusBadge } from "./StatusBadge";
+import { LOG_STOP, timelineTour } from "../timelineTour";
+import { TourCard } from "./TourCard";
 
 interface Props {
   scan: ScanPayload;
@@ -79,6 +81,28 @@ export function TimelineView({
     });
   }, [selectedEntity]);
 
+  // The tour of the plan: each stop scrolls its milestones or the log into view and lights them.
+  const tour = useMemo(() => timelineTour(t), [t]);
+  const [stepIx, setStepIx] = useState<number | null>(null);
+  useEffect(() => setStepIx(null), [t]);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    root.querySelectorAll(".is-tour-focus").forEach((el) => el.classList.remove("is-tour-focus"));
+    const step = stepIx === null ? null : tour[stepIx];
+    if (!step) return;
+    const targets = step.focus.flatMap((f) => [
+      ...root.querySelectorAll(`[data-tour="${CSS.escape(f)}"]`),
+    ]);
+    targets.forEach((el) => el.classList.add("is-tour-focus"));
+    targets[0]?.scrollIntoView({ block: "center", behavior: reduceMotion() ? "auto" : "smooth" });
+  }, [stepIx, tour]);
+  const tourButton = tour.length > 1 && stepIx === null && (
+    <button type="button" className="btn btn-ink tl-tour" onClick={() => setStepIx(0)}>
+      Walk me through it
+    </button>
+  );
+
   const openSource = (doc: string, line: number) => navigate({ doc, line });
   const select = (id: string) => navigate({ entity: id }, { replace: true });
   const openEntity = (e: Entity) => {
@@ -108,9 +132,13 @@ export function TimelineView({
 
   return (
     <div className="split timeline-split">
-      <main className="tl" ref={rootRef} aria-label="Timeline">
+      <main
+        className={cx("tl", stepIx !== null && "is-touring")}
+        ref={rootRef}
+        aria-label="Timeline"
+      >
         <NextSteps scan={scan} ix={ix} navigate={navigate} />
-        {roadmaps.map(([path, milestones]) => (
+        {roadmaps.map(([path, milestones], ri) => (
           <section key={path} className="tl-section" aria-label={`Roadmap in ${path}`}>
             <header className="tl-head">
               <h1>Roadmap</h1>
@@ -121,6 +149,7 @@ export function TimelineView({
               >
                 {path}
               </button>
+              {ri === 0 && tourButton}
             </header>
             <ol className="tl-track">
               {milestones.map(({ milestone: m, tasks }) => (
@@ -128,6 +157,7 @@ export function TimelineView({
                   key={m.id}
                   className={cx("tl-milestone", `tl-${m.status}`, itemClass(m.id))}
                   data-entity={m.id}
+                  data-tour={m.id}
                   style={
                     {
                       "--done": m.progress
@@ -184,10 +214,11 @@ export function TimelineView({
         ))}
 
         {t.events.length > 0 && (
-          <section className="tl-section" aria-labelledby="tl-log">
+          <section className="tl-section" aria-labelledby="tl-log" data-tour={LOG_STOP}>
             <header className="tl-head">
               <h1 id="tl-log">Progress log</h1>
               <span className="muted">Newest first</span>
+              {roadmaps.length === 0 && tourButton}
             </header>
             <ol className="tl-log">
               {t.events.map(({ event, items }) => (
@@ -222,6 +253,19 @@ export function TimelineView({
           </section>
         )}
       </main>
+
+      {stepIx !== null && tour[stepIx] && (
+        <div className="feature-tour">
+          <TourCard
+            steps={tour}
+            index={stepIx}
+            onIndex={setStepIx}
+            onClose={() => setStepIx(null)}
+            onSource={openSource}
+            label="Tour of the timeline"
+          />
+        </div>
+      )}
 
       {selectedEntity && (
         <aside className="tl-details" aria-label="Details">
