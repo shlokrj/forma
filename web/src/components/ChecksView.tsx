@@ -91,8 +91,16 @@ export function ChecksView({ scan, ix, route, navigate, query, onMatchCount }: P
       <main className="entity-main" aria-label="Check results">
         {selected ? (
           <Group key={selected.id} group={selected} ix={ix} onOpen={open} />
+        ) : q ? (
+          <p className="view-empty">No checks match “{query.trim()}”.</p>
         ) : (
-          <p className="view-empty">No checks match.</p>
+          <div className="view-empty">
+            <h1>Nothing disagrees</h1>
+            <p>
+              Forma compared the values the docs state and the files they name with each other and
+              with the code, and found nothing that disagrees.
+            </p>
+          </div>
         )}
       </main>
     </div>

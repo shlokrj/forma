@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-10
 
+- Checks says "Nothing disagrees" when there is nothing to report, instead of "No checks match", and names the search when one finds nothing.
 - A part drawn only in a diagram is described by the line that defines it elsewhere in its doc, such as a table row ("Verification: `src/verify/` …"). A quoted line that ends in a colon brings the first items of its list along, and decision records' fields read as sentences ("Context: …").
 - Test fixture folders (`fixtures`, `__fixtures__`, `testdata`) are no longer read as the project's docs or code (decision 017). On forma itself the two false discrepancies between sample docs are gone.
 - "What should I build next?" reads the roadmap: the first milestone with tasks left, how many are left, and those tasks, cited. "What's left?" still lists the requirements not built. The reader prefers the project's own docs to the sample projects in tests and examples, and no longer quotes a Mermaid diagram as a part's own words.
