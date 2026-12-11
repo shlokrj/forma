@@ -39,7 +39,7 @@ flowchart LR
 
 - Inputs: a public or private GitHub repo URL, or a local folder path.
 - Collects all `*.md` / `*.mdx` files, plus known agent files (`AGENTS.md`, `CLAUDE.md`, `.cursor/rules/*`, `.github/copilot-instructions.md`).
-- Respects `.gitignore` and skips `node_modules`, vendored folders, and similar.
+- Respects `.gitignore` and skips `node_modules`, vendored folders, test fixtures (decision 017), and similar.
 - Keeps file paths and git metadata (last modified, author, commit) for provenance and freshness.
 
 ### 2. Markdown parsing

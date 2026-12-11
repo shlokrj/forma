@@ -22,6 +22,10 @@ export const DEFAULT_IGNORED_DIRS = [
   "venv",
   "__pycache__",
   "target",
+  // Sample projects for tests: their docs describe something other than this project.
+  "fixtures",
+  "__fixtures__",
+  "testdata",
 ];
 
 const MARKDOWN_EXTENSIONS = new Set([".md", ".mdx", ".markdown"]);

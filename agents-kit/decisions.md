@@ -167,3 +167,11 @@ Template:
 - decision: With no model, a built-in reader answers through the same endpoint and the same events, so the page looks the same. It is retrieval, not generation: it sorts the question by rules, answers what the query engine can, ranks doc sections with BM25 over verification's concepts, and quotes the best lines with citations. A model stays an option, offered as a link under the answer.
 - later: the card to connect a model was removed; it read as an upsell. A model is only picked up from the environment or a running Ollama, and the page never asks for one.
 - consequences: Every question gets an answer at once, offline and free, and every sentence in it is the docs' own, so it is right about what the docs say even when it misses what was asked. It does not reason across sections or explain in its own words; that is what connecting a model adds. Ranking is tested on the fixtures, and phrasing it does not know falls back to "the docs don't mention that" with names to ask about.
+
+## 017: test fixtures are not the project's docs
+
+- date: 2026-12-10
+- status: accepted
+- context: Opening forma on itself showed two "discrepancies", both between sample docs in `test/fixtures/medium`, and its features, components and roadmap answers mixed in the sample project's. Most repos with tests keep sample inputs under folders like these, and their docs describe a made-up project on purpose.
+- decision: Folders named `fixtures`, `__fixtures__` or `testdata` are skipped by default, like `node_modules`, for both docs and code. The names are matched below the root only, so opening a fixture folder itself still works.
+- consequences: Checks and the model describe the project, not its test inputs. A project that keeps real docs in a folder with one of these names loses them; none we have seen does, and the root can be pointed at that folder. Other sample folders (`examples`, `samples`) still count, since they are often real docs; the reader ranks them lower instead.
