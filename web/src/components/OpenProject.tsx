@@ -25,8 +25,24 @@ export function rememberProject(input: string) {
 
 const isGithub = (s: string) => /^(https?:\/\/)?(www\.)?github\.com\/|^github:/.test(s);
 
-/** The last part of a path or repo, for a short label. */
-const shortName = (s: string) =>
+/**
+ * A short label for a path or repo: the folder's name, or "owner/repo", with "at commit 1a2b3c4"
+ * or "at main" when the link names one.
+ */
+export function shortName(s: string): string {
+  const gh = s.match(
+    /github\.com\/([^/\s]+)\/([^/\s#?]+?)(?:\.git)?(?:\/(commits?|tree|blob)\/([^/\s#?]+))?(?:[/#?].*)?$/,
+  );
+  if (gh) {
+    const [, owner, repo, kind, ref] = gh;
+    if (!ref) return `${owner}/${repo}`;
+    const commit = kind!.startsWith("commit") || /^[0-9a-f]{7,40}$/i.test(ref);
+    return `${owner}/${repo} at ${commit ? `commit ${ref.slice(0, 7)}` : ref}`;
+  }
+  return plainName(s);
+}
+
+const plainName = (s: string) =>
   s
     .replace(/[#?].*$/, "")
     .replace(/\/+$/, "")
@@ -88,12 +104,13 @@ export function OpenForm({ onOpened, autoFocus }: FormProps) {
           <LogoMark size={56} />
         </span>
         <p className="open-busy-title">
-          {isGithub(busy) ? "Cloning and reading" : "Reading"} {shortName(busy)}
+          {isGithub(busy) ? "Downloading and reading" : "Reading"} {shortName(busy)}
         </p>
         <p className="open-busy-note">
           Forma reads every Markdown file, draws what they describe and checks it against the code.
           {isGithub(busy) && " A big repo can take a minute."}
         </p>
+        <Elapsed github={isGithub(busy)} />
       </div>
     );
   }
@@ -236,5 +253,24 @@ export function OpenDialog({
         </div>
       )}
     </dialog>
+  );
+}
+
+/** Seconds since opening began, from 3 s on, and why a long wait is not a stuck one. */
+function Elapsed({ github }: { github: boolean }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const t = window.setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => window.clearInterval(t);
+  }, []);
+  if (seconds < 3) return null;
+  return (
+    <p className="open-busy-elapsed">
+      {seconds} seconds so far.
+      {github &&
+        seconds >= 15 &&
+        " Still downloading from GitHub: how long that takes depends on the connection."}
+    </p>
   );
 }
