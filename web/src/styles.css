@@ -5101,7 +5101,8 @@ code {
   flex: none;
   color: var(--ink-2);
 }
-@media (max-width: 760px) {
+/* "Open project" folds to its folder icon when the bar has no room for the words. */
+@media (max-width: 1280px) {
   .topbar-open span {
     position: absolute;
     width: 1px;
@@ -5504,5 +5505,43 @@ body.is-resizing {
 @media (prefers-reduced-motion: reduce) {
   .welcome.is-busy .welcome-mark path {
     animation-duration: 2400ms;
+  }
+}
+
+/* When the bar is full, the project name and the search box give way; the buttons never do. */
+.wordmark,
+.tabs,
+.topbar-open,
+.topbar-rescan {
+  flex: none;
+}
+.topbar-search {
+  min-width: 168px;
+}
+.topbar-source {
+  min-width: 96px;
+}
+/* Between a phone and a wide window, the bar tightens: closer items, narrower tabs, the mark alone. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .topbar {
+    gap: 12px;
+  }
+  .topbar .tab {
+    padding: 0 10px;
+  }
+  .wordmark-text {
+    display: none;
+  }
+}
+/* Narrower still, the project's name leaves the bar: the home page and "Open project" show it. */
+@media (min-width: 761px) and (max-width: 960px) {
+  .topbar {
+    gap: 8px;
+  }
+  .topbar-source {
+    display: none;
+  }
+  .topbar-search {
+    min-width: 120px;
   }
 }

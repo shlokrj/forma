@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- The bar fits every width above a phone. Below 1280 px "Open project" folds to its folder icon (named on hover); below 1100 px the bar tightens and shows the mark without the word; below 960 px the project name leaves it. The buttons never shrink: at 1280 px with a long name the reload button had been squeezed to half its width.
 - Features with none found offers the timeline when the docs have a roadmap, instead of ending at how to write a spec.
 - Checks with nothing to look at is one page, not an empty list beside an empty page: it says nothing disagrees, how many tasks or requirements were matched to code, and opens Features or the timeline to see them. The note no longer points at "the feature workspace", a name the app does not use.
 - The search box's hints fit the box: "Find a component", "Find a task or note", "Find a check" instead of hints cut off mid-word.

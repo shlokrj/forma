@@ -178,7 +178,7 @@ export function TopBar({
         onClick={() => onView("home")}
       >
         <LogoMark />
-        forma
+        <span className="wordmark-text">forma</span>
       </button>
       <button
         type="button"
@@ -338,7 +338,12 @@ export function TopBar({
       <span className="topbar-live is-fresh" role="status">
         {liveNote}
       </span>
-      <button type="button" className="btn topbar-open" onClick={onSwitch}>
+      <button
+        type="button"
+        className="btn topbar-open"
+        onClick={onSwitch}
+        title="Open another project"
+      >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
           <path
             d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.6l1.4 1.5h5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7Z"
