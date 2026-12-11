@@ -182,8 +182,7 @@ export function DocMapView({ scan, route, navigate, query, submitNonce, onMatchC
         proOptions={{ hideAttribution: true }}
       >
         {/* Literal colors: React Flow sets them as SVG attributes, where CSS variables don't apply. */}
-        <Background id="minor" variant={BackgroundVariant.Lines} gap={24} color="#e1e6ed" />
-        <Background id="major" variant={BackgroundVariant.Lines} gap={120} color="#d2d9e3" />
+        <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} color="#d6d6cf" />
         <Controls showInteractive={false} position="bottom-right" />
       </ReactFlow>
       <Legend

@@ -1,10 +1,5 @@
-import "@fontsource/ibm-plex-sans/400.css";
-import "@fontsource/ibm-plex-sans/500.css";
-import "@fontsource/ibm-plex-sans/600.css";
-import "@fontsource/ibm-plex-serif/400.css";
-import "@fontsource/ibm-plex-serif/400-italic.css";
-import "@fontsource/ibm-plex-serif/600.css";
-import "@fontsource/ibm-plex-mono/400.css";
+import "@fontsource-variable/figtree";
+import "@fontsource-variable/geist-mono";
 import "@xyflow/react/dist/base.css";
 import "./styles.css";
 import { ReactFlowProvider } from "@xyflow/react";

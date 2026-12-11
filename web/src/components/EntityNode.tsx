@@ -2,7 +2,7 @@ import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { memo } from "react";
 import type { Entity } from "../api";
 import type { ArchFlowNode } from "../archGraph";
-import { ENTITY_COLORS, ENTITY_LABELS } from "../kinds";
+import { ENTITY_LABELS, ENTITY_SWATCH, swatchVars } from "../kinds";
 import { displayName } from "../model";
 
 export type EntityNodeData = ArchFlowNode["data"] & { onOpen?: (id: string) => void };
@@ -25,7 +25,7 @@ function EntityNodeImpl({ id, data }: NodeProps<ArchFlowNode>) {
   const d = data as EntityNodeData;
   const e = d.entity;
   return (
-    <div className="arch-node" style={{ "--kind": ENTITY_COLORS[e.type] } as React.CSSProperties}>
+    <div className="arch-node" style={swatchVars(ENTITY_SWATCH[e.type])}>
       <Handle type="target" position={Position.Left} isConnectable={false} />
       <span className="doc-tab">{ENTITY_LABELS[e.type]}</span>
       <button

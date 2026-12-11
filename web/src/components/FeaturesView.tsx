@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Entity, Finding, ScanPayload } from "../api";
 import { indexFindings, isAlert, lineKey, VERIFY_LABELS, type FindingIndex } from "../checks";
-import { ENTITY_COLORS, ENTITY_LABELS } from "../kinds";
+import { ENTITY_LABELS, ENTITY_SWATCH, swatchFill, swatchVars } from "../kinds";
 import {
   entityRoute,
   featureWorkspace,
@@ -145,10 +145,8 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
       <main className="entity-main" aria-label="Feature">
         {ws ? (
           <article className="ws" key={ws.feature.id}>
-            <header className="ws-head">
-              <span className="ws-tab" style={{ background: ENTITY_COLORS.feature }}>
-                feature
-              </span>
+            <header className="ws-head" style={swatchVars(ENTITY_SWATCH.feature)}>
+              <span className="ws-tab">feature</span>
               <div className="ws-titlerow">
                 <h1>{ws.feature.name}</h1>
                 <StatusBadge status={ws.feature.status} />
@@ -302,7 +300,7 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
                       <button type="button" className="rail-entity" onClick={() => openEntity(d)}>
                         <span
                           className="rail-swatch"
-                          style={{ background: ENTITY_COLORS[d.type] }}
+                          style={{ background: swatchFill(ENTITY_SWATCH[d.type]) }}
                         />
                         {d.name}
                       </button>
@@ -332,7 +330,7 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
                       >
                         <span
                           className="rail-swatch"
-                          style={{ background: ENTITY_COLORS.component }}
+                          style={{ background: swatchFill(ENTITY_SWATCH.component) }}
                         />
                         {component.name}
                       </button>
@@ -358,7 +356,7 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
                     >
                       <span
                         className="rail-swatch"
-                        style={{ background: ENTITY_COLORS.decision }}
+                        style={{ background: swatchFill(ENTITY_SWATCH.decision) }}
                       />
                       {d.name}
                     </button>
@@ -374,7 +372,7 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
                     >
                       <span
                         className="rail-swatch"
-                        style={{ background: ENTITY_COLORS.milestone }}
+                        style={{ background: swatchFill(ENTITY_SWATCH.milestone) }}
                       />
                       <span>{m.name}</span>
                       <StatusBadge status={m.status} />
@@ -392,7 +390,7 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
                       >
                         <span
                           className="rail-swatch"
-                          style={{ background: ENTITY_COLORS[e.type] }}
+                          style={{ background: swatchFill(ENTITY_SWATCH[e.type]) }}
                         />
                         {e.name}
                         <span className="muted"> {ENTITY_LABELS[e.type]}</span>

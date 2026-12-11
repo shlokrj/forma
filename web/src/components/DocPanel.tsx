@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchDoc, type DocPayload, type ScanPayload, type Section } from "../api";
-import { KIND_COLORS, kindLabel } from "../kinds";
+import { KIND_SWATCH, kindLabel, swatchFill, swatchVars } from "../kinds";
 import { sourceLink } from "../links";
 import { findDoc } from "../paths";
 import { Markdown } from "./Markdown";
@@ -161,7 +161,7 @@ export function DocPanel({ scan, docId, line = null, onNavigate, onClose, modelV
 
   return (
     <section className="panel" aria-label={`Document: ${meta.title}`}>
-      <header className="panel-head" style={{ "--kind": KIND_COLORS[kind] } as React.CSSProperties}>
+      <header className="panel-head" style={swatchVars(KIND_SWATCH[kind])}>
         <div className="panel-tabrow">
           <span className="panel-tab">{kindLabel(kind)}</span>
           <button
@@ -311,7 +311,10 @@ function LinkList({
               return (
                 <li key={id}>
                   <button type="button" onClick={() => onNavigate(id)} title={n.path}>
-                    <span className="linklist-swatch" style={{ background: KIND_COLORS[n.kind] }} />
+                    <span
+                      className="linklist-swatch"
+                      style={{ background: swatchFill(KIND_SWATCH[n.kind]) }}
+                    />
                     <span className="linklist-title">{n.title}</span>
                     {count > 1 && <span className="linklist-count">{count}</span>}
                   </button>

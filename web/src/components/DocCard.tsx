@@ -1,6 +1,6 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
 import { memo } from "react";
-import { KIND_COLORS, kindLabel } from "../kinds";
+import { KIND_SWATCH, kindLabel, swatchVars } from "../kinds";
 import type { DocFlowNode } from "../layout";
 
 export type DocCardData = DocFlowNode["data"] & { onOpen?: (id: string) => void };
@@ -9,7 +9,7 @@ function DocCardImpl({ id, data }: NodeProps<DocFlowNode>) {
   const d = data as DocCardData;
   const { total, done } = d.tasks;
   return (
-    <div className="doc-node" style={{ "--kind": KIND_COLORS[d.kind] } as React.CSSProperties}>
+    <div className="doc-node" style={swatchVars(KIND_SWATCH[d.kind])}>
       <Handle type="target" position={Position.Left} isConnectable={false} />
       <span className="doc-tab">{kindLabel(d.kind)}</span>
       <button

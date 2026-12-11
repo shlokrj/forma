@@ -1,5 +1,5 @@
 import type { DocKind } from "../api";
-import { KIND_COLORS, KIND_ORDER, kindLabel } from "../kinds";
+import { KIND_ORDER, KIND_SWATCH, kindLabel, swatchFill } from "../kinds";
 
 interface Props {
   counts: Map<DocKind, number>;
@@ -35,7 +35,10 @@ export function Legend({
                 title={off ? `Show ${kindLabel(kind)} docs` : `Hide ${kindLabel(kind)} docs`}
                 onClick={() => onToggle(kind)}
               >
-                <span className="legend-swatch" style={{ background: KIND_COLORS[kind] }} />
+                <span
+                  className="legend-swatch"
+                  style={{ background: swatchFill(KIND_SWATCH[kind]) }}
+                />
                 <span className="legend-name">{kindLabel(kind)}</span>
                 <span className="legend-count">{counts.get(kind)}</span>
               </button>

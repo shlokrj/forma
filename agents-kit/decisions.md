@@ -105,3 +105,15 @@ Template:
   - What changed: new content fades in where it appeared.
     Nothing moves on its own when the page loads. With reduced motion, the camera jumps and nothing else moves; the still state carries the same meaning.
 - consequences: Each new view or step decides what its motion explains before adding any. Tours and highlights are computed from the model and tested; the motion itself is CSS on top.
+
+## 011: pastel swatches on quiet surfaces
+
+- date: 2026-12-10
+- status: accepted
+- context: The owner asked for a lighter, more modern look: a geometric sans like Figtree, pastel two-stop gradients like a paint chip (an apricot from #FFE3CC to #EE7D52), and colors close to Figma's, made more pastel. The first look ("drafting table": graph paper, saturated folder tabs, IBM Plex and a yellow highlighter) gave every card a strong color, so nothing stood out.
+- decision:
+  - Surfaces, text and lines stay neutral. Color lives in swatches: a pastel pair per doc kind and entity type after Figma's five hues plus a few between them (apricot, coral, lilac, plum, sky, mint, lemon, rose, sea, fog, slate). Text never sits on the deep tone.
+  - A swatch is drawn as a small gradient dot next to a label. It is drawn large, as a soft gradient, only where one thing leads a page: a feature's header and the changed item of an impact map.
+  - Apricot is the one accent: the highlighter, selection in the tour and focus rings.
+  - Figtree for everything, at 400 to 600, tight tracking only on large headings; Geist Mono for paths, lines and code. Pills for controls and chips, 14 to 16 px corners for cards, 24 to 32 px for panels.
+- consequences: The kind colors are no longer readable as white text on a tab, so labels sit beside the dot. Doc kinds that share a hue family (spec and guide, plan and decision) rely on the label as well as the color.

@@ -11,7 +11,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Entity, EntityType, RelationType } from "../api";
 import { architectureGraph, layoutArchitecture, type ArchNode } from "../archGraph";
-import { ENTITY_COLORS, ENTITY_LABELS } from "../kinds";
+import { ENTITY_LABELS, ENTITY_SWATCH, swatchFill } from "../kinds";
 import { entityRoute, impact, type ModelIndex } from "../model";
 import type { Route } from "../route";
 import { ArchEdge } from "./ArchEdge";
@@ -273,8 +273,7 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
         maxZoom={2}
         proOptions={{ hideAttribution: true }}
       >
-        <Background id="minor" variant={BackgroundVariant.Lines} gap={24} color="#e1e6ed" />
-        <Background id="major" variant={BackgroundVariant.Lines} gap={120} color="#d2d9e3" />
+        <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} color="#d6d6cf" />
         <Controls showInteractive={false} position="bottom-right" />
       </ReactFlow>
 
@@ -340,7 +339,10 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
                     })
                   }
                 >
-                  <span className="legend-swatch" style={{ background: ENTITY_COLORS[type] }} />
+                  <span
+                    className="legend-swatch"
+                    style={{ background: swatchFill(ENTITY_SWATCH[type]) }}
+                  />
                   <span className="legend-name">{label}s</span>
                   <span className="legend-count">{counts.get(type)}</span>
                 </button>

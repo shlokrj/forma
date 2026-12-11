@@ -130,15 +130,18 @@ All views are projections of the project model:
 
 The system picks a default view for each entity or document type. Users can switch freely.
 
-**Built:** five views share one URL scheme (`#/view?entity=&doc=&line=`):
+**Built:** six views share one URL scheme (`#/view?entity=&doc=&line=`):
 
 - **Docs:** the doc map.
 - **Features:** the feature workspace, with UI component sketches drawn from design-system or spec bullets and themed by design tokens.
 - **Architecture:** a dependency graph with impact highlighting.
 - **Timeline:** milestones on a rail plus the progress log.
+- **Ask:** questions in words, described below.
 - **Checks:** verification findings by kind (docs and code disagree, docs disagree with each other, done but the files are missing, docs mention files that are gone, values the code confirms), each doc's findings together. A finding shows the doc's own words, what the code or the other doc says, and links to both lines.
 
 Verification also shows where the work is: each requirement and task in the feature workspace carries its most important finding ("Found in code", "Code disagrees", …), a feature lists its discrepancies under its title, and the "What the docs state" table says whether the code agrees. Evidence in source files opens in a code panel at the line (`/api/file`, which serves only files the scan saw). For GitHub sources the server keeps its clone while it runs and removes it after.
+
+The look (decision 011): neutral surfaces, Figtree with Geist Mono for paths and lines, and one pastel swatch per doc kind and entity type (`SWATCHES` in `kinds.ts`, after Figma's hues). Each swatch is a light and a deep tone; cards, tags and legends draw it as a small two-stop dot, and a feature's header as a soft gradient. Apricot is the accent: the highlighter, the tour's progress and focus rings.
 
 Every entity link opens the view that suits it (`entityRoute`), and docs offer "Show in …" (`docRoute`). Workflow views are not built yet.
 
@@ -146,7 +149,7 @@ The Architecture view has a guided tour (`tour.ts`, `TourCard.tsx`). Its steps a
 
 Outside the tour, selecting or hovering a card shows its impact spreading: each reached card and arrow carries its step from `impact()` as `--step`, and CSS delays its highlight by that many steps. A selected card's lit arrows carry a pulse running against the arrow (`is-spread`), the way a change travels. The Ask view's impact map does the same by column (`--col`): cards fade in column by column and each link draws itself (`pathLength` 1, dash offset) just before the column it reaches.
 
-The Ask view (`AskView.tsx`, `#/ask?q=…`) puts questions to the query layer (component 7) and shows the answer: what the question was read as, the summary, a button to the view that already shows the answer highlighted (a component's impact in Architecture, a feature in Features), and the answer's groups, each item with why it is there and links to its doc and code lines. An impact answer is also drawn as a map (`answerMap.ts`): what changed on the left, what it reaches in columns by steps away, joined by the relations the change spread along, in the highlighter yellow. Long columns are cut with "and N more". The question is asked again after every scan.
+The Ask view (`AskView.tsx`, `#/ask?q=…`) puts questions to the query layer (component 7) and shows the answer: what the question was read as, the summary, a button to the view that already shows the answer highlighted (a component's impact in Architecture, a feature in Features), and the answer's groups, each item with why it is there and links to its doc and code lines. An impact answer is also drawn as a map (`answerMap.ts`): what changed on the left, what it reaches in columns by steps away, joined by the relations the change spread along, in the apricot highlighter. Long columns are cut with "and N more". The question is asked again after every scan.
 
 ### 7. Query layer
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import type { Entity } from "../api";
-import { ENTITY_COLORS } from "../kinds";
+import { ENTITY_SWATCH, swatchFill } from "../kinds";
 import { displayName, entityRoute, timeline, type ModelIndex } from "../model";
 import type { Route } from "../route";
 import { cx, reduceMotion } from "./DocMapView";
@@ -229,7 +229,10 @@ export function TimelineView({ ix, route, navigate, query, submitNonce, onMatchC
 function EntityChip({ entity, onOpen }: { entity: Entity; onOpen: (e: Entity) => void }) {
   return (
     <button type="button" className="chip entity-chip" onClick={() => onOpen(entity)}>
-      <span className="rail-swatch" style={{ background: ENTITY_COLORS[entity.type] }} />
+      <span
+        className="rail-swatch"
+        style={{ background: swatchFill(ENTITY_SWATCH[entity.type]) }}
+      />
       {displayName(entity)}
     </button>
   );

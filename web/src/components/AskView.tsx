@@ -10,7 +10,7 @@ import {
 } from "../api";
 import { answerMap, MAP, type AnswerMap } from "../answerMap";
 import { VERIFY_LABELS } from "../checks";
-import { ENTITY_COLORS, ENTITY_LABELS } from "../kinds";
+import { ENTITY_LABELS, ENTITY_SWATCH, swatchVars } from "../kinds";
 import { displayName, entityRoute, type ModelIndex } from "../model";
 import { VIEW_LABELS, type Route } from "../route";
 import { cx } from "./DocMapView";
@@ -317,16 +317,16 @@ function Item({
 }) {
   const kind =
     item.type !== undefined
-      ? { label: ENTITY_LABELS[item.type], color: ENTITY_COLORS[item.type] }
+      ? { label: ENTITY_LABELS[item.type], swatch: ENTITY_SWATCH[item.type] }
       : item.ref.kind === "code"
-        ? { label: "code", color: "#3a4558" }
-        : { label: "doc", color: "#6B7686" };
+        ? { label: "code", swatch: "slate" as const }
+        : { label: "doc", swatch: "fog" as const };
   const alert = item.check === "contradicted" || item.check === "missing" || item.check === "stale";
   return (
     <li className="ask-item">
       <div className="ask-item-body">
         {showTag && (
-          <span className="ask-tag" style={{ "--kind": kind.color } as React.CSSProperties}>
+          <span className="ask-tag" style={swatchVars(kind.swatch)}>
             {kind.label}
           </span>
         )}
@@ -389,7 +389,7 @@ function ImpactMap({ map, onOpen }: { map: AnswerMap; onOpen: (id: string) => vo
                   width: MAP.colW,
                   height: MAP.nodeH,
                   "--col": n.col,
-                  "--kind": n.entity ? ENTITY_COLORS[n.entity.type] : "#3a4558",
+                  ...swatchVars(n.entity ? ENTITY_SWATCH[n.entity.type] : "slate"),
                 } as React.CSSProperties
               }
               onClick={() => onOpen(n.id)}

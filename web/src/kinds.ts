@@ -1,38 +1,79 @@
+import type React from "react";
 import { DOC_KIND_LABELS, DOC_KINDS } from "../../src/classify/classify";
 import type { DocKind, EntityType, WorkStatus } from "./api";
 
-/** Folder-tab colors. Each passes 4.5:1 contrast with white tab text. */
-export const KIND_COLORS: Record<DocKind, string> = {
-  readme: "#2E3A4F",
-  spec: "#2D5BD8",
-  plan: "#7A44B8",
-  roadmap: "#0E7A70",
-  architecture: "#A14D12",
-  "design-system": "#B8327F",
-  progress: "#2B7A3A",
-  adr: "#5B5390",
-  "agent-instructions": "#0B6E8A",
-  changelog: "#6B6459",
-  guide: "#56751C",
-  other: "#6B7686",
+/**
+ * Pastel swatches after Figma's five hues, plus a few between them and a neutral. Each is a pair:
+ * a light tint and a deep tone, drawn as a soft two-stop gradient like a paint chip. Text never sits
+ * on the deep tone; it marks things beside the text.
+ */
+export const SWATCHES = {
+  apricot: ["#FFE3CC", "#EE7D52"],
+  coral: ["#FFDCD5", "#E9573F"],
+  lilac: ["#E6E1FF", "#7C6CF2"],
+  plum: ["#F5DDF8", "#B556C9"],
+  sky: ["#D8F0FF", "#2F9BE0"],
+  mint: ["#D2F4E3", "#1FA86B"],
+  lemon: ["#FFF1C2", "#E0A100"],
+  rose: ["#FFDDE8", "#E3578A"],
+  sea: ["#D3F1EE", "#1A9A90"],
+  fog: ["#ECEEF2", "#8A92A0"],
+  slate: ["#E2E5EB", "#454D5C"],
+} as const satisfies Record<string, readonly [string, string]>;
+export type Swatch = keyof typeof SWATCHES;
+
+/** The soft chip a swatch is drawn as: light in the upper left, deep in the lower right. */
+export const swatchFill = (s: Swatch) =>
+  `radial-gradient(120% 120% at 28% 22%, ${SWATCHES[s][0]} 0%, ${SWATCHES[s][1]} 100%)`;
+
+/** What a kind's card needs: --kind for lines and marks, --kind-light for washes, --kind-fill for chips. */
+export const swatchVars = (s: Swatch) =>
+  ({
+    "--kind": SWATCHES[s][1],
+    "--kind-light": SWATCHES[s][0],
+    "--kind-fill": swatchFill(s),
+  }) as React.CSSProperties;
+
+export const KIND_SWATCH: Record<DocKind, Swatch> = {
+  readme: "slate",
+  spec: "apricot",
+  plan: "lilac",
+  roadmap: "mint",
+  architecture: "sky",
+  "design-system": "rose",
+  progress: "lemon",
+  adr: "plum",
+  "agent-instructions": "sea",
+  changelog: "fog",
+  guide: "coral",
+  other: "fog",
 };
+
+/** The deep tone of each doc kind, for lines and marks. */
+export const KIND_COLORS = Object.fromEntries(
+  Object.entries(KIND_SWATCH).map(([k, s]) => [k, SWATCHES[s][1]]),
+) as Record<DocKind, string>;
 
 export const kindLabel = (kind: DocKind) => DOC_KIND_LABELS[kind];
 
 /** Kinds in display order. */
 export const KIND_ORDER: readonly DocKind[] = DOC_KINDS;
 
-/** Entity tabs reuse the doc-kind colors of the docs they come from. */
-export const ENTITY_COLORS: Record<EntityType, string> = {
-  feature: KIND_COLORS.spec,
-  requirement: KIND_COLORS.spec,
-  component: KIND_COLORS.architecture,
-  "ui-component": KIND_COLORS["design-system"],
-  decision: KIND_COLORS.adr,
-  milestone: KIND_COLORS.roadmap,
-  task: KIND_COLORS.plan,
-  event: KIND_COLORS.progress,
+/** Entities reuse the swatch of the doc kind they come from. */
+export const ENTITY_SWATCH: Record<EntityType, Swatch> = {
+  feature: KIND_SWATCH.spec,
+  requirement: KIND_SWATCH.spec,
+  component: KIND_SWATCH.architecture,
+  "ui-component": KIND_SWATCH["design-system"],
+  decision: KIND_SWATCH.adr,
+  milestone: KIND_SWATCH.roadmap,
+  task: KIND_SWATCH.plan,
+  event: KIND_SWATCH.progress,
 };
+
+export const ENTITY_COLORS = Object.fromEntries(
+  Object.entries(ENTITY_SWATCH).map(([k, s]) => [k, SWATCHES[s][1]]),
+) as Record<EntityType, string>;
 
 export const ENTITY_LABELS: Record<EntityType, string> = {
   feature: "feature",

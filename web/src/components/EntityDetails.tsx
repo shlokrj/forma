@@ -1,5 +1,5 @@
 import type { Entity } from "../api";
-import { ENTITY_COLORS, ENTITY_LABELS } from "../kinds";
+import { ENTITY_LABELS, ENTITY_SWATCH, swatchFill, swatchVars } from "../kinds";
 import { connections, displayName, impact, type ModelIndex } from "../model";
 import { sketchOf } from "../uiSpec";
 import { SourceLink } from "./SourceLink";
@@ -23,7 +23,7 @@ export function EntityDetails({ ix, entity, onEntity, onSource, onClose, showImp
   const { dependents } = showImpact ? impact(ix, e.id) : { dependents: [] };
   const entityButton = (other: Entity) => (
     <button type="button" className="rail-entity" onClick={() => onEntity(other)}>
-      <span className="rail-swatch" style={{ background: ENTITY_COLORS[other.type] }} />
+      <span className="rail-swatch" style={{ background: swatchFill(ENTITY_SWATCH[other.type]) }} />
       <span>{displayName(other)}</span>
       <span className="muted">{ENTITY_LABELS[other.type]}</span>
     </button>
@@ -33,7 +33,7 @@ export function EntityDetails({ ix, entity, onEntity, onSource, onClose, showImp
     <article className="details" aria-label={`${displayName(e)}, ${ENTITY_LABELS[e.type]}`}>
       <header className="details-head">
         <div className="details-tabrow">
-          <span className="details-tab" style={{ background: ENTITY_COLORS[e.type] }}>
+          <span className="details-tab" style={swatchVars(ENTITY_SWATCH[e.type])}>
             {ENTITY_LABELS[e.type]}
           </span>
           <button
