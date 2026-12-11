@@ -9,7 +9,7 @@ import {
   type FitViewOptions,
   type NodeTypes,
 } from "@xyflow/react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Entity, EntityType, RelationType } from "../api";
 import { architectureGraph, layoutArchitecture, type ArchNode } from "../archGraph";
 import { ENTITY_LABELS, ENTITY_SWATCH, swatchFill } from "../kinds";
@@ -57,6 +57,27 @@ const OVERVIEW_FIT: FitViewOptions = {
   minZoom: 0.7,
 };
 
+/**
+ * The whole map, or, when it is too wide to read at the smallest overview zoom, its start: the
+ * left edge in view, where the arrows begin, instead of a middle cut off on both sides.
+ */
+function showOverview(
+  rf: ReturnType<typeof useReactFlow>,
+  pane: HTMLElement | null,
+  duration: number,
+) {
+  const nodes = rf.getNodes();
+  if (!pane || !nodes.length) return void rf.fitView({ ...OVERVIEW_FIT, duration });
+  const b = rf.getNodesBounds(nodes);
+  const zoom = OVERVIEW_FIT.minZoom!;
+  const width = pane.clientWidth - 96;
+  const height = pane.clientHeight - 200;
+  const fitsAcross = Math.min(width / b.width, height / b.height) >= zoom;
+  if (fitsAcross) return void rf.fitView({ ...OVERVIEW_FIT, duration });
+  const y = 112 + Math.max(0, (height - b.height * zoom) / 2) - b.y * zoom;
+  void rf.setViewport({ x: 48 - b.x * zoom, y, zoom }, { duration });
+}
+
 export function ArchitectureView({
   ix,
   route,
@@ -66,6 +87,7 @@ export function ArchitectureView({
   onMatchCount,
 }: Props) {
   const rf = useReactFlow();
+  const pane = useRef<HTMLElement>(null);
   const graph = useMemo(() => architectureGraph(ix), [ix]);
   const [mode, setMode] = useState<"map" | "layers">("map");
   const [hidden, setHidden] = useState<ReadonlySet<EntityType>>(new Set());
@@ -135,7 +157,7 @@ export function ArchitectureView({
 
   const endTour = useCallback(() => {
     setStepIx(null);
-    void rf.fitView({ ...OVERVIEW_FIT, duration: reduceMotion() ? 0 : 600 });
+    showOverview(rf, pane.current, reduceMotion() ? 0 : 600);
   }, [rf]);
 
   // Impact of the hovered or selected entity: what would change with it, and what it relies on.
@@ -309,6 +331,7 @@ export function ArchitectureView({
 
   return (
     <main
+      ref={pane}
       className={cx("canvas", layout.edges.length > DENSE && "is-dense")}
       aria-label="Architecture"
     >
@@ -327,7 +350,9 @@ export function ArchitectureView({
         fitView
         fitViewOptions={OVERVIEW_FIT}
         onInit={() => {
-          if (selected) requestAnimationFrame(() => frame(selected));
+          requestAnimationFrame(() =>
+            selected ? frame(selected) : showOverview(rf, pane.current, 0),
+          );
         }}
         minZoom={0.15}
         maxZoom={2}

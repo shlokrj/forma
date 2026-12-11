@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- An architecture map too wide to read whole opens at its left edge, where the arrows begin, instead of a middle cut off on both sides.
 - A numbered milestone answers to its number alone: "What's planned in Phase 7?" finds "Phase 7: bidirectional sync", as "v0.2" finds "v0.2: beta". The suggested question names the next milestone not yet done by that short label, so the home view asks "What's planned in Phase 7?" instead of "What's planned in Phase 6: explain the project?", a phase already finished.
 - The first screen and the foot of the home view say who made Forma ("Made by Shlok", linking shlok.fyi) beside a GitHub mark that links the repo. On the home view it sits in the middle of the foot, as it does on the first screen.
 - The first screen shows one logo from start to finish. When you open a project, the headline fades up and away and the logo glides down to sit above "Downloading and reading", its plates lifting while Forma reads; once read, the logo flies into the bar. Before, a second logo appeared under the first.
