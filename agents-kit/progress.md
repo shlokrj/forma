@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- The search box's hints fit the box: "Find a component", "Find a task or note", "Find a check" instead of hints cut off mid-word.
 - A long roadmap opens scrolled to where the work is: the first phase not done, with the last done one beside it. On Forma's own roadmap Phase 7 was off the right edge.
 - An architecture map too wide to read whole opens at its left edge, where the arrows begin, instead of a middle cut off on both sides.
 - A numbered milestone answers to its number alone: "What's planned in Phase 7?" finds "Phase 7: bidirectional sync", as "v0.2" finds "v0.2: beta". The suggested question names the next milestone not yet done by that short label, so the home view asks "What's planned in Phase 7?" instead of "What's planned in Phase 6: explain the project?", a phase already finished.

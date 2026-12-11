@@ -74,19 +74,19 @@ const TABS: {
     view: "architecture",
     label: "Architecture",
     about: "The parts of the system and what uses what",
-    placeholder: "Find a component or decision",
+    placeholder: "Find a component",
   },
   {
     view: "timeline",
     label: "Timeline",
     about: "What to do next, the roadmap and the progress log",
-    placeholder: "Find a task or progress note",
+    placeholder: "Find a task or note",
   },
   {
     view: "checks",
     label: "Checks",
     about: "Where the docs and the code disagree",
-    placeholder: "Find a check by doc or text",
+    placeholder: "Find a check",
   },
   {
     view: "ask",
