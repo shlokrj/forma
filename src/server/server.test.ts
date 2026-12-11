@@ -275,6 +275,10 @@ describe("a server others can reach", () => {
     expect(((await res.json()) as ScanPayload).docs).toHaveLength(10);
   });
 
+  it("tells the page it is hosted, so the page offers GitHub links only", async () => {
+    expect(await (await fetch(`${shared.url}/api/info`)).json()).toEqual({ hosted: true });
+  });
+
   it("won't open folders on the machine it runs on", async () => {
     const res = await post("/api/open", { input: "/etc" });
     expect(res.status).toBe(403);

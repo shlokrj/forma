@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { openProject, pickFolder, type ScanPayload } from "../api";
+import { fetchInfo, openProject, pickFolder, type ScanPayload } from "../api";
 import { LogoMark } from "./Logo";
 
 const RECENT_KEY = "forma.recent";
@@ -61,13 +61,25 @@ export function OpenForm({ onOpened, autoFocus }: FormProps) {
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [recent] = useState(recentProjects);
   const [picking, setPicking] = useState(false);
   const choose = useRef<HTMLButtonElement>(null);
+  const linkInput = useRef<HTMLInputElement>(null);
+  // A hosted Forma runs on a server: it can't see folders on your computer, so it doesn't offer them.
+  const [hosted, setHosted] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    void fetchInfo().then((i) => live && setHosted(i.hosted));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const [allRecent] = useState(recentProjects);
+  const recent = hosted ? allRecent.filter(isGithub) : allRecent;
 
   useEffect(() => {
-    if (autoFocus) choose.current?.focus();
-  }, [autoFocus]);
+    if (!autoFocus || hosted === null) return;
+    (hosted ? linkInput.current : choose.current)?.focus();
+  }, [autoFocus, hosted]);
 
   const browse = async () => {
     setPicking(true);
@@ -123,36 +135,39 @@ export function OpenForm({ onOpened, autoFocus }: FormProps) {
         void submit(value);
       }}
     >
-      <button
-        ref={choose}
-        type="button"
-        className="open-choose"
-        onClick={() => void browse()}
-        disabled={picking}
-      >
-        <svg width="22" height="22" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path
-            d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.6l1.4 1.5h5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7Z"
-            stroke="currentColor"
-            strokeWidth="1.3"
-            strokeLinejoin="round"
-          />
-        </svg>
-        <span className="open-choose-text">
-          <span className="open-choose-title">
-            {picking ? "Choose a folder in the window that opened" : "Choose a folder"}
+      {hosted === false && (
+        <button
+          ref={choose}
+          type="button"
+          className="open-choose"
+          onClick={() => void browse()}
+          disabled={picking}
+        >
+          <svg width="22" height="22" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path
+              d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.6l1.4 1.5h5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7Z"
+              stroke="currentColor"
+              strokeWidth="1.3"
+              strokeLinejoin="round"
+            />
+          </svg>
+          <span className="open-choose-text">
+            <span className="open-choose-title">
+              {picking ? "Choose a folder in the window that opened" : "Choose a folder"}
+            </span>
+            <span className="open-choose-note">
+              A project on this computer, with its docs and code
+            </span>
           </span>
-          <span className="open-choose-note">
-            A project on this computer, with its docs and code
-          </span>
-        </span>
-      </button>
-      <p className="open-or">or open a GitHub repo</p>
+        </button>
+      )}
+      <p className="open-or">{hosted ? "Paste a GitHub link" : "or open a GitHub repo"}</p>
       <label htmlFor="open-input" className="sr-only">
         GitHub link or folder path
       </label>
       <div className="open-row">
         <input
+          ref={linkInput}
           id="open-input"
           className="open-input"
           value={value}
@@ -171,8 +186,9 @@ export function OpenForm({ onOpened, autoFocus }: FormProps) {
         </p>
       )}
       <p className="open-hint">
-        A branch or folder in one works too (github.com/owner/repo/tree/main/docs), and so does a
-        folder path. Forma reads only the Markdown and the code beside it.
+        {hosted
+          ? "A branch, a folder in it (github.com/owner/repo/tree/main/docs) or a single commit works too. Forma reads only the Markdown and the code beside it. To open a folder on your computer, run Forma there."
+          : "A branch or folder in one works too (github.com/owner/repo/tree/main/docs), and so does a folder path. Forma reads only the Markdown and the code beside it."}
       </p>
       {recent.length > 0 && (
         <div className="open-recent">

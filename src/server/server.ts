@@ -29,6 +29,12 @@ export interface ScanPayload extends Omit<ScanResult, "docs" | "code"> {
   live: "watching" | "polling" | "off";
 }
 
+/** GET /api/info: how this Forma runs. */
+export interface InfoPayload {
+  /** Reached over the network (a hosted site): it opens GitHub links only, not folders. */
+  hosted: boolean;
+}
+
 /** GET /api/earlier-docs: for a repo with no docs now, the last commit that had them. */
 export interface EarlierPayload {
   earlier: EarlierDocs | null;
@@ -154,7 +160,7 @@ function toPayload(
 }
 
 const SHARED_ONLY_GITHUB =
-  "This Forma is on a shared server, so it opens GitHub links only, not folders on the server.";
+  "This Forma runs on a server, not on your computer, so it opens GitHub links only. To open a folder, run Forma on your own computer.";
 
 /** Whether a host to listen on is reachable from this machine only. */
 export const isLoopback = (host: string) =>
@@ -454,6 +460,9 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         } catch (err) {
           return sendJson(res, 501, { error: err instanceof Error ? err.message : String(err) });
         }
+      }
+      if (pathname === "/api/info" && req.method === "GET") {
+        return sendJson(res, 200, { hosted: shared } satisfies InfoPayload);
       }
       if (pathname === "/api/open" && req.method === "POST") {
         if (!fromThisApp(req, res)) return;

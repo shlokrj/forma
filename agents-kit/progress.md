@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- A hosted Forma (the Render site) no longer offers "Choose a folder", which could only ever look at the server's own disk: the open dialog asks for a GitHub link, with the cursor in it, and says that opening a folder needs Forma on your own computer. The page learns this from `GET /api/info`.
 - Forma can be hosted: `serve --host 0.0.0.0` listens for other machines and the port defaults to `$PORT`, so it runs on Render and similar services (README, "Hosting it"). Reachable from other machines, it opens GitHub links only: opening a folder would show the server's own files to anyone.
 - A spec's "Workflow", "Shared contracts", "Interfaces", "Data flow" and "Conventions" sections are no longer read as features. On surg-f the features were "Workflow" and "Shared contracts"; now only "Stage 3: video localization" is left.
 - A plan's section that is only named like a milestone ("Stage 3: video localization" in a contract proposal, with prose under it) is no longer drawn as the roadmap; a plan's milestones need work listed under them. Roadmap docs keep the looser rule.
