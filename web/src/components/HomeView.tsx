@@ -209,11 +209,9 @@ export function HomeView({ scan, ix, navigate, onOpenProject, onOpened }: Props)
 
       <footer className="home-foot">
         <span>{detail}</span>
+        <Credit />
         <span className="home-foot-end">
-          <span>
-            Last read {new Date(scan.scannedAt).toLocaleTimeString([], { timeStyle: "short" })}
-          </span>
-          <Credit />
+          Last read {new Date(scan.scannedAt).toLocaleTimeString([], { timeStyle: "short" })}
         </span>
       </footer>
     </div>

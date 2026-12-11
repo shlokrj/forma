@@ -3832,8 +3832,9 @@ code {
 }
 
 .home-foot {
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
   gap: 24px;
   max-width: 1320px;
   margin: 0 auto;
@@ -3842,15 +3843,13 @@ code {
   font-size: 13px;
   color: var(--muted);
 }
-.home-foot-end {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 24px;
-}
 .home-foot > span:first-child {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-foot-end {
+  justify-self: end;
   white-space: nowrap;
 }
 
@@ -3872,7 +3871,13 @@ code {
   .home-ways,
   .home-questions,
   .home-foot {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 8px;
     padding-inline: 20px;
+  }
+  .home-foot-end {
+    justify-self: start;
   }
   .home-map {
     min-height: 360px;
@@ -5398,7 +5403,13 @@ body.is-resizing {
   align-items: center;
   gap: 12px;
   font-size: 13px;
+  line-height: 16px;
   color: var(--muted);
+}
+/* The text's visual middle sits above its line box's middle: lift the mark to meet it. */
+.credit-github svg {
+  display: block;
+  transform: translateY(-1px);
 }
 .credit a {
   color: var(--ink-2);

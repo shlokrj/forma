@@ -10,7 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
-- The first screen and the foot of the home view say who made Forma ("Made by Shlok", linking shlok.fyi) beside a GitHub mark that links the repo.
+- The first screen and the foot of the home view say who made Forma ("Made by Shlok", linking shlok.fyi) beside a GitHub mark that links the repo. On the home view it sits in the middle of the foot, as it does on the first screen.
 - The first screen shows one logo from start to finish. When you open a project, the headline fades up and away and the logo glides down to sit above "Downloading and reading", its plates lifting while Forma reads; once read, the logo flies into the bar. Before, a second logo appeared under the first.
 - A hosted Forma (the Render site) no longer offers "Choose a folder", which could only ever look at the server's own disk: the open dialog asks for a GitHub link, with the cursor in it, and says that opening a folder needs Forma on your own computer. The page learns this from `GET /api/info`.
 - Forma can be hosted: `serve --host 0.0.0.0` listens for other machines and the port defaults to `$PORT`, so it runs on Render and similar services (README, "Hosting it"). Reachable from other machines, it opens GitHub links only: opening a folder would show the server's own files to anyone.
