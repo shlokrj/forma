@@ -8,10 +8,19 @@ interface Props {
   onIndex: (i: number) => void;
   onClose: () => void;
   onSource: (path: string, line: number) => void;
+  /** What the tour is of, for screen readers. */
+  label?: string;
 }
 
 /** The guided tour's caption: where we are, what it is, and the doc lines it comes from. */
-export function TourCard({ steps, index, onIndex, onClose, onSource }: Props) {
+export function TourCard({
+  steps,
+  index,
+  onIndex,
+  onClose,
+  onSource,
+  label = "Tour of the architecture",
+}: Props) {
   const step = steps[index]!;
   const last = index === steps.length - 1;
   const next = useRef<HTMLButtonElement>(null);
@@ -33,7 +42,7 @@ export function TourCard({ steps, index, onIndex, onClose, onSource }: Props) {
   useEffect(() => next.current?.focus(), []);
 
   return (
-    <section className="tour" aria-label="Tour of the architecture">
+    <section className="tour" aria-label={label}>
       <header className="tour-head">
         <ol className="tour-progress">
           {steps.map((s, i) => (

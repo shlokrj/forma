@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Entity, Finding, ScanPayload } from "../api";
 import { indexFindings, isAlert, lineKey, VERIFY_LABELS, type FindingIndex } from "../checks";
 import { ENTITY_LABELS, ENTITY_SWATCH, swatchFill, swatchVars } from "../kinds";
@@ -10,10 +10,13 @@ import {
   type TrackedTask,
 } from "../model";
 import type { Route } from "../route";
+import { featureTour, RAIL_STOPS } from "../featureTour";
 import { sketchOf } from "../uiSpec";
 import { SourceLink } from "./SourceLink";
 import { UiPreview } from "./UiPreview";
 import { ProgressBar, StatusBadge } from "./StatusBadge";
+import { TourCard } from "./TourCard";
+import { cx, reduceMotion } from "./DocMapView";
 
 interface Props {
   scan: ScanPayload;
@@ -64,6 +67,25 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
     ? route.entity
     : (listed[0] ?? possible[0])?.id;
   const ws = selectedId ? featureWorkspace(ix, selectedId) : null;
+
+  // The tour of the open feature: each stop scrolls its part of the page into view and lights it.
+  const tour = useMemo(
+    () => (ws ? featureTour(ws, (id) => fi.byEntity.get(id)) : []),
+    [selectedId, ix, fi],
+  );
+  const [stepIx, setStepIx] = useState<number | null>(null);
+  const article = useRef<HTMLElement>(null);
+  useEffect(() => setStepIx(null), [selectedId]);
+  useEffect(() => {
+    const root = article.current;
+    if (!root) return;
+    root.querySelectorAll(".is-tour-focus").forEach((el) => el.classList.remove("is-tour-focus"));
+    const step = stepIx === null ? null : tour[stepIx];
+    if (!step) return;
+    const targets = step.focus.flatMap((f) => [...root.querySelectorAll(`[data-tour="${f}"]`)]);
+    targets.forEach((el) => el.classList.add("is-tour-focus"));
+    targets[0]?.scrollIntoView({ block: "center", behavior: reduceMotion() ? "auto" : "smooth" });
+  }, [stepIx, tour]);
 
   const openSource = (doc: string, line: number) => navigate({ doc, line });
   const openEntity = (e: Entity) => {
@@ -144,8 +166,12 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
       </nav>
       <main className="entity-main" aria-label="Feature">
         {ws ? (
-          <article className="ws" key={ws.feature.id}>
-            <header className="ws-head" style={swatchVars(ENTITY_SWATCH.feature)}>
+          <article
+            className={cx("ws", stepIx !== null && "is-touring")}
+            key={ws.feature.id}
+            ref={article}
+          >
+            <header className="ws-head" style={swatchVars(ENTITY_SWATCH.feature)} data-tour="head">
               <span className="ws-tab">feature</span>
               <div className="ws-titlerow">
                 <h1>{ws.feature.name}</h1>
@@ -159,6 +185,11 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
                 />
               )}
               <WorkspaceStats ws={ws} />
+              {tour.length > 1 && stepIx === null && (
+                <button type="button" className="btn btn-ink ws-tour" onClick={() => setStepIx(0)}>
+                  Walk me through it
+                </button>
+              )}
               <FeatureAlerts
                 alerts={fi.alertsByFeature.get(ws.feature.id) ?? []}
                 onSource={openSource}
@@ -181,7 +212,7 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
 
             <div className="ws-grid">
               <div className="ws-col">
-                <section className="ws-section" aria-labelledby="ws-req">
+                <section className="ws-section" aria-labelledby="ws-req" data-tour="req">
                   <h2 id="ws-req">Requirements</h2>
                   {ws.requirements.length === 0 ? (
                     <p className="muted">
@@ -236,7 +267,7 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
                 <TaskGroups ws={ws} fi={fi} onSource={openSource} />
 
                 {ws.feature.facts.length > 0 && (
-                  <section className="ws-section" aria-labelledby="ws-facts">
+                  <section className="ws-section" aria-labelledby="ws-facts" data-tour="facts">
                     <h2 id="ws-facts">What the docs state</h2>
                     <table className="facts">
                       <tbody>
@@ -262,7 +293,7 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
                 )}
 
                 {ws.events.length > 0 && (
-                  <section className="ws-section" aria-labelledby="ws-log">
+                  <section className="ws-section" aria-labelledby="ws-log" data-tour="log">
                     <h2 id="ws-log">Progress log</h2>
                     <ol className="log">
                       {ws.events.map(({ event, items }) => (
@@ -281,7 +312,7 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
                   </section>
                 )}
 
-                <section className="ws-section" aria-labelledby="ws-src">
+                <section className="ws-section" aria-labelledby="ws-src" data-tour="sources">
                   <h2 id="ws-src">Where this comes from</h2>
                   <ul className="src-list">
                     {ws.feature.sources.map((s, i) => (
@@ -294,7 +325,7 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
               </div>
 
               <aside className="ws-rail">
-                <RailGroup title="Design" empty="No design linked or mentioned.">
+                <RailGroup title="Design" empty="No design linked or mentioned." tour="design">
                   {ws.designs.map((d) => (
                     <div key={d.id} className="design-card">
                       <button type="button" className="rail-entity" onClick={() => openEntity(d)}>
@@ -320,7 +351,11 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
                     </div>
                   ))}
                 </RailGroup>
-                <RailGroup title="Depends on" empty="No components linked or mentioned.">
+                <RailGroup
+                  title="Depends on"
+                  empty="No components linked or mentioned."
+                  tour="deps"
+                >
                   {ws.components.map(({ component, decisions }) => (
                     <div key={component.id}>
                       <button
@@ -362,7 +397,7 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
                     </button>
                   ))}
                 </RailGroup>
-                <RailGroup title="Planned in" empty="Not on a roadmap yet.">
+                <RailGroup title="Planned in" empty="Not on a roadmap yet." tour="plan">
                   {ws.milestones.map((m) => (
                     <button
                       key={m.id}
@@ -380,7 +415,7 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
                   ))}
                 </RailGroup>
                 {ws.related.length > 0 && (
-                  <RailGroup title="Related" empty="">
+                  <RailGroup title="Related" empty="" tour="related">
                     {ws.related.map((e) => (
                       <button
                         key={e.id}
@@ -404,6 +439,23 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
         ) : (
           <p className="view-empty">Pick a feature.</p>
         )}
+        {ws && stepIx !== null && tour[stepIx] && (
+          <div
+            className={cx(
+              "feature-tour",
+              tour[stepIx].focus.some((f) => RAIL_STOPS.includes(f)) && "is-left",
+            )}
+          >
+            <TourCard
+              steps={tour}
+              index={stepIx}
+              onIndex={setStepIx}
+              onClose={() => setStepIx(null)}
+              onSource={openSource}
+              label={`Tour of ${ws.feature.name}`}
+            />
+          </div>
+        )}
       </main>
     </div>
   );
@@ -422,15 +474,18 @@ function TaskTrace({ t, onEntity }: { t: TrackedTask; onEntity: (e: Entity) => v
 function RailGroup({
   title,
   empty,
+  tour,
   children,
 }: {
   title: string;
   empty: string;
+  /** The tour stop this group is, if any. */
+  tour?: string;
   children: React.ReactNode;
 }) {
   const has = Array.isArray(children) ? children.flat().some(Boolean) : Boolean(children);
   return (
-    <section className="rail-group">
+    <section className="rail-group" data-tour={tour}>
       <h2>{title}</h2>
       {has ? children : empty ? <p className="muted">{empty}</p> : null}
     </section>
@@ -512,7 +567,7 @@ function TaskGroups({
     groups.set(key, [...(groups.get(key) ?? []), t]);
   }
   return (
-    <section className="ws-section" aria-labelledby="ws-tasks">
+    <section className="ws-section" aria-labelledby="ws-tasks" data-tour="plan">
       <h2 id="ws-tasks">Tasks</h2>
       <div className="task-groups">
         {[...groups.entries()].map(([name, list]) => {
