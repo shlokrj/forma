@@ -5311,3 +5311,9 @@ code {
   font: 500 12px/18px var(--mono, ui-monospace, monospace);
   text-align: center;
 }
+
+/* The search's words in an open doc, marked as find in a browser marks them. */
+::highlight(forma-search) {
+  background-color: rgba(255, 166, 43, 0.5);
+  color: inherit;
+}

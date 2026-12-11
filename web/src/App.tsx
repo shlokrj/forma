@@ -313,6 +313,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
             scan={scan}
             docId={route.doc}
             line={route.line}
+            query={query}
             onNavigate={(id) =>
               navigate({ doc: id, line: null }, { replace: route.view === "docs" })
             }

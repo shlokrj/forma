@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchDoc, type DocPayload, type ScanPayload, type Section } from "../api";
 import { KIND_SWATCH, kindLabel, swatchFill, swatchVars } from "../kinds";
 import { sourceLink } from "../links";
+import { highlightSearch } from "../highlight";
 import { findDoc } from "../paths";
 import { Markdown } from "./Markdown";
 
@@ -14,6 +15,8 @@ interface Props {
   onClose: () => void;
   /** The model view that shows what this doc describes, if any. */
   modelView?: { label: string; onOpen: () => void } | null;
+  /** What the search box holds: its words are marked in the doc. */
+  query?: string;
 }
 
 const cache = new Map<string, Promise<DocPayload>>();
@@ -54,7 +57,15 @@ function formatValue(v: unknown): string {
   return String(v);
 }
 
-export function DocPanel({ scan, docId, line = null, onNavigate, onClose, modelView }: Props) {
+export function DocPanel({
+  scan,
+  docId,
+  line = null,
+  onNavigate,
+  onClose,
+  modelView,
+  query = "",
+}: Props) {
   const [state, setState] = useState<
     | { status: "loading" }
     | { status: "ready"; data: DocPayload }
@@ -110,6 +121,13 @@ export function DocPanel({ scan, docId, line = null, onNavigate, onClose, modelV
     );
   }, [state, line]);
 
+  // The search's words are marked in the doc, as find in a browser marks them.
+  useEffect(() => {
+    if (state.status !== "ready") return;
+    highlightSearch("forma-search", bodyRef.current?.querySelector(".prose") ?? null, query);
+    return () => void highlightSearch("forma-search", null, "");
+  }, [state, query]);
+
   const outgoing = scan.graph.edges.filter((e) => e.source === docId);
   const incoming = scan.graph.edges.filter((e) => e.target === docId);
 
@@ -152,7 +170,7 @@ export function DocPanel({ scan, docId, line = null, onNavigate, onClose, modelV
   }
 
   const { kind, confidence, reasons } = meta.classification;
-  const open = sourceLink(scan.source, scan.root, meta.path);
+  const open = sourceLink(scan.source, scan.root, meta.path, line ?? undefined);
   const { total, done } = {
     total: meta.tasks.length,
     done: meta.tasks.filter((t) => t.checked).length,
