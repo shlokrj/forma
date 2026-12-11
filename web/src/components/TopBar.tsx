@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useNarrow } from "../narrow";
 import type { ScanPayload } from "../api";
 import type { View } from "../route";
 import type { MatchState } from "../search";
@@ -114,14 +115,8 @@ export function TopBar({
   liveNote,
 }: Props) {
   const searchRef = useRef<HTMLInputElement>(null);
-  // On a phone the box is too narrow for "Find a component or decision"; it says "Search".
-  const [narrow, setNarrow] = useState(() => window.matchMedia("(max-width: 760px)").matches);
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width: 760px)");
-    const on = () => setNarrow(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
+  // On a phone the box is too narrow for "Find a task or note"; it says "Search".
+  const narrow = useNarrow();
   const hasSearch = view !== "home" && TABS.find((t) => t.view === view)?.placeholder != null;
 
   // Find conventions: / or Cmd/Ctrl+F puts the cursor in the search box (a second Cmd+F, from

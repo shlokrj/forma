@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNarrow } from "../narrow";
 import {
   askAgent,
   fetchAnswer,
@@ -34,6 +35,7 @@ type State =
 /** Ask the project a question; the answer cites the doc and code lines it comes from. */
 export function AskView({ scan, ix, route, navigate }: Props) {
   const asked = route.q?.trim() ?? "";
+  const narrow = useNarrow();
   const [draft, setDraft] = useState(asked);
   const [state, setState] = useState<State>({ status: "idle" });
   const [questions, setQuestions] = useState<string[]>([]);
@@ -153,7 +155,9 @@ export function AskView({ scan, ix, route, navigate }: Props) {
               type="text"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="How does sign-in work? What should I build next?"
+              placeholder={
+                narrow ? "Ask a question" : "How does sign-in work? What should I build next?"
+              }
               autoComplete="off"
               maxLength={500}
             />
