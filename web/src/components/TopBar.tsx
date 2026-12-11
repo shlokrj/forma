@@ -51,13 +51,49 @@ export const TAB_VIEWS: readonly View[] = [
 ];
 
 /** Each view's tab, and what its search box finds. The ask view has its own question box. */
-const TABS: { view: Exclude<View, "home">; label: string; placeholder: string | null }[] = [
-  { view: "docs", label: "Docs", placeholder: "Find in the docs" },
-  { view: "features", label: "Features", placeholder: "Find a feature" },
-  { view: "architecture", label: "Architecture", placeholder: "Find a component or decision" },
-  { view: "timeline", label: "Timeline", placeholder: "Find a task or progress note" },
-  { view: "checks", label: "Checks", placeholder: "Find a check by doc or text" },
-  { view: "ask", label: "Ask", placeholder: null },
+const TABS: {
+  view: Exclude<View, "home">;
+  label: string;
+  /** What the view is for, shown on hover. */
+  about: string;
+  placeholder: string | null;
+}[] = [
+  {
+    view: "docs",
+    label: "Docs",
+    about: "Every doc, and which link to which",
+    placeholder: "Find in the docs",
+  },
+  {
+    view: "features",
+    label: "Features",
+    about: "What the product does, with its requirements and the code behind them",
+    placeholder: "Find a feature",
+  },
+  {
+    view: "architecture",
+    label: "Architecture",
+    about: "The parts of the system and what uses what",
+    placeholder: "Find a component or decision",
+  },
+  {
+    view: "timeline",
+    label: "Timeline",
+    about: "What to do next, the roadmap and the progress log",
+    placeholder: "Find a task or progress note",
+  },
+  {
+    view: "checks",
+    label: "Checks",
+    about: "Where the docs and the code disagree",
+    placeholder: "Find a check by doc or text",
+  },
+  {
+    view: "ask",
+    label: "Ask",
+    about: "Ask about the project in your own words",
+    placeholder: null,
+  },
 ];
 
 export function TopBar({
@@ -193,7 +229,7 @@ export function TopBar({
             className="tab"
             aria-current={t.view === view ? "page" : undefined}
             aria-keyshortcuts={String(TABS.indexOf(t) + 1)}
-            title={`${t.label} (${TABS.indexOf(t) + 1})`}
+            title={`${t.about} (${TABS.indexOf(t) + 1})`}
             onClick={() => onView(t.view)}
           >
             {t.label}
