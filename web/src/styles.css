@@ -683,6 +683,7 @@ code {
 /* Doc panel */
 
 .panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: var(--panel-w);
@@ -5316,4 +5317,64 @@ code {
 ::highlight(forma-search) {
   background-color: rgba(255, 166, 43, 0.5);
   color: inherit;
+}
+
+/* The side panel's left edge, dragged to resize it. */
+.panel-resizer {
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: -5px;
+  z-index: 3;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.panel-resizer::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 4px;
+  height: 40px;
+  border-radius: 2px;
+  background: var(--rule-strong);
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity 150ms var(--ease);
+}
+.panel-resizer:hover::after,
+.panel-resizer:focus-visible::after,
+body.is-resizing .panel-resizer::after {
+  opacity: 1;
+}
+.panel-resizer:focus-visible {
+  outline: none;
+}
+body.is-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+@media (max-width: 760px) {
+  .panel-resizer {
+    display: none;
+  }
+}
+
+/* A path that copies itself when clicked. */
+.copy-path {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: copy;
+}
+.copy-path:hover {
+  color: var(--ink);
+}
+.copy-path-note {
+  margin-left: 8px;
+  font-family: var(--sans);
+  color: var(--ok);
 }

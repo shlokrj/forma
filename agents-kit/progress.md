@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- The doc and code panels can be made wider or narrower by dragging their left edge (or focusing it and using the arrow keys); double-click puts the width back, and Forma remembers it. Clicking a doc's or file's path copies it and says "Copied".
 - A doc opened while searching has the words marked wherever they appear, as find in a browser marks them (the CSS Custom Highlight API, so the doc's markup is untouched). "Open in VS Code" and "View on GitHub" in the doc panel open at the line the doc was opened at.
 - On a phone: the doc map opens on the README at a readable size from a dozen docs up (it was sixty, so a 35-doc repo opened as specks), the doc kinds scroll sideways in one row instead of covering a third of the map, and the search box says "Search" rather than a cut-off "Find a feat".
 - Docs search looks inside the docs: a doc named for the words comes first, then docs with them in a heading, then docs with them in the text, and a doc found inside opens at that line, highlighted. On surg-f, "gallbladder" finds 24 docs; before, it found none.

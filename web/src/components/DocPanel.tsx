@@ -5,6 +5,7 @@ import { sourceLink } from "../links";
 import { highlightSearch } from "../highlight";
 import { findDoc } from "../paths";
 import { Markdown } from "./Markdown";
+import { CopyPath, PanelResizer } from "./PanelChrome";
 
 interface Props {
   scan: ScanPayload;
@@ -179,6 +180,7 @@ export function DocPanel({
 
   return (
     <section className="panel" aria-label={`Document: ${meta.title}`}>
+      <PanelResizer />
       <header className="panel-head" style={swatchVars(KIND_SWATCH[kind])}>
         <div className="panel-tabrow">
           <span className="panel-tab">{kindLabel(kind)}</span>
@@ -194,7 +196,7 @@ export function DocPanel({
           </button>
         </div>
         <h2 className="panel-title">{meta.title}</h2>
-        <p className="panel-path">{meta.path}</p>
+        <CopyPath path={meta.path} />
         <div className="panel-actions">
           <a
             className="btn"

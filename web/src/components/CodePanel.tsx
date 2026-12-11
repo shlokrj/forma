@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { fetchFile, type ScanPayload } from "../api";
 import { isAlert } from "../checks";
 import { sourceLink } from "../links";
+import { CopyPath, PanelResizer } from "./PanelChrome";
 
 interface Props {
   scan: ScanPayload;
@@ -51,6 +52,7 @@ export function CodePanel({ scan, path, line = null, onClose, onOpenDoc }: Props
 
   return (
     <section className="panel code-panel" aria-label={`Code: ${name}`}>
+      <PanelResizer />
       <header className="panel-head">
         <div className="panel-tabrow">
           <span className="panel-tab">Code</span>
@@ -61,7 +63,7 @@ export function CodePanel({ scan, path, line = null, onClose, onOpenDoc }: Props
           </button>
         </div>
         <h2 className="panel-title">{name}</h2>
-        <p className="panel-path">{path}</p>
+        <CopyPath path={path} />
         <div className="panel-actions">
           <a
             className="btn"
