@@ -75,7 +75,9 @@ export function TimelineView({ scan, ix, route, navigate, query, step, onMatchCo
     rootRef.current?.querySelectorAll<HTMLElement>(".tl-track").forEach((track) => {
       const items = [...track.children] as HTMLElement[];
       const now = items.findIndex((li) => !li.classList.contains("tl-done"));
-      const from = items[Math.max(0, now - 1)];
+      // Room for two phases: the last done one and the current; otherwise the current alone.
+      const roomy = (items[now]?.offsetWidth ?? 0) * 2 <= track.clientWidth;
+      const from = items[roomy ? Math.max(0, now - 1) : now];
       if (now <= 0 || !from || track.scrollWidth <= track.clientWidth) return;
       track.scrollLeft += from.getBoundingClientRect().left - track.getBoundingClientRect().left;
     });

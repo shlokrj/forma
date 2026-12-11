@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- On a phone the roadmap opens at the current phase itself (two phases do not fit side by side), and its doc path sits whole under the title instead of breaking mid-word.
 - On a phone the row of tabs scrolls to keep the current view's tab in sight.
 - On a phone the bar is back to one row of mark, search and buttons over a row of tabs: the rules that keep the wide bar from overflowing had also reached the phone layout, pushing the reload button onto a row of its own and the bar over the page.
 - With discrepancies to show, Checks lists "Matched to code" last among its groups, in place of a note pointing elsewhere.
