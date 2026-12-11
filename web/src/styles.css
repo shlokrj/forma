@@ -5395,6 +5395,7 @@ body.is-resizing {
 }
 
 .open-busy-elapsed {
+  animation: fade-in 400ms var(--ease) both;
   margin: 12px 0 0;
   font-size: 13px;
   color: var(--muted);
@@ -5486,6 +5487,16 @@ body.is-resizing {
 ::view-transition-group(forma-mark) {
   animation-duration: 640ms;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* While reading, the seconds counter hangs below the text, so the text above it stays put. */
+.welcome.is-busy .open-busy {
+  position: relative;
+}
+.welcome.is-busy .open-busy-elapsed {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
 }
 ::view-transition-old(welcome-title),
 ::view-transition-old(welcome-lede) {

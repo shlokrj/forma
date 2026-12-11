@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- While a project is read, the seconds counter fades in below the text without moving it: on the first screen the text had jumped up when the counter appeared.
 - The hosted open dialog speaks only of GitHub links; the line about running Forma on your own computer to open a folder is gone, as more confusing than helpful there.
 - An answer listing what is in a milestone or feature no longer repeats it on every line: "What's planned in Phase 7?" lists "Not done." under each task, not "Not done. Planned in Phase 7: bidirectional sync."
 - On a phone the question box hints "Ask a question" instead of an example cut off mid-word.
