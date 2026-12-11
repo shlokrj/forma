@@ -6,6 +6,8 @@ import type { Route } from "../route";
 import { cx } from "./DocMapView";
 import { SourceLink } from "./SourceLink";
 import { useMatchCursor, type MatchState, type SearchStep } from "../search";
+import { ownLine } from "./NextSteps";
+import { useListKeys } from "./Shortcuts";
 
 interface Props {
   scan: ScanPayload;
@@ -46,6 +48,11 @@ export function ChecksView({ scan, ix, route, navigate, query, step, onMatchCoun
   );
 
   const selected = groups.find((g) => g.id === route.entity) ?? groups[0];
+  useListKeys(
+    groups.map((g) => g.id),
+    selected?.id,
+    (id) => navigate({ entity: id }, { replace: true }),
+  );
   const open = (path: string, line: number) => navigate({ doc: path, line });
   const alerts = all.filter(isAlert).length;
   const evidenceCount = all.filter((f) => f.kind === "work-vs-code").length;
@@ -82,6 +89,7 @@ export function ChecksView({ scan, ix, route, navigate, query, step, onMatchCoun
                   isAlert(g.findings[0]!) && "is-alert",
                 )}
                 aria-current={g.id === selected?.id ? "true" : undefined}
+                data-list-id={g.id}
                 onClick={() => navigate({ entity: g.id })}
               >
                 <span className="entity-item-name">{g.title}</span>
@@ -181,7 +189,7 @@ function FindingRow({ f, onOpen }: { f: Finding; onOpen: (path: string, line: nu
             ))}
           </ul>
         )}
-        <p className="check-msg">{f.message}</p>
+        <p className="check-msg">{ownLine(f.message, f.claim.anchor)}</p>
       </div>
     </li>
   );

@@ -40,9 +40,19 @@ export function sourceName(scan: ScanPayload): { name: string; detail: string } 
   return { name: parts[parts.length - 1] ?? s.root, detail: s.root };
 }
 
+/** The views in the order of their tabs, which is also the order of the number keys. */
+export const TAB_VIEWS: readonly View[] = [
+  "docs",
+  "features",
+  "architecture",
+  "timeline",
+  "checks",
+  "ask",
+];
+
 /** Each view's tab, and what its search box finds. The ask view has its own question box. */
 const TABS: { view: Exclude<View, "home">; label: string; placeholder: string | null }[] = [
-  { view: "docs", label: "Docs", placeholder: "Find a doc by title or path" },
+  { view: "docs", label: "Docs", placeholder: "Find in the docs" },
   { view: "features", label: "Features", placeholder: "Find a feature" },
   { view: "architecture", label: "Architecture", placeholder: "Find a component or decision" },
   { view: "timeline", label: "Timeline", placeholder: "Find a task or progress note" },
@@ -174,6 +184,8 @@ export function TopBar({
             type="button"
             className="tab"
             aria-current={t.view === view ? "page" : undefined}
+            aria-keyshortcuts={String(TABS.indexOf(t) + 1)}
+            title={`${t.label} (${TABS.indexOf(t) + 1})`}
             onClick={() => onView(t.view)}
           >
             {t.label}
@@ -226,6 +238,7 @@ export function TopBar({
             }}
             autoComplete="off"
             enterKeyHint="search"
+            title="Search this view (/)"
           />
           {matches !== null && (
             <span className="topbar-matches" aria-live="polite">

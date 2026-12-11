@@ -19,6 +19,7 @@ import { GroupLabel } from "./GroupLabel";
 import { Legend } from "./Legend";
 import { LinkEdge } from "./LinkEdge";
 import { useMatchCursor, type MatchState, type SearchStep } from "../search";
+import { searchDocs } from "../docSearch";
 
 const nodeTypes: NodeTypes = { doc: DocCard, file: FileChip, label: GroupLabel };
 const edgeTypes: EdgeTypes = { doc: LinkEdge };
@@ -110,22 +111,23 @@ export function DocMapView({ scan, route, navigate, query, step, onMatchCount }:
     return { nodes, edges };
   }, [focus, layout.edges]);
 
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return null;
-    return layout.nodes.filter(
-      (n): n is Extract<FlowNode, { type: "doc" }> =>
-        n.type === "doc" &&
-        (n.data.title.toLowerCase().includes(q) || n.data.path.toLowerCase().includes(q)),
-    );
-  }, [query, layout.nodes]);
-  const matchIds = useMemo(() => (matches ? new Set(matches.map((m) => m.id)) : null), [matches]);
+  // Search finds docs by title or path first, then by their headings and text.
+  const hits = useMemo(() => {
+    if (!query.trim()) return null;
+    const shown = new Set(layout.nodes.filter((n) => n.type === "doc").map((n) => n.id));
+    return searchDocs(scan.docs, query).filter((h) => shown.has(h.path));
+  }, [query, scan.docs, layout.nodes]);
+  const matchIds = useMemo(() => (hits ? new Set(hits.map((h) => h.path)) : null), [hits]);
 
-  const matchList = useMemo(() => matches?.map((m) => m.id) ?? null, [matches]);
+  const matchList = useMemo(() => hits?.map((h) => h.path) ?? null, [hits]);
   useMatchCursor(
     matchList,
     step,
-    (id) => navigate({ doc: id, line: null }, { replace: true }),
+    (id) =>
+      navigate(
+        { doc: id, line: hits?.find((h) => h.path === id)?.line ?? null },
+        { replace: true },
+      ),
     onMatchCount,
   );
 

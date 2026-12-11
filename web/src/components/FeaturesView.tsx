@@ -18,6 +18,7 @@ import { ProgressBar, StatusBadge } from "./StatusBadge";
 import { TourCard } from "./TourCard";
 import { cx, reduceMotion } from "./DocMapView";
 import { useMatchCursor, type MatchState, type SearchStep } from "../search";
+import { useListKeys } from "./Shortcuts";
 
 interface Props {
   scan: ScanPayload;
@@ -79,6 +80,11 @@ export function FeaturesView({ scan, ix, route, navigate, query, step, onMatchCo
     ? route.entity
     : (listed[0] ?? possible[0])?.id;
   const ws = selectedId ? featureWorkspace(ix, selectedId) : null;
+  useListKeys(
+    [...listed, ...possible].map((f) => f.id),
+    selectedId,
+    (id) => navigate({ entity: id }, { replace: true }),
+  );
 
   // The tour of the open feature: each stop scrolls its part of the page into view and lights it.
   const tour = useMemo(
@@ -125,6 +131,7 @@ export function FeaturesView({ scan, ix, route, navigate, query, step, onMatchCo
         type="button"
         className="entity-item"
         aria-current={f.id === selectedId ? "true" : undefined}
+        data-list-id={f.id}
         onClick={() => navigate({ entity: f.id })}
       >
         <span className="entity-item-name" title={f.name}>
@@ -509,7 +516,7 @@ function WorkspaceStats({ ws }: { ws: FeatureWorkspace }) {
   const done = tasks.filter((t) => t.task.status === "done").length;
   const stats = [
     { label: "Requirements", value: String(ws.requirements.length) },
-    { label: "Tasks", value: tasks.length ? `${done} of ${tasks.length} done` : "None" },
+    { label: "Tasks", value: tasks.length ? `${done} of ${tasks.length} done` : "0" },
     {
       label: "Depends on",
       value: String(ws.components.length + ws.decisions.length),

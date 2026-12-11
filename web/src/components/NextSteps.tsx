@@ -39,6 +39,13 @@ export function ownLine(message: string, a: SourceAnchor): string {
   return message.startsWith(own) ? `This line ${message.slice(own.length)}` : message;
 }
 
+/** What each column says when it has nothing in it. */
+const EMPTY: Record<string, string> = {
+  fix: "Nothing disagrees with the code.",
+  build: "Nothing is left on the roadmap.",
+  missing: "No requirements are left open.",
+};
+
 /** What the docs and the code say is left: what to fix, what to build next, what is not built. */
 export function NextSteps({ scan, ix, navigate }: Props) {
   const columns = useMemo(() => {
@@ -111,6 +118,9 @@ export function NextSteps({ scan, ix, navigate }: Props) {
   }, [scan, ix, navigate]);
 
   if (columns.every((c) => !c.items.length)) return null;
+  // Empty columns become one quiet line under the cards instead of cards that say "Nothing here".
+  const shown = columns.filter((c) => c.items.length);
+  const empty = columns.filter((c) => !c.items.length).map((c) => EMPTY[c.id]);
 
   return (
     <section className="next reveal" aria-labelledby="next-title">
@@ -122,7 +132,7 @@ export function NextSteps({ scan, ix, navigate }: Props) {
         is not built yet.
       </p>
       <div className="next-grid">
-        {columns.map((c) => (
+        {shown.map((c) => (
           <article key={c.id} className="next-card glass reveal">
             <header>
               <span className="next-dot" style={{ background: swatchFill(c.swatch) }} />
@@ -130,7 +140,7 @@ export function NextSteps({ scan, ix, navigate }: Props) {
               <span className="next-count">{c.items.length + c.more}</span>
             </header>
             <p className="next-note">{c.note}</p>
-            {c.items.length ? (
+            {c.items.length > 0 && (
               <ul>
                 {c.items.map((it) => (
                   <li key={it.key}>
@@ -141,8 +151,6 @@ export function NextSteps({ scan, ix, navigate }: Props) {
                   </li>
                 ))}
               </ul>
-            ) : (
-              <p className="next-empty">Nothing here.</p>
             )}
             {c.more > 0 && c.onMore && (
               <button type="button" className="next-more" onClick={c.onMore}>
@@ -152,6 +160,7 @@ export function NextSteps({ scan, ix, navigate }: Props) {
           </article>
         ))}
       </div>
+      {empty.length > 0 && <p className="next-empty">{empty.join(" ")}</p>}
     </section>
   );
 }

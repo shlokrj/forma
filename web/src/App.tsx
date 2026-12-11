@@ -12,12 +12,13 @@ import { HomeView } from "./components/HomeView";
 import { NoDocs } from "./components/NoDocs";
 import { OpenDialog, Welcome } from "./components/OpenProject";
 import { TimelineView } from "./components/TimelineView";
-import { TopBar } from "./components/TopBar";
+import { ShortcutsDialog, isTyping } from "./components/Shortcuts";
+import { TAB_VIEWS, TopBar } from "./components/TopBar";
 import { isAlert } from "./checks";
 import { docRoute, indexModel } from "./model";
 import { placeIn } from "./place";
 import type { MatchState, SearchStep } from "./search";
-import { formatHash, parseHash, VIEW_LABELS, type Route } from "./route";
+import { formatHash, parseHash, VIEW_LABELS, type Route, type View } from "./route";
 
 export function App() {
   const [scan, setScan] = useState<ScanPayload | null>(null);
@@ -201,6 +202,36 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
   };
 
   const viewProps = { scan, route, navigate, query, step, onMatchCount: setMatchState };
+  const goToView = useCallback(
+    (view: View) => {
+      setQuery("");
+      // Keep your place: what you had open, or the nearest thing the new view shows.
+      navigate({ view, entity: placeIn(ix, routeRef.current.entity, view) });
+    },
+    [ix, navigate],
+  );
+
+  // 1 to 6 switch views, in the order of the tabs; ? lists every key.
+  const [showKeys, setShowKeys] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector("dialog[open]")) return;
+      if (e.key === "?") {
+        e.preventDefault();
+        setShowKeys(true);
+        return;
+      }
+      const view = TAB_VIEWS[Number(e.key) - 1];
+      if (/^[1-9]$/.test(e.key) && view) {
+        e.preventDefault();
+        goToView(view);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [goToView]);
+
   // Evidence can point at source files; those open in the code panel.
   const isDoc = (path: string) => scan.docs.some((d) => d.path === path);
 
@@ -209,11 +240,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
       <TopBar
         scan={scan}
         view={route.view}
-        onView={(view) => {
-          setQuery("");
-          // Keep your place: what you had open, or the nearest thing the new view shows.
-          navigate({ view, entity: placeIn(ix, route.entity, view) });
-        }}
+        onView={goToView}
         featureCount={scan.model.entities.filter((e) => e.type === "feature").length}
         alertCount={scan.verification.findings.filter(isAlert).length}
         query={query}
@@ -225,6 +252,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         matches={matchState}
         liveNote={liveNote}
       />
+      <ShortcutsDialog open={showKeys} onClose={() => setShowKeys(false)} />
       <OpenDialog
         open={switching}
         onClose={() => setSwitching(false)}

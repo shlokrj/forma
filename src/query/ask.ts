@@ -2,7 +2,7 @@
  * Questions in plain words, answered from the project model. Rules read the question into a query
  * (decision 006); the query is answered with citations.
  */
-import type { EntityType, WorkStatus } from "../model/types.js";
+import type { Entity, EntityType, WorkStatus } from "../model/types.js";
 import { displayName, type QueryContext } from "./context.js";
 import { about, list, STATUS_NAMES, TYPE_NAMES } from "./describe.js";
 import { gaps } from "./gaps.js";
@@ -144,8 +144,11 @@ export function run(cx: QueryContext, query: Query): Answer {
 export function suggest(cx: QueryContext): string[] {
   const first = (type: EntityType) => {
     const all = cx.model.entities.filter((e) => e.type === type);
-    // The one most connected, as the most interesting to ask about.
-    return all.sort((a, b) => degree(cx, b.id) - degree(cx, a.id))[0];
+    // The one most connected, as the most interesting to ask about, among names short enough to
+    // read as a question ("Unity Catalog Volume videos · labels · features · models" is not).
+    const readable = (e: Entity) => e.name.length <= 32 && !/[·|/]/.test(e.name);
+    const pool = all.some(readable) ? all.filter(readable) : all;
+    return pool.sort((a, b) => degree(cx, b.id) - degree(cx, a.id))[0];
   };
   const component = first("component");
   const feature = first("feature");

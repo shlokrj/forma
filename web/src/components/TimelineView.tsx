@@ -59,8 +59,12 @@ export function TimelineView({ scan, ix, route, navigate, query, step, onMatchCo
   useEffect(() => {
     if (!selectedEntity) return;
     const el = rootRef.current?.querySelector(`[data-entity="${CSS.escape(selectedEntity.id)}"]`);
-    el?.scrollIntoView({
-      block: "nearest",
+    if (!el) return;
+    // Something out of sight comes to the middle; something already in sight stays put.
+    const r = el.getBoundingClientRect();
+    const inSight = r.top >= 80 && r.bottom <= window.innerHeight - 24;
+    el.scrollIntoView({
+      block: inSight ? "nearest" : "center",
       inline: "nearest",
       behavior: reduceMotion() ? "auto" : "smooth",
     });
