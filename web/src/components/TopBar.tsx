@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ScanPayload } from "../api";
 import type { View } from "../route";
+import type { MatchState } from "../search";
 import { LogoMark } from "./Logo";
 
 interface Props {
@@ -12,12 +13,13 @@ interface Props {
   alertCount: number;
   query: string;
   onQuery: (q: string) => void;
-  onSubmitQuery: () => void;
+  /** Move to the next match (1) or the previous one (-1). */
+  onStep: (dir: 1 | -1) => void;
   onRescan: () => void;
   /** Open the "open a project" dialog. */
   onSwitch: () => void;
   rescanning: boolean;
-  matchCount: number | null;
+  matches: MatchState | null;
   /** "Updated: docs/spec.md changed", shortly after the server scanned again on its own. */
   liveNote: string | null;
 }
@@ -56,13 +58,45 @@ export function TopBar({
   alertCount,
   query,
   onQuery,
-  onSubmitQuery,
+  onStep,
   onRescan,
   onSwitch,
   rescanning,
-  matchCount,
+  matches,
   liveNote,
 }: Props) {
+  const searchRef = useRef<HTMLInputElement>(null);
+  const hasSearch = view !== "home" && TABS.find((t) => t.view === view)?.placeholder != null;
+
+  // Find conventions: / or Cmd/Ctrl+F puts the cursor in the search box (a second Cmd+F, from
+  // inside it, is the browser's own find), and Cmd/Ctrl+G or Shift+Cmd/Ctrl+G steps through.
+  useEffect(() => {
+    if (!hasSearch) return;
+    const onKey = (e: KeyboardEvent) => {
+      const input = searchRef.current;
+      if (!input) return;
+      const typing =
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        (e.target instanceof HTMLElement && e.target.isContentEditable);
+      const mod = e.metaKey || e.ctrlKey;
+      if (document.querySelector("dialog[open]")) return;
+      if (
+        (e.key === "/" && !typing && !mod) ||
+        (mod && e.key.toLowerCase() === "f" && e.target !== input)
+      ) {
+        e.preventDefault();
+        input.focus();
+        input.select();
+      } else if (mod && e.key.toLowerCase() === "g" && input.value.trim()) {
+        e.preventDefault();
+        onStep(e.shiftKey ? -1 : 1);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [hasSearch, onStep]);
+
   const { name, detail } = sourceName(scan);
   // The current tab's pill slides from tab to tab.
   const nav = useRef<HTMLElement>(null);
@@ -165,7 +199,7 @@ export function TopBar({
           role="search"
           onSubmit={(e) => {
             e.preventDefault();
-            onSubmitQuery();
+            onStep(1);
           }}
         >
           <label htmlFor="search" className="sr-only">
@@ -173,15 +207,71 @@ export function TopBar({
           </label>
           <input
             id="search"
+            ref={searchRef}
             type="search"
             placeholder={TABS.find((t) => t.view === view)?.placeholder ?? "Search"}
             value={query}
             onChange={(e) => onQuery(e.target.value)}
+            onKeyDown={(e) => {
+              // Shift+Enter goes back, as in a browser's find.
+              if (e.key === "Enter" && e.shiftKey) {
+                e.preventDefault();
+                onStep(-1);
+              } else if (e.key === "Escape") {
+                // First Escape clears the search, the next leaves the box.
+                if (query) onQuery("");
+                else e.currentTarget.blur();
+                e.preventDefault();
+              }
+            }}
             autoComplete="off"
+            enterKeyHint="search"
           />
-          {matchCount !== null && (
+          {matches !== null && (
             <span className="topbar-matches" aria-live="polite">
-              {matchCount === 0 ? "No matches" : `${matchCount} found`}
+              {matches.total === 0
+                ? "No matches"
+                : matches.current === null
+                  ? `${matches.total} found`
+                  : `${matches.current + 1} of ${matches.total}`}
+            </span>
+          )}
+          {matches !== null && matches.total > 0 && (
+            <span className="topbar-steps">
+              <button
+                type="button"
+                onClick={() => onStep(-1)}
+                aria-label="Previous match"
+                title="Previous match (Shift+Enter)"
+              >
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                  <path
+                    d="M4 10l4-4 4 4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+              <button
+                type="button"
+                onClick={() => onStep(1)}
+                aria-label="Next match"
+                title="Next match (Enter)"
+              >
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                  <path
+                    d="M4 6l4 4 4-4"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
             </span>
           )}
         </form>

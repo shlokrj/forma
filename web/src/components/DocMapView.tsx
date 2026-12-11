@@ -18,6 +18,7 @@ import { FileChip } from "./FileChip";
 import { GroupLabel } from "./GroupLabel";
 import { Legend } from "./Legend";
 import { LinkEdge } from "./LinkEdge";
+import { useMatchCursor, type MatchState, type SearchStep } from "../search";
 
 const nodeTypes: NodeTypes = { doc: DocCard, file: FileChip, label: GroupLabel };
 const edgeTypes: EdgeTypes = { doc: LinkEdge };
@@ -32,11 +33,11 @@ interface Props {
   route: Route;
   navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
   query: string;
-  submitNonce: number;
-  onMatchCount: (n: number | null) => void;
+  step: SearchStep;
+  onMatchCount: (m: MatchState | null) => void;
 }
 
-export function DocMapView({ scan, route, navigate, query, submitNonce, onMatchCount }: Props) {
+export function DocMapView({ scan, route, navigate, query, step, onMatchCount }: Props) {
   const rf = useReactFlow();
   const selected = route.doc;
   const [hovered, setHovered] = useState<string | null>(null);
@@ -120,15 +121,13 @@ export function DocMapView({ scan, route, navigate, query, submitNonce, onMatchC
   }, [query, layout.nodes]);
   const matchIds = useMemo(() => (matches ? new Set(matches.map((m) => m.id)) : null), [matches]);
 
-  useEffect(() => onMatchCount(matches ? matches.length : null), [matches, onMatchCount]);
-
-  const firstSubmit = useRef(submitNonce);
-  useEffect(() => {
-    if (submitNonce === firstSubmit.current) return;
-    const first = matches?.[0];
-    if (first) navigate({ doc: first.id, line: null }, { replace: true });
-    // Only new submissions trigger this; matches are read at that moment.
-  }, [submitNonce]);
+  const matchList = useMemo(() => matches?.map((m) => m.id) ?? null, [matches]);
+  useMatchCursor(
+    matchList,
+    step,
+    (id) => navigate({ doc: id, line: null }, { replace: true }),
+    onMatchCount,
+  );
 
   const openDoc = useCallback(
     (id: string) => {

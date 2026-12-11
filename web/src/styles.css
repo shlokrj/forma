@@ -217,7 +217,10 @@ code {
 .topbar-source {
   display: flex;
   flex-direction: column;
+  flex: 0 1 auto;
   min-width: 0;
+  max-width: 260px;
+  margin-right: 8px;
   line-height: 1.25;
 }
 .topbar-name {
@@ -230,12 +233,15 @@ code {
   color: var(--muted);
   font-size: 12px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .topbar-search {
   position: relative;
   margin-left: auto;
-  width: min(340px, 40vw);
+  flex: 0 1 340px;
+  min-width: 200px;
 }
 .topbar-search input {
   width: 100%;
@@ -255,12 +261,51 @@ code {
   border-color: var(--rule-strong);
   outline: none;
 }
+/* With matches, the count and the arrows sit at the end of the box, as in a browser's find. */
+.topbar-search:has(.topbar-steps) input {
+  padding-right: 128px;
+}
+.topbar-search:has(.topbar-steps) .topbar-matches {
+  right: 64px;
+}
+.topbar-steps {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  gap: 2px;
+}
+.topbar-steps button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease),
+    color 150ms var(--ease);
+}
+.topbar-steps button:hover {
+  background: rgba(23, 23, 26, 0.06);
+  color: var(--ink);
+}
+.topbar-steps button:focus-visible {
+  outline: 2px solid var(--highlighter);
+  outline-offset: 1px;
+}
 .topbar-matches {
   position: absolute;
   right: 14px;
   top: 50%;
   transform: translateY(-50%);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--muted);
   pointer-events: none;
 }
@@ -2684,6 +2729,9 @@ code {
   .topbar-matches,
   .topbar-live {
     display: none;
+  }
+  .topbar-search:has(.topbar-steps) input {
+    padding-right: 64px;
   }
   .workspace {
     position: relative;

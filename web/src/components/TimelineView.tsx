@@ -11,6 +11,7 @@ import { SourceLink } from "./SourceLink";
 import { ProgressBar, StatusBadge } from "./StatusBadge";
 import { LOG_STOP, timelineTour } from "../timelineTour";
 import { TourCard } from "./TourCard";
+import { useMatchCursor, type MatchState, type SearchStep } from "../search";
 
 interface Props {
   scan: ScanPayload;
@@ -18,21 +19,13 @@ interface Props {
   route: Route;
   navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
   query: string;
-  submitNonce: number;
-  onMatchCount: (n: number | null) => void;
+  step: SearchStep;
+  onMatchCount: (m: MatchState | null) => void;
 }
 
 const TIMELINE_TYPES = new Set(["milestone", "task", "event"]);
 
-export function TimelineView({
-  scan,
-  ix,
-  route,
-  navigate,
-  query,
-  submitNonce,
-  onMatchCount,
-}: Props) {
+export function TimelineView({ scan, ix, route, navigate, query, step, onMatchCount }: Props) {
   const t = useMemo(() => timeline(ix), [ix]);
   const rootRef = useRef<HTMLDivElement>(null);
   const selected = route.entity && ix.byId.get(route.entity);
@@ -60,15 +53,7 @@ export function TimelineView({
     return ids;
   }, [q, t]);
   const matchSet = useMemo(() => (matches ? new Set(matches) : null), [matches]);
-  useEffect(() => onMatchCount(matches ? matches.length : null), [matches, onMatchCount]);
-
-  const firstSubmit = useRef(submitNonce);
-  useEffect(() => {
-    if (submitNonce === firstSubmit.current) return;
-    const first = matches?.[0];
-    if (first) navigate({ entity: first }, { replace: true });
-    // Only new submissions trigger this; matches are read at that moment.
-  }, [submitNonce]);
+  useMatchCursor(matches, step, (id) => navigate({ entity: id }, { replace: true }), onMatchCount);
 
   // Bring the selected item into view when it was opened from elsewhere.
   useEffect(() => {

@@ -1,10 +1,11 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import type { Evidence, Finding, ScanPayload } from "../api";
 import { byDoc, checkGroups, featureOf, isAlert, type CheckGroup } from "../checks";
 import type { ModelIndex } from "../model";
 import type { Route } from "../route";
 import { cx } from "./DocMapView";
 import { SourceLink } from "./SourceLink";
+import { useMatchCursor, type MatchState, type SearchStep } from "../search";
 
 interface Props {
   scan: ScanPayload;
@@ -12,13 +13,14 @@ interface Props {
   route: Route;
   navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
   query: string;
-  onMatchCount: (n: number | null) => void;
+  step: SearchStep;
+  onMatchCount: (m: MatchState | null) => void;
 }
 
 /** Docs listed open before the rest fold away. */
 const OPEN_DOCS = 6;
 
-export function ChecksView({ scan, ix, route, navigate, query, onMatchCount }: Props) {
+export function ChecksView({ scan, ix, route, navigate, query, step, onMatchCount }: Props) {
   const q = query.trim().toLowerCase();
   const all = scan.verification.findings;
   const shown = useMemo(
@@ -34,7 +36,14 @@ export function ChecksView({ scan, ix, route, navigate, query, onMatchCount }: P
     [all, q],
   );
   const groups = useMemo(() => checkGroups(shown), [shown]);
-  useEffect(() => onMatchCount(q ? shown.length : null), [q, shown.length, onMatchCount]);
+  // Enter in the search box opens each group of matching checks in turn.
+  const matchList = useMemo(() => (q ? groups.map((g) => g.id) : null), [q, groups]);
+  useMatchCursor(
+    matchList,
+    step,
+    (id) => navigate({ entity: id }, { replace: true }),
+    onMatchCount,
+  );
 
   const selected = groups.find((g) => g.id === route.entity) ?? groups[0];
   const open = (path: string, line: number) => navigate({ doc: path, line });

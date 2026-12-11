@@ -16,6 +16,7 @@ import { TopBar } from "./components/TopBar";
 import { isAlert } from "./checks";
 import { docRoute, indexModel } from "./model";
 import { placeIn } from "./place";
+import type { MatchState, SearchStep } from "./search";
 import { formatHash, parseHash, VIEW_LABELS, type Route } from "./route";
 
 export function App() {
@@ -86,8 +87,8 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
   const routeRef = useRef(route);
   routeRef.current = route;
   const [query, setQuery] = useState("");
-  const [submitNonce, setSubmitNonce] = useState(0);
-  const [matchCount, setMatchCount] = useState<number | null>(null);
+  const [step, setStep] = useState<SearchStep>({ n: 0, dir: 1 });
+  const [matchState, setMatchState] = useState<MatchState | null>(null);
   const [rescanning, setRescanning] = useState(false);
   const [rescanError, setRescanError] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
@@ -199,7 +200,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
     };
   };
 
-  const viewProps = { scan, route, navigate, query, onMatchCount: setMatchCount };
+  const viewProps = { scan, route, navigate, query, step, onMatchCount: setMatchState };
   // Evidence can point at source files; those open in the code panel.
   const isDoc = (path: string) => scan.docs.some((d) => d.path === path);
 
@@ -217,11 +218,11 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         alertCount={scan.verification.findings.filter(isAlert).length}
         query={query}
         onQuery={setQuery}
-        onSubmitQuery={() => setSubmitNonce((n) => n + 1)}
+        onStep={(dir) => setStep((s) => ({ n: s.n + 1, dir }))}
         onRescan={() => void doRescan()}
         onSwitch={() => setSwitching(true)}
         rescanning={rescanning}
-        matchCount={matchCount}
+        matches={matchState}
         liveNote={liveNote}
       />
       <OpenDialog
@@ -259,15 +260,15 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         ) : route.view === "features" ? (
           <FeaturesView {...viewProps} ix={ix} />
         ) : route.view === "architecture" ? (
-          <ArchitectureView {...viewProps} ix={ix} submitNonce={submitNonce} />
+          <ArchitectureView {...viewProps} ix={ix} />
         ) : route.view === "timeline" ? (
-          <TimelineView {...viewProps} ix={ix} submitNonce={submitNonce} />
+          <TimelineView {...viewProps} ix={ix} />
         ) : route.view === "checks" ? (
           <ChecksView {...viewProps} ix={ix} />
         ) : route.view === "ask" ? (
           <AskView scan={scan} ix={ix} route={route} navigate={navigate} />
         ) : (
-          <DocMapView {...viewProps} submitNonce={submitNonce} />
+          <DocMapView {...viewProps} />
         )}
         {route.doc && !isDoc(route.doc) && (
           <CodePanel

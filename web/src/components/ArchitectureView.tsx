@@ -9,7 +9,7 @@ import {
   type FitViewOptions,
   type NodeTypes,
 } from "@xyflow/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Entity, EntityType, RelationType } from "../api";
 import { architectureGraph, layoutArchitecture, type ArchNode } from "../archGraph";
 import { ENTITY_LABELS, ENTITY_SWATCH, swatchFill } from "../kinds";
@@ -23,6 +23,7 @@ import { EntityNode } from "./EntityNode";
 import { TourCard } from "./TourCard";
 import { architectureTour } from "../tour";
 import { GroupLabel } from "./GroupLabel";
+import { useMatchCursor, type MatchState, type SearchStep } from "../search";
 
 const nodeTypes: NodeTypes = { entity: EntityNode, label: GroupLabel };
 const edgeTypes: EdgeTypes = { arch: ArchEdge };
@@ -39,8 +40,8 @@ interface Props {
   route: Route;
   navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
   query: string;
-  submitNonce: number;
-  onMatchCount: (n: number | null) => void;
+  step: SearchStep;
+  onMatchCount: (m: MatchState | null) => void;
 }
 
 /**
@@ -56,7 +57,14 @@ const OVERVIEW_FIT: FitViewOptions = {
   minZoom: 0.7,
 };
 
-export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMatchCount }: Props) {
+export function ArchitectureView({
+  ix,
+  route,
+  navigate,
+  query,
+  step: searchStep,
+  onMatchCount,
+}: Props) {
   const rf = useReactFlow();
   const graph = useMemo(() => architectureGraph(ix), [ix]);
   const [mode, setMode] = useState<"map" | "layers">("map");
@@ -154,15 +162,13 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
     );
   }, [query, layout.nodes]);
   const matchIds = useMemo(() => (matches ? new Set(matches.map((m) => m.id)) : null), [matches]);
-  useEffect(() => onMatchCount(matches ? matches.length : null), [matches, onMatchCount]);
-
-  const firstSubmit = useRef(submitNonce);
-  useEffect(() => {
-    if (submitNonce === firstSubmit.current) return;
-    const first = matches?.[0];
-    if (first) navigate({ entity: first.id }, { replace: true });
-    // Only new submissions trigger this; matches are read at that moment.
-  }, [submitNonce]);
+  const matchList = useMemo(() => matches?.map((m) => m.id) ?? null, [matches]);
+  useMatchCursor(
+    matchList,
+    searchStep,
+    (id) => navigate({ entity: id }, { replace: true }),
+    onMatchCount,
+  );
 
   const select = useCallback(
     (id: string) => {

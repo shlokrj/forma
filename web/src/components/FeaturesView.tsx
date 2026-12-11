@@ -17,6 +17,7 @@ import { UiPreview } from "./UiPreview";
 import { ProgressBar, StatusBadge } from "./StatusBadge";
 import { TourCard } from "./TourCard";
 import { cx, reduceMotion } from "./DocMapView";
+import { useMatchCursor, type MatchState, type SearchStep } from "../search";
 
 interface Props {
   scan: ScanPayload;
@@ -24,7 +25,8 @@ interface Props {
   route: Route;
   navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
   query: string;
-  onMatchCount: (n: number | null) => void;
+  step: SearchStep;
+  onMatchCount: (m: MatchState | null) => void;
 }
 
 /** Features below this confidence are probably narrative sections, not features. */
@@ -40,7 +42,7 @@ const STATUS_GROUPS: { label: string; statuses: Entity["status"][] }[] = [
 /** How many docs to list before "Show all". */
 const DOCS_SHOWN = 4;
 
-export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }: Props) {
+export function FeaturesView({ scan, ix, route, navigate, query, step, onMatchCount }: Props) {
   const features = useMemo(() => ix.model.entities.filter((e) => e.type === "feature"), [ix]);
   const fi = useMemo(() => indexFindings(ix, scan.verification.findings), [ix, scan]);
   const q = query.trim().toLowerCase();
@@ -55,13 +57,23 @@ export function FeaturesView({ scan, ix, route, navigate, query, onMatchCount }:
         : features,
     [features, q],
   );
-  useEffect(() => onMatchCount(q ? shown.length : null), [q, shown.length, onMatchCount]);
 
   const sure = shown.filter((f) => f.confidence >= SURE);
   const possible = shown.filter((f) => f.confidence < SURE);
   // With nothing picked, open the first feature as the list shows it: grouped by status.
   const listed = STATUS_GROUPS.flatMap(({ statuses }) =>
     sure.filter((f) => statuses.includes(f.status)),
+  );
+  // Enter in the search box opens each match in the order the list shows them.
+  const matchList = useMemo(
+    () => (q ? [...listed, ...possible].map((f) => f.id) : null),
+    [q, listed, possible],
+  );
+  useMatchCursor(
+    matchList,
+    step,
+    (id) => navigate({ entity: id }, { replace: true }),
+    onMatchCount,
   );
   const selectedId = route.entity?.startsWith("feature:")
     ? route.entity
