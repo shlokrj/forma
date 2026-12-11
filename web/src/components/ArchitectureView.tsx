@@ -18,6 +18,8 @@ import { ArchEdge } from "./ArchEdge";
 import { cx, reduceMotion } from "./DocMapView";
 import { EntityDetails } from "./EntityDetails";
 import { EntityNode } from "./EntityNode";
+import { TourCard } from "./TourCard";
+import { architectureTour } from "../tour";
 import { GroupLabel } from "./GroupLabel";
 
 const nodeTypes: NodeTypes = { entity: EntityNode, label: GroupLabel };
@@ -45,6 +47,13 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
   const [hidden, setHidden] = useState<ReadonlySet<EntityType>>(new Set());
   const [hovered, setHovered] = useState<string | null>(null);
   const layout = useMemo(() => layoutArchitecture(graph, hidden), [graph, hidden]);
+  const tour = useMemo(() => architectureTour(graph), [graph]);
+  const [stepIx, setStepIx] = useState<number | null>(null);
+  const step = stepIx !== null ? (tour[stepIx] ?? null) : null;
+  // The overview shows the whole map as it is; later stops light up their part of it.
+  const lights = step !== null && step.id !== "overview";
+  const tourFocus = useMemo(() => (step && lights ? new Set(step.focus) : null), [step, lights]);
+  const tourFlow = useMemo(() => (step && lights ? new Set(step.flow) : null), [step, lights]);
 
   const inGraph = (id: string | null) => !!id && layout.nodes.some((n) => n.id === id);
   const selected = inGraph(route.entity) ? route.entity : null;
@@ -78,8 +87,33 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
     if (selected) frame(selected);
   }, [selected, frame]);
 
+  // Each stop of the tour brings its cards into view, beside the tour card.
+  useEffect(() => {
+    if (!step) return;
+    const shown = new Set(layout.nodes.map((n) => n.id));
+    const narrow = window.matchMedia("(max-width: 760px)").matches;
+    void rf.fitView({
+      nodes: step.focus.filter((x) => shown.has(x)).map((x) => ({ id: x })),
+      padding: narrow
+        ? { top: "32px", right: "24px", bottom: "58%", left: "24px" }
+        : { top: "64px", right: "64px", bottom: "96px", left: "420px" },
+      maxZoom: 1,
+      duration: reduceMotion() ? 0 : 700,
+    });
+  }, [step, layout.nodes, rf]);
+
+  const endTour = useCallback(() => {
+    setStepIx(null);
+    void rf.fitView({
+      padding: { top: "40px", right: "48px", bottom: "88px", left: "48px" },
+      maxZoom: 1,
+      duration: reduceMotion() ? 0 : 600,
+    });
+  }, [rf]);
+
   // Impact of the hovered or selected entity: what would change with it, and what it relies on.
-  const focus = hovered ?? selected;
+  // The tour shows its own path instead.
+  const focus = step ? null : (hovered ?? selected);
   const reach = useMemo(() => {
     if (!focus) return null;
     const { dependents, dependencies } = impact(ix, focus);
@@ -111,6 +145,7 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
 
   const select = useCallback(
     (id: string) => {
+      setStepIx(null);
       navigate({ entity: id }, { replace: true });
     },
     [navigate],
@@ -120,6 +155,13 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
     () =>
       layout.nodes.map((n) => {
         if (n.type === "label") return n;
+        if (tourFocus) {
+          return {
+            ...n,
+            className: tourFocus.has(n.id) ? "is-tour" : "is-dim",
+            data: { ...n.data, onOpen: select },
+          } as ArchNode;
+        }
         const affected = reach?.affected.has(n.id) ?? false;
         const upstream = reach?.upstream.has(n.id) ?? false;
         const inReach = n.id === focus || affected || upstream;
@@ -135,12 +177,22 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
           data: { ...n.data, onOpen: select },
         } as ArchNode;
       }),
-    [layout.nodes, reach, focus, matchIds, selected, select],
+    [layout.nodes, reach, focus, matchIds, selected, select, tourFocus],
   );
 
   const edges = useMemo(
     () =>
       layout.edges.map((e) => {
+        const markerEnd = {
+          type: MarkerType.ArrowClosed,
+          width: 14,
+          height: 14,
+          color: "#3A4558",
+        };
+        // The tour animates the arrows it follows, in the direction they point.
+        if (tourFlow) {
+          return { ...e, className: tourFlow.has(e.id) ? "is-flow" : "is-dim", markerEnd };
+        }
         // A change travels against the arrow: from the target to whatever points at it.
         const lit =
           reach !== null &&
@@ -156,7 +208,7 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
           markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: "#3A4558" },
         };
       }),
-    [layout.edges, reach, focus],
+    [layout.edges, reach, focus, tourFlow],
   );
 
   const counts = useMemo(() => {
@@ -194,7 +246,7 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
         edgeTypes={edgeTypes}
         onNodeMouseEnter={(_, n) => n.type !== "label" && setHovered(n.id)}
         onNodeMouseLeave={() => setHovered(null)}
-        onPaneClick={() => navigate({ entity: null }, { replace: true })}
+        onPaneClick={() => !step && navigate({ entity: null }, { replace: true })}
         nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable={false}
@@ -215,7 +267,35 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
         <Controls showInteractive={false} position="bottom-right" />
       </ReactFlow>
 
-      {selectedEntity && (
+      {step && stepIx !== null && (
+        <div className="inspector">
+          <TourCard
+            steps={tour}
+            index={stepIx}
+            onIndex={setStepIx}
+            onClose={endTour}
+            onSource={(doc, line) => navigate({ doc, line })}
+          />
+        </div>
+      )}
+
+      {!step && !selectedEntity && tour.length > 1 && (
+        <button
+          type="button"
+          className="btn btn-ink tour-start"
+          onClick={() => {
+            navigate({ entity: null }, { replace: true });
+            setStepIx(0);
+          }}
+        >
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+            <path d="M5 3.5v9l7-4.5z" fill="currentColor" />
+          </svg>
+          Walk me through it
+        </button>
+      )}
+
+      {!step && selectedEntity && (
         <div className="inspector">
           <EntityDetails
             ix={ix}

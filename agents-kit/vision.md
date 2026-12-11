@@ -73,7 +73,7 @@ Sources: `spec.md`, `design-system.md`, `roadmap.md`, `progress.md`, `architectu
 ## Who it is for
 
 - **Solo developers and small teams** who write specs and plans in Markdown, often together with AI coding agents.
-- **Developers onboarding** onto an unfamiliar repo who want the big picture quickly.
+- **Developers onboarding** onto an unfamiliar repo who want the big picture quickly. Forma should make a project's architecture clear and easy to follow, walking them through it with motion that shows what connects to what.
 - **Tech leads and PMs** who want to see progress and drift without reading every file.
 - **AI-agent-heavy workflows**, where `AGENTS.md`, plans and task files multiply quickly and become hard to follow.
 

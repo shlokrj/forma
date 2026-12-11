@@ -4,9 +4,17 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 6: bidirectional sync**, not started. Phases 0–5 are done.
+**Phase 6: explain the project**, in progress: the architecture tour is done. Next: changes that spread step by step on the map. Phases 0–5 are done; bidirectional sync moved to phase 7, after this.
 
 ## Log
+
+### 2026-12-10
+
+- New phase 6, explain the project, before write-back: Forma's first job is to make a project's architecture clear and easy to follow, with motion that explains (decision 010).
+- Guided tour of the architecture ("Walk me through it" on the Architecture view):
+  - Steps come from the model (`web/src/tour.ts`): the big picture (what the docs describe, how to read an arrow), then from the components nothing else uses, along what each one uses, breadth first, to the decisions behind them; then what the features rely on, and what nothing connects to. Long walks are cut at 12 stops and summed up.
+  - Each stop moves the camera to its cards, outlines them and swipes their names with the highlighter, dims the rest, and runs a pulse along the arrows it follows toward what they use. The caption says it in plain words, quotes the doc where it says more ("Sessions live in Postgres and expire after 7 days."), and cites the lines.
+  - Back, Next, the progress bar and the arrow keys move between stops; Escape ends the tour and shows the whole map again. With reduced motion, the camera jumps and nothing moves.
 
 ### 2026-12-09
 

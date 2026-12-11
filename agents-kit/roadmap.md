@@ -56,7 +56,18 @@ Phases build on each other. Each phase should ship something usable on its own.
 - [x] Gap analysis ("which requirements aren't implemented")
 - [x] Answers shown as highlighted views with file citations
 
-## Phase 6: bidirectional sync
+## Phase 6: explain the project
+
+Make a project's architecture clear at a glance and easy to follow for someone new to it. Motion is used to explain: what is being talked about, which way things connect, how a change spreads (decision 010).
+
+- [x] Guided tour of the architecture: step by step from where nothing points in, along what each part uses, with captions that quote and cite the docs
+- [ ] Changes that spread step by step on the map, and arrows that show their direction
+- [ ] Tours of a feature (from its requirements to the code that builds it) and of the timeline
+- [ ] Transitions between views that keep your place, so going from a feature to its architecture shows where you went
+
+**Exit:** someone new to a repo can explain its architecture after taking the tour.
+
+## Phase 7: bidirectional sync
 
 - [ ] Edits in views become minimal Markdown patches
 - [ ] Diff preview and approval before writing

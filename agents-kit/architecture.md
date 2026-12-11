@@ -142,6 +142,8 @@ Verification also shows where the work is: each requirement and task in the feat
 
 Every entity link opens the view that suits it (`entityRoute`), and docs offer "Show in …" (`docRoute`). Workflow views are not built yet.
 
+The Architecture view has a guided tour (`tour.ts`, `TourCard.tsx`). Its steps are computed from the architecture graph: an overview, then from components nothing else uses, breadth first along `depends_on` and `decided_by`, one stop per component with the arrows leaving it; then the features and what they use or are designed with; then what is unconnected. Each step names the entities to frame and light, the relations to animate, an optional quote (the entity's first detail or fact) and its citations. The view frames the step's entities beside the tour card, dims everything else, swipes the names with the highlighter and runs a dash pulse along the step's arrows in their direction.
+
 The Ask view (`AskView.tsx`, `#/ask?q=…`) puts questions to the query layer (component 7) and shows the answer: what the question was read as, the summary, a button to the view that already shows the answer highlighted (a component's impact in Architecture, a feature in Features), and the answer's groups, each item with why it is there and links to its doc and code lines. An impact answer is also drawn as a map (`answerMap.ts`): what changed on the left, what it reaches in columns by steps away, joined by the relations the change spread along, in the highlighter yellow. Long columns are cut with "and N more". The question is asked again after every scan.
 
 ### 7. Query layer

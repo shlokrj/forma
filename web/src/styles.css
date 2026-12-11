@@ -2861,3 +2861,177 @@ code {
     max-width: 100%;
   }
 }
+
+/* Guided tour of the architecture: a highlighter marks what is being explained, and the arrows it
+   follows carry a pulse toward what they use. */
+
+.btn-ink {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+}
+.btn-ink:hover {
+  background: var(--ink-2);
+  border-color: var(--ink-2);
+}
+
+.tour-start {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 6;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px 0 12px;
+}
+
+.tour {
+  padding: 12px 18px 16px;
+}
+.tour-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tour-progress {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tour-progress li {
+  flex: 1;
+}
+.tour-progress button {
+  display: block;
+  width: 100%;
+  height: 14px;
+  padding: 5px 0;
+  border: 0;
+  background: var(--rule);
+  background-clip: content-box;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: background-color 300ms ease;
+}
+.tour-progress button.is-done {
+  background-color: #8a94a5;
+}
+.tour-progress button.is-current {
+  background-color: var(--ink);
+}
+
+.tour-body {
+  animation: tour-in 280ms ease-out both;
+}
+.tour-body h2 {
+  margin: 12px 0 4px;
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+}
+.tour-text {
+  margin: 0;
+  font: 400 16px/1.5 var(--serif);
+}
+.tour-quote {
+  margin: 12px 0 0;
+  padding: 8px 10px 6px 12px;
+  border-left: 3px solid var(--highlighter);
+  background: var(--wash);
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+.tour-quote p {
+  margin: 0 0 2px;
+}
+.tour-quote .source-link {
+  margin-left: -5px;
+}
+.tour-cites {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+.tour-cites > span {
+  margin-right: 2px;
+}
+.tour-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+.tour-count {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+@keyframes tour-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* The stops: cards outlined, names swiped with the highlighter once the camera arrives. */
+.react-flow__node.is-tour .arch-card {
+  border: 2px solid var(--ink);
+  border-top-color: var(--kind);
+  padding: 8px 11px 7px;
+}
+.react-flow__node.is-tour .doc-title-text {
+  background: linear-gradient(
+      transparent 48%,
+      var(--highlighter) 48%,
+      var(--highlighter) 92%,
+      transparent 92%
+    )
+    no-repeat 0 0 / 100% 100%;
+  animation: highlighter-swipe 520ms 380ms cubic-bezier(0.3, 0.7, 0.4, 1) both;
+}
+@keyframes highlighter-swipe {
+  from {
+    background-size: 0% 100%;
+  }
+}
+.react-flow__node.is-dim {
+  transition: opacity 300ms ease;
+}
+
+/* The arrows a stop follows: a pulse moving toward what is used. */
+.react-flow__edge.is-flow .edge-highlighter {
+  opacity: 0.85;
+}
+.react-flow__edge.is-flow .edge-ink {
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-dasharray: 3 9;
+  stroke-linecap: round;
+  animation: edge-flow 900ms linear infinite;
+}
+@keyframes edge-flow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tour-body,
+  .react-flow__node.is-tour .doc-title-text {
+    animation: none;
+  }
+  .react-flow__edge.is-flow .edge-ink {
+    animation: none;
+    stroke-dasharray: none;
+  }
+}
