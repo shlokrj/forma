@@ -8,6 +8,8 @@ export type SourceInfo =
       repo: string;
       ref?: string;
       commit?: string;
+      /** Read at a commit the link named, so it never changes. */
+      pinned?: boolean;
       /** Sub-folder of the repo that was scanned, if not the whole repo. */
       subpath?: string;
     };

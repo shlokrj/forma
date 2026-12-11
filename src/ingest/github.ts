@@ -11,7 +11,7 @@ const run = promisify(execFile);
 export interface GithubRef {
   owner: string;
   repo: string;
-  /** Branch, tag or commit from a `/tree/<ref>` URL or `#ref` suffix. */
+  /** Branch, tag or commit from a `/tree/<ref>` or `/commit/<sha>` URL or `#ref` suffix. */
   ref?: string;
   /** Sub-folder from a `/tree/<ref>/<path>` URL. */
   subpath?: string;
@@ -23,6 +23,7 @@ const NAME = /^[A-Za-z0-9_.-]+$/;
  * Parse a GitHub repo reference. Accepts:
  * - https://github.com/owner/repo(.git)
  * - https://github.com/owner/repo/tree/<ref>/<subpath>
+ * - https://github.com/owner/repo/commit/<sha> (the repo as it was at that commit)
  * - git@github.com:owner/repo.git
  * - github:owner/repo
  * - any of the above with `#<ref>` appended
@@ -59,12 +60,19 @@ export function parseGithubUrl(input: string): GithubRef | null {
     if (parts[3]) result.ref = decodeURIComponent(parts[3]);
     const sub = parts.slice(4).map(decodeURIComponent).join("/");
     if (sub) result.subpath = sub;
+  } else if ((parts[2] === "commit" || parts[2] === "commits") && parts[3]) {
+    // A commit page, or a branch's history page (`/commits/main`).
+    result.ref = decodeURIComponent(parts[3]);
   }
   if (hashRef) result.ref = hashRef;
   if (result.ref?.startsWith("-")) return null; // never let a ref look like a git option
   if (result.subpath && result.subpath.split("/").includes("..")) return null;
   return result;
 }
+
+/** A commit id rather than a branch or tag name: 7 to 40 hex digits. */
+export const isCommitRef = (ref: string | undefined): ref is string =>
+  !!ref && /^[0-9a-f]{7,40}$/i.test(ref);
 
 export interface GithubIngestOptions extends LocalIngestOptions {
   /**
@@ -103,7 +111,8 @@ export async function remoteHead(
   options: Pick<GithubIngestOptions, "remoteUrl"> = {},
 ): Promise<string | null> {
   const ref = parseGithubUrl(input);
-  if (!ref) return null;
+  // A commit never moves.
+  if (!ref || isCommitRef(ref.ref)) return null;
   const remote = options.remoteUrl ?? `https://github.com/${ref.owner}/${ref.repo}.git`;
   const out = await git(["ls-remote", "--", remote, ref.ref ?? "HEAD"]);
   return out.split("\n")[0]?.split("\t")[0] || null;
@@ -125,10 +134,13 @@ export async function ingestGithub(
   };
 
   try {
-    const args = ["clone", "--depth", "1", "--quiet"];
-    if (ref.ref) args.push("--branch", ref.ref);
-    args.push("--", remote, dir);
-    await git(args);
+    if (isCommitRef(ref.ref)) await checkoutCommit(remote, dir, ref.ref);
+    else {
+      const args = ["clone", "--depth", "1", "--quiet"];
+      if (ref.ref) args.push("--branch", ref.ref);
+      args.push("--", remote, dir);
+      await git(args);
+    }
     const commit = await git(["rev-parse", "HEAD"], dir);
 
     const root = ref.subpath ? path.join(dir, ref.subpath) : dir;
@@ -145,8 +157,9 @@ export async function ingestGithub(
         url,
         owner: ref.owner,
         repo: ref.repo,
-        ...(ref.ref ? { ref: ref.ref } : {}),
+        ...(ref.ref && !isCommitRef(ref.ref) ? { ref: ref.ref } : {}),
         commit,
+        ...(isCommitRef(ref.ref) ? { pinned: true } : {}),
         ...(ref.subpath ? { subpath: ref.subpath } : {}),
       },
       dispose,
@@ -154,5 +167,30 @@ export async function ingestGithub(
   } catch (err) {
     await dispose();
     throw err;
+  }
+}
+
+/**
+ * Check out one commit. A full id is fetched alone, which GitHub allows; a short one needs the
+ * history to resolve it, so the repo is cloned without file contents first. A name that only
+ * looks like an id (a branch called "deadbeef") is tried as a branch last.
+ */
+async function checkoutCommit(remote: string, dir: string, sha: string): Promise<void> {
+  try {
+    if (sha.length === 40) {
+      await git(["init", "--quiet", dir]);
+      await git(["fetch", "--depth", "1", "--quiet", "--", remote, sha], dir);
+      await git(["checkout", "--quiet", "FETCH_HEAD"], dir);
+      return;
+    }
+    await git(["clone", "--filter=blob:none", "--no-checkout", "--quiet", "--", remote, dir]);
+    await git(["checkout", "--quiet", sha], dir);
+  } catch (err) {
+    await rm(dir, { recursive: true, force: true });
+    try {
+      await git(["clone", "--depth", "1", "--quiet", "--branch", sha, "--", remote, dir]);
+    } catch {
+      throw new Error(`Commit ${sha.slice(0, 12)} was not found in ${remote}.`, { cause: err });
+    }
   }
 }

@@ -175,3 +175,11 @@ Template:
 - context: Opening forma on itself showed two "discrepancies", both between sample docs in `test/fixtures/medium`, and its features, components and roadmap answers mixed in the sample project's. Most repos with tests keep sample inputs under folders like these, and their docs describe a made-up project on purpose.
 - decision: Folders named `fixtures`, `__fixtures__` or `testdata` are skipped by default, like `node_modules`, for both docs and code. The names are matched below the root only, so opening a fixture folder itself still works.
 - consequences: Checks and the model describe the project, not its test inputs. A project that keeps real docs in a folder with one of these names loses them; none we have seen does, and the root can be pointed at that folder. Other sample folders (`examples`, `samples`) still count, since they are often real docs; the reader ranks them lower instead.
+
+## 018: reading a repo at a commit, and offering docs its history had
+
+- date: 2026-12-11
+- status: accepted
+- context: Some people delete their Markdown once a project is built, to keep notes for agents and plans out of the repo. Pasting a commit link from before that read the repo's latest version instead, since `/commit/<sha>` was not understood, and a repo whose docs were removed gave Forma little to show.
+- decision: A GitHub link that names a commit reads the repo at that commit, labelled "commit 9da2d20" and never polled, since it cannot change. For a repo on a branch, Forma looks through its recent history (the last 1,000 commits, without file contents) for the newest commit that removed three or more Markdown files at once, and offers to read the commit before it: on the no-docs screen, and on the home page when that commit had at least five docs more than now. Nothing about commits needs to be learned: a commit link just works, and the offer appears by itself.
+- consequences: Opening such a repo makes one more clone, of history only, after the page asks; on a slow network that is seconds. The old docs are compared with the code of the same commit, which is what they described. Local folders are not looked at; a commit of a local folder can't be opened from a link. A repo that removed its docs bit by bit, a file or two at a time, is not noticed.

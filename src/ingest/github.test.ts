@@ -20,6 +20,11 @@ describe("parseGithubUrl", () => {
       { owner: "acme", repo: "docs", ref: "main", subpath: "docs/specs" },
     ],
     [
+      "https://github.com/acme/docs/commit/9da2d20f260b2d539cc5f7aa774694256399106e",
+      { owner: "acme", repo: "docs", ref: "9da2d20f260b2d539cc5f7aa774694256399106e" },
+    ],
+    ["https://github.com/acme/docs/commits/main", { owner: "acme", repo: "docs", ref: "main" }],
+    [
       "https://github.com/acme/docs/tree/main#feature/x",
       { owner: "acme", repo: "docs", ref: "feature/x" },
     ],
@@ -100,6 +105,31 @@ describe("ingestGithub", () => {
     } finally {
       await result.dispose();
     }
+  });
+
+  it("reads the repo as it was at a commit a link names", async () => {
+    const sha = git("rev-parse", "next").toString().trim();
+    for (const ref of [sha, sha.slice(0, 7)]) {
+      const result = await ingestGithub(`https://github.com/acme/docs/commit/${ref}`, {
+        remoteUrl: remoteUrl(),
+      });
+      try {
+        expect(result.docs.map((d) => d.path)).toEqual([
+          "docs/next.md",
+          "docs/spec.md",
+          "README.md",
+        ]);
+        expect(result.source).toMatchObject({ commit: sha, pinned: true });
+        expect(result.source).not.toHaveProperty("ref");
+      } finally {
+        await result.dispose();
+      }
+    }
+    await expect(
+      ingestGithub("https://github.com/acme/docs/commit/0123456789abcdef", {
+        remoteUrl: remoteUrl(),
+      }),
+    ).rejects.toThrow(/Commit 0123456789ab was not found/);
   });
 
   it("fails cleanly for a missing subpath or ref", async () => {

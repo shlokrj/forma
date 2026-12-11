@@ -26,9 +26,12 @@ export function sourceName(scan: ScanPayload): { name: string; detail: string } 
   const s = scan.source;
   if (s.type === "github") {
     const where = [s.ref, s.subpath].filter(Boolean).join(" / ");
+    const at = s.commit?.slice(0, 7);
     return {
       name: `${s.owner}/${s.repo}`,
-      detail: [where, s.commit?.slice(0, 7)].filter(Boolean).join(" at "),
+      detail: s.pinned
+        ? [`commit ${at}`, s.subpath].filter(Boolean).join(" / ")
+        : [where, at].filter(Boolean).join(" at "),
     };
   }
   const parts = s.root.split("/").filter(Boolean);

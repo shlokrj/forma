@@ -2,6 +2,7 @@ import type {
   AgentEvent,
   AskResult,
   DocPayload,
+  EarlierPayload,
   FilePayload,
   QuestionsPayload,
   ScanEvent,
@@ -12,6 +13,7 @@ export type {
   AgentEvent,
   AskResult,
   DocPayload,
+  EarlierPayload,
   FilePayload,
   QuestionsPayload,
   ScanEvent,
@@ -76,6 +78,7 @@ export const fetchFile = (path: string) =>
   request<FilePayload>(`/api/file?path=${encodeURIComponent(path)}`);
 export const fetchAnswer = (q: string) => request<AskResult>(`/api/ask?q=${encodeURIComponent(q)}`);
 export const fetchQuestions = () => request<QuestionsPayload>("/api/questions");
+export const fetchEarlierDocs = () => request<EarlierPayload>("/api/earlier-docs");
 /** The system's folder dialog, opened by the server. Null when nothing was chosen. */
 export const pickFolder = () =>
   request<{ path: string | null }>("/api/pick-folder", {

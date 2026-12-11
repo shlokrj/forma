@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { fetchQuestions, type DocKind, type ScanPayload } from "../api";
+import {
+  fetchEarlierDocs,
+  fetchQuestions,
+  openProject,
+  type DocKind,
+  type EarlierPayload,
+  type ScanPayload,
+} from "../api";
 import { architectureGraph } from "../archGraph";
 import { isAlert } from "../checks";
 import {
@@ -23,17 +30,26 @@ interface Props {
   navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
   /** Open another folder or GitHub repo. */
   onOpenProject: () => void;
+  /** A project was opened from here (the repo at an earlier commit). */
+  onOpened: (scan: ScanPayload) => void;
 }
 
 const plural = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString()} ${n === 1 ? one : many}`;
+
+/**
+ * The project's name for the big heading: a repo without its owner, and hyphens that don't
+ * break the line ("surg-" then "f").
+ */
+const headingName = (scan: ScanPayload, name: string) =>
+  (scan.source.type === "github" ? scan.source.repo : name).replace(/-/g, "\u2011");
 
 /** "a, b and c" */
 const listing = (parts: string[]) =>
   parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 
 /** The start page: what the docs describe, drawn small, and the ways to read it. */
-export function HomeView({ scan, ix, navigate, onOpenProject }: Props) {
+export function HomeView({ scan, ix, navigate, onOpenProject, onOpened }: Props) {
   const { name, detail } = sourceName(scan);
   const facts = useMemo(() => projectFacts(scan, ix), [scan, ix]);
   const ways = useMemo(() => waysToRead(scan, facts), [scan, facts]);
@@ -73,7 +89,7 @@ export function HomeView({ scan, ix, navigate, onOpenProject }: Props) {
               Open another project
             </button>
           </p>
-          <h1>See how {name} fits together</h1>
+          <h1>See how {headingName(scan, name)} fits together</h1>
           <p className="home-lede">
             {plural(scan.docs.length, "doc")} describe{scan.docs.length === 1 ? "s" : ""}{" "}
             {described || "this project"}. Forma drew them as maps you can walk through
@@ -103,6 +119,7 @@ export function HomeView({ scan, ix, navigate, onOpenProject }: Props) {
               Ask a question
             </button>
           </div>
+          <EarlierDocsNote scan={scan} onOpened={onOpened} />
         </div>
         <MiniMap
           ix={ix}
@@ -731,5 +748,63 @@ function DocKinds({ scan, onDocs }: { scan: ScanPayload; onDocs: () => void }) {
       </ul>
       {rest > 0 && <p className="home-kinds-more">and {plural(rest, "other doc")}</p>}
     </div>
+  );
+}
+
+const day = (iso: string) =>
+  new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+
+/**
+ * A GitHub repo whose docs were mostly removed at some point: say so, and offer to read it as it
+ * was before. Shown only when that commit had clearly more docs than the repo has now.
+ */
+function EarlierDocsNote({
+  scan,
+  onOpened,
+}: {
+  scan: ScanPayload;
+  onOpened: (scan: ScanPayload) => void;
+}) {
+  const [earlier, setEarlier] = useState<EarlierPayload["earlier"]>(null);
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const github = scan.source.type === "github" && !scan.source.pinned;
+
+  useEffect(() => {
+    setEarlier(null);
+    if (!github) return;
+    let live = true;
+    fetchEarlierDocs().then(
+      (r) => live && setEarlier(r.earlier),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [github, scan.scannedAt]);
+
+  if (!earlier || earlier.docs < scan.docs.length + 5) return null;
+  const open = async () => {
+    setOpening(true);
+    setError(null);
+    try {
+      onOpened(await openProject(earlier.link));
+    } catch (err) {
+      setError((err as Error).message);
+      setOpening(false);
+    }
+  };
+  return (
+    <aside className="home-earlier" aria-label="Docs in the history">
+      <p>
+        On {day(earlier.date)} this repo had {plural(earlier.docs, "doc")}. Most were removed in{" "}
+        <code>{earlier.removedIn.slice(0, 7)}</code>
+        {earlier.removedMessage ? ` (“${earlier.removedMessage}”)` : ""}.
+      </p>
+      <button type="button" className="link-btn" disabled={opening} onClick={() => void open()}>
+        {opening ? "Reading…" : `Read the docs from ${day(earlier.date)}`}
+      </button>
+      {error && <p role="alert">{error}</p>}
+    </aside>
   );
 }

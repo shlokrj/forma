@@ -8,6 +8,7 @@ import { CodePanel } from "./components/CodePanel";
 import { cx, DocMapView } from "./components/DocMapView";
 import { FeaturesView } from "./components/FeaturesView";
 import { HomeView } from "./components/HomeView";
+import { NoDocs } from "./components/NoDocs";
 import { OpenDialog, Welcome } from "./components/OpenProject";
 import { TimelineView } from "./components/TimelineView";
 import { TopBar } from "./components/TopBar";
@@ -65,16 +66,14 @@ export function App() {
     );
   }
   if (scan.docs.length === 0) {
-    const where = scan.source.type === "github" ? scan.source.url : scan.source.root;
     return (
-      <main className="state">
-        <h1>No Markdown files found</h1>
-        <p>
-          Forma looked in {where} for <code>.md</code>, <code>.mdx</code> and <code>.markdown</code>{" "}
-          files, skipping anything listed in <code>.gitignore</code>. Point <code>forma serve</code>{" "}
-          at a folder that has docs.
-        </p>
-      </main>
+      <NoDocs
+        scan={scan}
+        onOpened={(next) => {
+          history.replaceState(null, "", "#/home");
+          setScan(next);
+        }}
+      />
     );
   }
   return <Shell scan={scan} onScan={setScan} />;
@@ -245,6 +244,11 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
             ix={ix}
             navigate={navigate}
             onOpenProject={() => setSwitching(true)}
+            onOpened={(next) => {
+              clearDocCache();
+              setQuery("");
+              onScan(next);
+            }}
           />
         ) : route.view === "features" ? (
           <FeaturesView {...viewProps} ix={ix} />

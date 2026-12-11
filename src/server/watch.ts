@@ -64,6 +64,8 @@ export async function watchSource(
   const debounceMs = options.debounceMs ?? 400;
   const source = result().source;
 
+  // A commit a link named never changes.
+  if (source.type === "github" && source.pinned) return () => {};
   if (source.type === "github") {
     const timer = setInterval(() => {
       remoteHead(input, options).then(

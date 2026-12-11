@@ -130,6 +130,55 @@ code {
   margin: 0 0 16px;
   color: var(--ink-2);
 }
+.home-earlier {
+  max-width: 32rem;
+  margin-top: 28px;
+  padding: 14px 16px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--card);
+  font-size: 14px;
+}
+.home-earlier p {
+  margin: 0 0 6px;
+  color: var(--ink-2);
+}
+.no-docs {
+  margin-top: 12vh;
+  padding-bottom: 64px;
+}
+.no-docs h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.no-docs-looking {
+  font-size: 14px;
+}
+.no-docs-earlier {
+  margin: 24px 0 32px;
+  padding: 24px;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+}
+.no-docs-earlier .btn {
+  margin-top: 4px;
+}
+.no-docs .no-docs-message {
+  font-style: normal;
+  color: var(--ink);
+}
+.no-docs .no-docs-error {
+  margin: 12px 0 0;
+  color: var(--alert, #c2410c);
+}
+.no-docs-other {
+  margin-top: 32px;
+  padding-top: 24px;
+  border-top: 1px solid var(--rule);
+}
 
 /* App frame */
 

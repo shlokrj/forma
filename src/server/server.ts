@@ -16,6 +16,7 @@ import {
 } from "../agent/provider.js";
 import { ask, contextOf, suggest, type AskResult, type QueryContext } from "../query/index.js";
 import { scan, type ScanOptions, type ScanResult, type ScannedDoc } from "../scan.js";
+import { earlierDocs, type EarlierDocs } from "../ingest/history.js";
 import { pickFolder } from "./pickFolder.js";
 import { watchSource, type WatchOptions } from "./watch.js";
 
@@ -25,6 +26,11 @@ export interface ScanPayload extends Omit<ScanResult, "docs" | "code"> {
   scannedAt: string;
   /** How the server notices changes: a watched folder, a polled GitHub branch, or not at all. */
   live: "watching" | "polling" | "off";
+}
+
+/** GET /api/earlier-docs: for a repo with no docs now, the last commit that had them. */
+export interface EarlierPayload {
+  earlier: EarlierDocs | null;
 }
 
 /** Sent on GET /api/events (server-sent events) after every new scan. */
@@ -201,10 +207,16 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
   let current: ScanResult | null = input ? await scan(input, scanOptions) : null;
   const watching = options.watch ?? true;
   const liveFor = (result: ScanResult): ScanPayload["live"] =>
-    !watching ? "off" : result.source.type === "github" ? "polling" : "watching";
+    !watching || (result.source.type === "github" && result.source.pinned)
+      ? "off"
+      : result.source.type === "github"
+        ? "polling"
+        : "watching";
   let payload: ScanPayload | null = current
     ? toPayload(current, new Date(), liveFor(current))
     : null;
+  /** Docs the project's history had, looked for once per source. */
+  let earlier: { key: string; found: Promise<EarlierDocs | null> } | null = null;
   /** Indexes for questions, built on the first question after each scan. */
   let queries: QueryContext | null = null;
   const queryContext = () => (queries ??= contextOf(current!));
@@ -491,6 +503,18 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         }
         res.end();
         return;
+      }
+      if (pathname === "/api/earlier-docs" && req.method === "GET") {
+        // Did the repo's docs get removed at some point? Looked up once per source.
+        const source = current!.source;
+        const key = JSON.stringify(source);
+        if (earlier?.key !== key) {
+          earlier = {
+            key,
+            found: earlierDocs(source, { remoteUrl: scanOptions.remoteUrl }).catch(() => null),
+          };
+        }
+        return sendJson(res, 200, { earlier: await earlier.found } satisfies EarlierPayload);
       }
       if (pathname === "/api/questions" && req.method === "GET") {
         return sendJson(res, 200, {

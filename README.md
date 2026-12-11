@@ -16,6 +16,7 @@ node dist/cli.js . --mermaid                 # doc map as a mermaid flowchart
 node dist/cli.js ask . "What is affected if I change the database?"
 node dist/cli.js ask . "Which requirements aren't implemented?"
 node dist/cli.js https://github.com/owner/repo/tree/main/docs
+node dist/cli.js https://github.com/owner/repo/commit/<sha>   # the repo as it was at that commit
 ```
 
 ## Development
