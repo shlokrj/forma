@@ -25,7 +25,7 @@ Run Forma as a web service on Node 20 or later, with git installed:
 
 ```sh
 # build
-corepack enable && pnpm install --frozen-lockfile && pnpm build
+npx --yes pnpm@11.20.0 install --frozen-lockfile && npx --yes pnpm@11.20.0 build
 # start: a repo to show, or none to let visitors open one
 node dist/cli.js serve https://github.com/owner/repo --host 0.0.0.0
 ```
