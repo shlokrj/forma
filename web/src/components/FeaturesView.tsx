@@ -172,7 +172,9 @@ export function FeaturesView({ scan, ix, route, navigate, query, step, onMatchCo
   return (
     <div className="split">
       <nav className="entity-list" aria-label="Features">
-        {sure.length === 0 && <p className="muted">No features match.</p>}
+        {sure.length === 0 && possible.length === 0 && (
+          <p className="muted">No features match “{query.trim()}”.</p>
+        )}
         {STATUS_GROUPS.map(({ label, statuses }) => {
           const list = sure.filter((f) => statuses.includes(f.status));
           if (list.length === 0) return null;
@@ -231,7 +233,7 @@ export function FeaturesView({ scan, ix, route, navigate, query, step, onMatchCo
                   <>Also called {ws.feature.aliases.join(", ")}. </>
                 )}
                 Described in {ws.docs.length} {ws.docs.length === 1 ? "doc" : "docs"}:{" "}
-                <DocList docs={ws.docs} onOpen={(d) => navigate({ doc: d, line: null })} />
+                <DocList docs={ws.docs} onOpen={(d) => navigate({ doc: d, line: null })} />.
                 {ws.feature.confidence < SURE && (
                   <>
                     {" "}
