@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-10
 
+- Dots next to labels stay round: the timeline's entity chips drew them 10×7, and several others could be squeezed by long text.
 - Open any folder or GitHub repo from the app: `forma serve` no longer needs a path. With none it opens a welcome screen with one field for a GitHub URL (a branch or folder in one works too) or a folder, and the project name in the bar opens the same form in a dialog to switch, with recent projects. The server gained `POST /api/open` (decision 014), with tests for opening, switching, a bad path and a foreign origin. Checked in headless Chrome: welcome, opening the medium fixture, switching to the small one.
 
 - What to do next opens the Timeline view: what to fix, what is next on the roadmap and what is not built yet, above the milestones.

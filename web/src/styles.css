@@ -2214,8 +2214,8 @@ code {
   vertical-align: 1px;
 }
 .entity-chip .rail-swatch {
-  width: 10px;
-  height: 7px;
+  width: 8px;
+  height: 8px;
 }
 
 /* Selection and search on the timeline */
@@ -4681,4 +4681,23 @@ code {
   .open-busy-mark path {
     animation-duration: 2400ms;
   }
+}
+
+/* Dots stay round: never squeezed by the text beside them. */
+.doc-tab::before,
+.panel-tab::before,
+.ws-tab::before,
+.details-tab::before,
+.req-unknown .req-check,
+.tl-marker,
+.topbar-live:not(:empty)::before,
+.ask-node-type::before,
+.ask-tag::before,
+.home-source::before,
+.home-chip-dot,
+.home-way::before,
+.stack-layer-num,
+.next-dot {
+  flex: none;
+  aspect-ratio: 1;
 }
