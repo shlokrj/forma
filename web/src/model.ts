@@ -379,3 +379,56 @@ export function docRoute(ix: ModelIndex, path: string, kind: DocKind): Destinati
   const best = inView.reduce((a, b) => (rank(b.e) < rank(a.e) ? b : a));
   return best.d;
 }
+
+/** How closely each relation ties two things, closest first, for finding your place elsewhere. */
+const NEAR: RelationType[] = [
+  "part_of",
+  "tracks",
+  "scheduled_in",
+  "depends_on",
+  "designed_in",
+  "decided_by",
+  "mentions",
+  "references",
+];
+
+/**
+ * What to show in another view so you keep your place: the thing itself if that view can show
+ * it, else the nearest thing it can, through the closest ties first (a feature's components in
+ * the architecture, the roadmap task that tracks it on the timeline). Null when nothing near is
+ * shown there.
+ */
+export function carryPlace(
+  ix: ModelIndex,
+  id: string,
+  canShow: (e: Entity) => boolean,
+  depth = 2,
+): string | null {
+  const start = ix.byId.get(id);
+  if (!start) return null;
+  if (canShow(start)) return id;
+  const seen = new Set([id]);
+  let frontier = [id];
+  for (let d = 0; d < depth && frontier.length; d++) {
+    const next: { id: string; rank: number }[] = [];
+    for (const at of frontier) {
+      const rels = [
+        ...(ix.out.get(at) ?? []).map((r) => ({ r, other: r.target })),
+        ...(ix.in.get(at) ?? []).map((r) => ({ r, other: r.source })),
+      ];
+      for (const { r, other } of rels) {
+        if (seen.has(other)) continue;
+        seen.add(other);
+        next.push({ id: other, rank: NEAR.indexOf(r.type) });
+      }
+    }
+    next.sort((a, b) => a.rank - b.rank);
+    const hit = next.find((n) => {
+      const e = ix.byId.get(n.id);
+      return e && canShow(e);
+    });
+    if (hit) return hit.id;
+    frontier = next.map((n) => n.id);
+  }
+  return null;
+}

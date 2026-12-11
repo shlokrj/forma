@@ -5183,3 +5183,13 @@ code {
     transition: none;
   }
 }
+
+/* Moving between views: a short crossfade of the page, with the bar held still. */
+.topbar {
+  view-transition-name: topbar;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: var(--ease);
+}

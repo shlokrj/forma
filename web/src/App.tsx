@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { ApiError, fetchScan, rescan, type ScanEvent, type ScanPayload } from "./api";
 import { clearDocCache, DocPanel } from "./components/DocPanel";
 import { ArchitectureView } from "./components/ArchitectureView";
 import { AskView } from "./components/AskView";
 import { ChecksView } from "./components/ChecksView";
 import { CodePanel } from "./components/CodePanel";
-import { cx, DocMapView } from "./components/DocMapView";
+import { cx, DocMapView, reduceMotion } from "./components/DocMapView";
 import { FeaturesView } from "./components/FeaturesView";
 import { HomeView } from "./components/HomeView";
 import { NoDocs } from "./components/NoDocs";
@@ -14,6 +15,7 @@ import { TimelineView } from "./components/TimelineView";
 import { TopBar } from "./components/TopBar";
 import { isAlert } from "./checks";
 import { docRoute, indexModel } from "./model";
+import { placeIn } from "./place";
 import { formatHash, parseHash, VIEW_LABELS, type Route } from "./route";
 
 export function App() {
@@ -115,7 +117,10 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
     if (opts.replace) history.replaceState(null, "", hash);
     else history.pushState(null, "", hash);
     routeRef.current = r;
-    setRoute(r);
+    // Moving to another view crossfades, so the page doesn't jump from one to the next.
+    if (switching && document.startViewTransition && !reduceMotion())
+      document.startViewTransition(() => flushSync(() => setRoute(r)));
+    else setRoute(r);
   }, []);
 
   useEffect(() => {
@@ -205,7 +210,8 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         view={route.view}
         onView={(view) => {
           setQuery("");
-          navigate({ view });
+          // Keep your place: what you had open, or the nearest thing the new view shows.
+          navigate({ view, entity: placeIn(ix, route.entity, view) });
         }}
         featureCount={scan.model.entities.filter((e) => e.type === "feature").length}
         alertCount={scan.verification.findings.filter(isAlert).length}

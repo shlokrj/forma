@@ -4,12 +4,13 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 6: explain the project**, in progress: the architecture tour, changes that spread step by step, the home page, layers, what to do next and opening projects from the app and tours of a feature and of the timeline are done. Next: transitions between views that keep your place. Phases 0–5 are done; bidirectional sync moved to phase 7, after this.
+**Phase 6: explain the project**: every item is done (the architecture tour, changes that spread step by step, the home page, layers, what to do next, opening projects from the app, tours of a feature and of the timeline, and views that keep your place). Its exit, someone new explaining the architecture after the tour, is still to be tried with a person. Phases 0–5 are done. Next: phase 7, bidirectional sync.
 
 ## Log
 
 ### 2026-12-11
 
+- Switching views keeps your place. The tab you go to opens on what you had selected if it shows it, else on the nearest thing it does: a feature stays picked in Architecture, with what it uses; on the timeline it is the roadmap task that tracks it; a component in Features opens the feature that relies on it; a milestone in Features, a feature its tasks track. The page crossfades in 180 ms while the bar holds still, and not at all with reduced motion.
 - A help page's "Next steps" list is no longer read as a roadmap milestone. On monicahq/monica, a page called "the timeline" had made one, and "Build next" listed its links as raw `@doc(life-events.record, …)` directives. A roadmap's "Next" heading, as in Now / Next / Later, still counts, and so does a "Next steps" section with checkboxes.
 - A tour of the timeline: "Walk me through it" by the roadmap goes through where the plan stands (milestones, tasks ticked, the latest log entry), what is done, the milestone being worked on and what is left in it, what comes after, and the newest progress entry, quoted. Each stop dims the rest of the timeline and cites the roadmap lines. Long task names are cut to their first clause, so "Left: Tours of a feature and Transitions between views that keep your place" stays readable.
 - A tour of each feature: "Walk me through it" on a feature's page goes through what it is, what it has to do, where the code builds it (the files the checks matched each requirement to), where the docs and the code disagree, what it looks like, what it relies on, where it is on the plan and the latest progress. Each stop scrolls its part of the page into view and rings it, dims the rest, cites the lines it comes from, and leaves out what the docs don't say. The caption moves left when the stop is in the right-hand rail. Arrow keys and Escape work as in the architecture tour.

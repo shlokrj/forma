@@ -69,7 +69,7 @@ Make a project's architecture clear at a glance and easy to follow for someone n
 - [x] Ask in your own words: an agent that looks things up in the docs and code and cites the lines, on a free model
 - [x] Answers with no model: a built-in reader that quotes the docs' own lines for any question
 - [x] Tours of a feature (from its requirements to the code that builds it) and of the timeline
-- [ ] Transitions between views that keep your place, so going from a feature to its architecture shows where you went
+- [x] Transitions between views that keep your place, so going from a feature to its architecture shows where you went
 
 **Exit:** someone new to a repo can explain its architecture after taking the tour.
 
