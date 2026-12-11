@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { openProject, type ScanPayload } from "../api";
+import { openProject, pickFolder, type ScanPayload } from "../api";
 import { LogoMark } from "./Logo";
 
 const RECENT_KEY = "forma.recent";
@@ -46,11 +46,25 @@ export function OpenForm({ onOpened, autoFocus }: FormProps) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [recent] = useState(recentProjects);
-  const input = useRef<HTMLInputElement>(null);
+  const [picking, setPicking] = useState(false);
+  const choose = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    if (autoFocus) input.current?.focus();
+    if (autoFocus) choose.current?.focus();
   }, [autoFocus]);
+
+  const browse = async () => {
+    setPicking(true);
+    setError(null);
+    try {
+      const { path } = await pickFolder();
+      if (path) await submit(path);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setPicking(false);
+    }
+  };
 
   const submit = async (raw: string) => {
     const target = raw.trim();
@@ -92,17 +106,41 @@ export function OpenForm({ onOpened, autoFocus }: FormProps) {
         void submit(value);
       }}
     >
+      <button
+        ref={choose}
+        type="button"
+        className="open-choose"
+        onClick={() => void browse()}
+        disabled={picking}
+      >
+        <svg width="22" height="22" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path
+            d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.6l1.4 1.5h5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7Z"
+            stroke="currentColor"
+            strokeWidth="1.3"
+            strokeLinejoin="round"
+          />
+        </svg>
+        <span className="open-choose-text">
+          <span className="open-choose-title">
+            {picking ? "Choose a folder in the window that opened" : "Choose a folder"}
+          </span>
+          <span className="open-choose-note">
+            A project on this computer, with its docs and code
+          </span>
+        </span>
+      </button>
+      <p className="open-or">or open a GitHub repo</p>
       <label htmlFor="open-input" className="sr-only">
         GitHub link or folder path
       </label>
       <div className="open-row">
         <input
           id="open-input"
-          ref={input}
           className="open-input"
           value={value}
           onChange={(e) => setValue(e.target.value)}
-          placeholder="github.com/owner/repo or ~/code/my-app"
+          placeholder="github.com/owner/repo"
           autoComplete="off"
           spellCheck={false}
         />
@@ -116,8 +154,8 @@ export function OpenForm({ onOpened, autoFocus }: FormProps) {
         </p>
       )}
       <p className="open-hint">
-        A GitHub repo, or a branch or folder in one (github.com/owner/repo/tree/main/docs), or a
-        folder on this computer. Forma reads only the Markdown and the code beside it.
+        A branch or folder in one works too (github.com/owner/repo/tree/main/docs), and so does a
+        folder path. Forma reads only the Markdown and the code beside it.
       </p>
       {recent.length > 0 && (
         <div className="open-recent">

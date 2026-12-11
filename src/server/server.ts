@@ -22,6 +22,7 @@ import {
 } from "../agent/provider.js";
 import { ask, contextOf, suggest, type AskResult, type QueryContext } from "../query/index.js";
 import { scan, type ScanOptions, type ScanResult, type ScannedDoc } from "../scan.js";
+import { pickFolder } from "./pickFolder.js";
 import { watchSource, type WatchOptions } from "./watch.js";
 
 /** What the web app receives from GET /api/scan. Doc text is fetched separately. */
@@ -86,6 +87,8 @@ export interface ServeOptions {
   host?: string;
   /** Scan again when files change (or a GitHub branch gets a commit). Default true. */
   watch?: boolean | WatchOptions;
+  /** Opens the system's folder dialog. Tests swap it out. */
+  pickFolder?: () => Promise<string | null>;
   /** Where the agent's model comes from. Tests swap these out. */
   agent?: {
     /** File a key saved from the page is kept in; null to keep it in memory only. */
@@ -450,6 +453,15 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
           return sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
         }
         return sendJson(res, 200, await agentStatus());
+      }
+      if (pathname === "/api/pick-folder" && req.method === "POST") {
+        if (!fromThisApp(req, res)) return;
+        try {
+          const picker = options.pickFolder ?? pickFolder;
+          return sendJson(res, 200, { path: await picker() });
+        } catch (err) {
+          return sendJson(res, 501, { error: err instanceof Error ? err.message : String(err) });
+        }
       }
       if (pathname === "/api/open" && req.method === "POST") {
         if (!fromThisApp(req, res)) return;

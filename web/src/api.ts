@@ -78,6 +78,13 @@ export const fetchFile = (path: string) =>
   request<FilePayload>(`/api/file?path=${encodeURIComponent(path)}`);
 export const fetchAnswer = (q: string) => request<AskResult>(`/api/ask?q=${encodeURIComponent(q)}`);
 export const fetchQuestions = () => request<QuestionsPayload>("/api/questions");
+/** The system's folder dialog, opened by the server. Null when nothing was chosen. */
+export const pickFolder = () =>
+  request<{ path: string | null }>("/api/pick-folder", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  });
 export const openProject = (input: string) =>
   request<ScanPayload>("/api/open", {
     method: "POST",

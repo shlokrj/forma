@@ -145,7 +145,18 @@ describe("opening a project from the app", () => {
   const small = path.join(path.dirname(medium), "small");
 
   beforeAll(async () => {
-    app = await serve({ webDir: null, port: 0, watch: false });
+    app = await serve({ webDir: null, port: 0, watch: false, pickFolder: async () => small });
+  });
+
+  it("opens the system's folder dialog for the page, and only for it", async () => {
+    const pick = (headers: Record<string, string> = {}) =>
+      fetch(`${app.url}/api/pick-folder`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: "{}",
+      });
+    expect(await (await pick()).json()).toEqual({ path: small });
+    expect((await pick({ origin: "https://evil.example" })).status).toBe(403);
   });
 
   afterAll(async () => {
