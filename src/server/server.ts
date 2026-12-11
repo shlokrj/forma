@@ -8,18 +8,11 @@ import { fileURLToPath } from "node:url";
 import { runAgent, type ChatFn, type Turn } from "../agent/agent.js";
 import { localAnswer } from "../agent/local.js";
 import {
-  configFrom,
-  defaultConfigPath,
   listModels,
   pickModel,
-  PROVIDERS,
-  readSaved,
   resolveConfig,
-  writeSaved,
   type ConfigSource,
   type ModelConfig,
-  type ProviderId,
-  type SavedConfig,
 } from "../agent/provider.js";
 import { ask, contextOf, suggest, type AskResult, type QueryContext } from "../query/index.js";
 import { scan, type ScanOptions, type ScanResult, type ScannedDoc } from "../scan.js";
@@ -54,15 +47,15 @@ export interface QuestionsPayload {
 export type { AskResult };
 export type { AgentEvent } from "../agent/agent.js";
 
-/** GET /api/agent: whether questions can go to a language model, and which. */
+/** GET /api/agent: whether a language model answers Ask, or Forma's own reader. */
 export interface AgentStatus {
+  /** A model was found (an API key in the environment, or Ollama running). */
   ready: boolean;
   provider?: string;
   model?: string;
   source?: ConfigSource;
-  /** Why it is not ready, when a provider is set up but does not answer. */
+  /** Why a model that was found does not answer. */
   error?: string;
-  providers: { id: ProviderId; label: string; keyUrl?: string; note: string; needsKey: boolean }[];
 }
 
 /** Questions longer than this are refused. */
@@ -92,8 +85,6 @@ export interface ServeOptions {
   pickFolder?: () => Promise<string | null>;
   /** Where the agent's model comes from. Tests swap these out. */
   agent?: {
-    /** File a key saved from the page is kept in; null to keep it in memory only. */
-    configPath?: string | null;
     env?: Record<string, string | undefined>;
     /** Look for Ollama on this computer. Default true. */
     probeLocal?: boolean;
@@ -301,9 +292,6 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
 
   // The agent's model: resolved on first use, again after setup. Model lists are asked for once.
   const agentOpts = options.agent ?? {};
-  const configPath =
-    agentOpts.configPath === undefined ? defaultConfigPath() : agentOpts.configPath;
-  let saved: SavedConfig | null | undefined;
   let resolved: Promise<{
     config: (ModelConfig & { model: string }) | null;
     source?: ConfigSource;
@@ -320,9 +308,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
 
   const agentModel = () =>
     (resolved ??= (async () => {
-      if (saved === undefined) saved = await readSaved(configPath);
       const found = await resolveConfig({
-        saved,
         env: agentOpts.env ?? process.env,
         probeLocal: agentOpts.probeLocal ?? true,
       });
@@ -347,53 +333,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       ...(m.config ? { provider: m.config.label, model: m.config.model } : {}),
       ...(m.source ? { source: m.source } : {}),
       ...(m.error ? { error: m.error } : {}),
-      providers: Object.values(PROVIDERS).map((p) => ({
-        id: p.id,
-        label: p.label,
-        ...(p.keyUrl ? { keyUrl: p.keyUrl } : {}),
-        note: p.note,
-        needsKey: Boolean(p.env),
-      })),
     };
-  };
-
-  /** Check a provider answers with this key before keeping it. `provider: null` forgets it. */
-  const setUpAgent = async (body: {
-    provider?: unknown;
-    apiKey?: unknown;
-    model?: unknown;
-    baseUrl?: unknown;
-  }) => {
-    const text = (v: unknown, max: number) =>
-      typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined;
-    if (body.provider === null) {
-      saved = null;
-      if (configPath) await writeSaved(configPath, null);
-      resolved = null;
-      return;
-    }
-    const provider = text(body.provider, 20) as ProviderId | undefined;
-    if (!provider || !(provider in PROVIDERS)) throw new Error("Pick a provider.");
-    const apiKey = text(body.apiKey, 400);
-    const model = text(body.model, 200);
-    const next: SavedConfig = {
-      provider,
-      ...(apiKey ? { apiKey } : {}),
-      ...(model ? { model } : {}),
-    };
-    const cfg = configFrom(next);
-    if (!cfg)
-      throw new Error(`${PROVIDERS[provider as keyof typeof PROVIDERS].label} needs a key.`);
-    const ready = await withModel(cfg).catch((err: Error) => {
-      throw new Error(
-        provider === "ollama" && /fetch failed|ECONNREFUSED/.test(err.message)
-          ? "Ollama isn't running. Install it from ollama.com, run `ollama pull qwen3`, then try again."
-          : err.message,
-      );
-    });
-    saved = next;
-    if (configPath) await writeSaved(configPath, next);
-    resolved = Promise.resolve({ config: ready, source: "saved" as const });
   };
 
   async function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string) {
@@ -438,21 +378,6 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         return sendJson(res, 200, payload);
       }
       if (pathname === "/api/agent" && req.method === "GET") {
-        return sendJson(res, 200, await agentStatus());
-      }
-      if (pathname === "/api/agent/setup" && req.method === "POST") {
-        if (!fromThisApp(req, res)) return;
-        let body: { provider?: unknown; apiKey?: unknown; model?: unknown; baseUrl?: unknown };
-        try {
-          body = (await readJson(req)) as typeof body;
-        } catch {
-          return sendJson(res, 400, { error: "Send the provider as JSON." });
-        }
-        try {
-          await setUpAgent(body);
-        } catch (err) {
-          return sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
-        }
         return sendJson(res, 200, await agentStatus());
       }
       if (pathname === "/api/pick-folder" && req.method === "POST") {

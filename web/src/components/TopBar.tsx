@@ -22,12 +22,6 @@ interface Props {
   liveNote: string | null;
 }
 
-const LIVE: Record<ScanPayload["live"], string> = {
-  watching: "Scans again when files change",
-  polling: "Scans again when the branch gets a new commit",
-  off: "Scans only when you rescan",
-};
-
 export function sourceName(scan: ScanPayload): { name: string; detail: string } {
   const s = scan.source;
   if (s.type === "github") {
@@ -179,12 +173,8 @@ export function TopBar({
           )}
         </form>
       )}
-      <span
-        className={liveNote ? "topbar-live is-fresh" : "topbar-live"}
-        role="status"
-        title={`${LIVE[scan.live]}. Last scan ${new Date(scan.scannedAt).toLocaleTimeString()}.`}
-      >
-        {liveNote ?? (scan.live === "off" ? "" : "Live")}
+      <span className="topbar-live is-fresh" role="status">
+        {liveNote}
       </span>
       <button type="button" className="btn topbar-open" onClick={onSwitch}>
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">

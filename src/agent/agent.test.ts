@@ -1,13 +1,11 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { contextOf } from "../query/index.js";
 import { scan, type ScanResult } from "../scan.js";
-import { serve, type AgentEvent, type AgentStatus, type RunningServer } from "../server/server.js";
+import { serve, type AgentEvent, type RunningServer } from "../server/server.js";
 import { runAgent, type ChatFn } from "./agent.js";
 import { localAnswer } from "./local.js";
 import { pickModel, resolveConfig, type ChatMessage } from "./provider.js";
@@ -125,17 +123,11 @@ describe("runAgent", () => {
 });
 
 describe("choosing a provider and model", () => {
-  it("prefers a saved key, then the environment, and FORMA_MODEL picks the model", async () => {
+  it("takes a key from the environment, and FORMA_MODEL picks the model", async () => {
     const env = { GEMINI_API_KEY: "g", GROQ_API_KEY: "q", FORMA_MODEL: "m1" };
-    const fromEnv = await resolveConfig({ saved: null, env, probeLocal: false });
+    const fromEnv = await resolveConfig({ env, probeLocal: false });
     expect(fromEnv).toMatchObject({ source: "env", config: { provider: "groq", model: "m1" } });
-    const fromSaved = await resolveConfig({
-      saved: { provider: "openrouter", apiKey: "k" },
-      env,
-      probeLocal: false,
-    });
-    expect(fromSaved).toMatchObject({ source: "saved", config: { provider: "openrouter" } });
-    expect(await resolveConfig({ saved: null, env: {}, probeLocal: false })).toBeNull();
+    expect(await resolveConfig({ env: {}, probeLocal: false })).toBeNull();
   });
 
   it("picks a chat model that can use tools", () => {
@@ -163,19 +155,14 @@ describe("choosing a provider and model", () => {
 
 describe("serve with an agent", () => {
   let fake: Server;
-  let fakeUrl: string;
-  let app: RunningServer;
-  let configDir: string;
-  const requests: { auth?: string; body: { model: string; tools?: unknown[] } }[] = [];
+  let reader: RunningServer;
+  let withModel: RunningServer;
+  const requests: { body: { model: string; tools?: unknown[] } }[] = [];
 
   beforeAll(async () => {
-    // A stand-in for an OpenAI-style provider: one search, then an answer.
+    // A stand-in for an OpenAI-style provider: one lookup, then an answer.
     fake = createServer((req, res) => {
       if (req.url === "/v1/models") {
-        if (req.headers.authorization !== "Bearer good") {
-          res.writeHead(401).end(JSON.stringify({ error: { message: "bad key" } }));
-          return;
-        }
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify({ data: [{ id: "qwen3:8b" }] }));
         return;
@@ -184,7 +171,7 @@ describe("serve with an agent", () => {
       req.on("data", (c: Buffer) => (raw += c.toString()));
       req.on("end", () => {
         const body = JSON.parse(raw) as { model: string; messages: { role: string }[] };
-        requests.push({ auth: req.headers.authorization, body });
+        requests.push({ body });
         const toolDone = body.messages.some((m) => m.role === "tool");
         res.writeHead(200, { "content-type": "application/json" });
         res.end(
@@ -210,89 +197,56 @@ describe("serve with an agent", () => {
       });
     });
     await new Promise<void>((r) => fake.listen(0, "127.0.0.1", r));
-    fakeUrl = `http://127.0.0.1:${(fake.address() as AddressInfo).port}/v1`;
-    configDir = await mkdtemp(path.join(tmpdir(), "forma-agent-"));
-    app = await serve({
-      input: medium,
-      webDir: null,
-      port: 0,
-      watch: false,
-      agent: { configPath: path.join(configDir, "agent.json"), env: {}, probeLocal: false },
+    const base = `http://127.0.0.1:${(fake.address() as AddressInfo).port}/v1`;
+    const common = { input: medium, webDir: null, port: 0, watch: false } as const;
+    reader = await serve({ ...common, agent: { env: {}, probeLocal: false } });
+    withModel = await serve({
+      ...common,
+      agent: { env: { FORMA_LLM_BASE_URL: base }, probeLocal: false },
     });
   });
 
   afterAll(async () => {
-    await app.close();
+    await reader.close();
+    await withModel.close();
     await new Promise((r) => fake.close(r));
-    await rm(configDir, { recursive: true, force: true });
   });
 
-  const post = (p: string, body: unknown, headers: Record<string, string> = {}) =>
-    fetch(app.url + p, {
+  const ask = async (app: RunningServer, question: string, headers: Record<string, string> = {}) =>
+    fetch(app.url + "/api/agent/ask", {
       method: "POST",
       headers: { "content-type": "application/json", ...headers },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ question }),
     });
-
-  it("is not ready until a model is connected, and lists the free providers", async () => {
-    const status = (await (await fetch(app.url + "/api/agent")).json()) as AgentStatus;
-    expect(status.ready).toBe(false);
-    expect(status.providers.map((p) => p.id)).toEqual(["groq", "gemini", "openrouter", "ollama"]);
-    // Without one, Forma's own reader answers.
-    const res = await post("/api/agent/ask", { question: "How long do sessions last?" });
-    const events = (await res.text())
+  const events = async (res: Response) =>
+    (await res.text())
       .trim()
       .split("\n")
       .map((l) => JSON.parse(l) as AgentEvent);
-    expect(events[0]).toMatchObject({ type: "start", provider: "Forma" });
-    expect(events.at(-1)).toMatchObject({ type: "answer" });
+
+  it("answers with Forma's own reader when no model is around", async () => {
+    expect(await (await fetch(reader.url + "/api/agent")).json()).toEqual({ ready: false });
+    const ev = await events(await ask(reader, "How long do sessions last?"));
+    expect(ev[0]).toMatchObject({ type: "start", provider: "Forma" });
+    expect(ev.at(-1)).toMatchObject({ type: "answer" });
   });
 
-  it("refuses setup from another site and a provider it does not know", async () => {
-    expect((await post("/api/agent/setup", {}, { origin: "https://evil.example" })).status).toBe(
-      403,
-    );
-    expect((await post("/api/agent/setup", { provider: "mystery" })).status).toBe(400);
-    expect((await post("/api/agent/setup", { provider: "groq" })).status).toBe(400);
+  it("uses a model from the environment, streaming the steps it took", async () => {
+    expect(await (await fetch(withModel.url + "/api/agent")).json()).toMatchObject({
+      ready: true,
+      model: "qwen3:8b",
+      source: "env",
+    });
+    const res = await ask(withModel, "What does the API server use?");
+    expect(res.headers.get("content-type")).toContain("ndjson");
+    const ev = await events(res);
+    expect(ev.map((e) => e.type)).toEqual(["start", "step", "answer"]);
+    expect(ev[1]).toMatchObject({ label: "Looked up API server" });
+    expect(requests[0]!.body.tools?.length).toBeGreaterThan(5);
   });
 
-  it("checks the key, saves it for the user only, and answers with the steps it took", async () => {
-    // Point the Groq entry at the fake provider for this test.
-    const { PROVIDERS } = await import("./provider.js");
-    const real = PROVIDERS.groq.baseUrl;
-    PROVIDERS.groq.baseUrl = fakeUrl;
-    try {
-      const bad = await post("/api/agent/setup", { provider: "groq", apiKey: "wrong" });
-      expect(bad.status).toBe(400);
-      expect(((await bad.json()) as { error: string }).error).toMatch(/refused the key/);
-
-      const ok = await post("/api/agent/setup", { provider: "groq", apiKey: "good" });
-      expect(ok.status).toBe(200);
-      expect(await ok.json()).toMatchObject({ ready: true, model: "qwen3:8b", source: "saved" });
-      const file = path.join(configDir, "agent.json");
-      expect(JSON.parse(await readFile(file, "utf8"))).toEqual({
-        provider: "groq",
-        apiKey: "good",
-      });
-      expect((await stat(file)).mode & 0o777).toBe(0o600);
-
-      const res = await post("/api/agent/ask", { question: "What does the API server use?" });
-      expect(res.headers.get("content-type")).toContain("ndjson");
-      const events = (await res.text())
-        .trim()
-        .split("\n")
-        .map((l) => JSON.parse(l) as AgentEvent);
-      expect(events.map((e) => e.type)).toEqual(["start", "step", "answer"]);
-      expect(events[1]).toMatchObject({ label: "Looked up API server" });
-      expect(requests.at(-1)).toMatchObject({ auth: "Bearer good", body: { model: "qwen3:8b" } });
-      expect(requests[0]!.body.tools?.length).toBeGreaterThan(5);
-
-      const forget = await post("/api/agent/setup", { provider: null });
-      expect(await forget.json()).toMatchObject({ ready: false });
-      await expect(stat(file)).rejects.toThrow();
-    } finally {
-      PROVIDERS.groq.baseUrl = real;
-    }
+  it("refuses questions from another site", async () => {
+    expect((await ask(reader, "hi", { origin: "https://evil.example" })).status).toBe(403);
   });
 });
 

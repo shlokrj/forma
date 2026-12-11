@@ -1,6 +1,5 @@
 import type {
   AgentEvent,
-  AgentStatus,
   AskResult,
   DocPayload,
   FilePayload,
@@ -11,7 +10,6 @@ import type {
 
 export type {
   AgentEvent,
-  AgentStatus,
   AskResult,
   DocPayload,
   FilePayload,
@@ -90,15 +88,6 @@ export const openProject = (input: string) =>
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ input }),
-  });
-
-export const fetchAgent = () => request<AgentStatus>("/api/agent");
-/** Connect a model: check the provider answers with this key, and keep it. `null` forgets it. */
-export const setupAgent = (body: { provider: string | null; apiKey?: string; model?: string }) =>
-  request<AgentStatus>("/api/agent/setup", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(body),
   });
 
 /** Ask the agent; `onEvent` hears each step and then the answer, as they come. */

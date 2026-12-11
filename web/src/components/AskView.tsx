@@ -1,11 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ApiError,
   askAgent,
-  fetchAgent,
   fetchAnswer,
   fetchQuestions,
-  type AgentStatus,
   type Answer,
   type AnswerGroup,
   type AnswerItem,
@@ -17,7 +14,7 @@ import { VERIFY_LABELS } from "../checks";
 import { ENTITY_LABELS, ENTITY_SWATCH, swatchVars } from "../kinds";
 import { displayName, entityRoute, type ModelIndex } from "../model";
 import { VIEW_LABELS, type Route } from "../route";
-import { AgentAnswer, ConnectModel, type AgentRun } from "./AgentAnswer";
+import { AgentAnswer, type AgentRun } from "./AgentAnswer";
 import { cx } from "./DocMapView";
 import { SourceLink } from "./SourceLink";
 
@@ -41,28 +38,14 @@ export function AskView({ scan, ix, route, navigate }: Props) {
   const [state, setState] = useState<State>({ status: "idle" });
   const [questions, setQuestions] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
-  const [agent, setAgent] = useState<AgentStatus | null>(null);
   const [run, setRun] = useState<AgentRun | null>(null);
-  const [changing, setChanging] = useState(false);
   /** Earlier questions and answers, so a follow-up can say "and what about…". */
   const turns = useRef<{ question: string; answer: string }[]>([]);
 
   useEffect(() => setDraft(asked), [asked]);
 
-  useEffect(() => {
-    let live = true;
-    fetchAgent().then(
-      (s) => live && setAgent(s),
-      () => live && setAgent(null),
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  // The agent answers every question: a connected model if there is one, else Forma's own
-  // reader. The rules' structured answer shows below it.
-  const ready = agent?.ready ?? false;
+  // The agent answers every question: Forma's own reader, or a model the server found. The
+  // rules' structured answer shows below it.
   useEffect(() => {
     if (!asked) {
       setRun(null);
@@ -90,13 +73,10 @@ export function AskView({ scan, ix, route, navigate }: Props) {
       stop.signal,
     ).catch((err: Error) => {
       if (stop.signal.aborted) return;
-      if (err instanceof ApiError && err.code === "no-model") {
-        void fetchAgent().then(setAgent, () => {});
-      }
       setRun((r) => r && { ...r, status: "error", error: err.message });
     });
     return () => stop.abort();
-  }, [asked, ready]);
+  }, [asked]);
 
   // Ask again after every scan: the answer is about the docs as they are now.
   useEffect(() => {
@@ -142,18 +122,6 @@ export function AskView({ scan, ix, route, navigate }: Props) {
   const result = state.status === "ready" ? state.result : null;
   const answer = result && !("error" in result) ? result : null;
 
-  const connect = agent && changing && (
-    <ConnectModel
-      status={agent}
-      lead={ready ? "Change the model" : "Connect a free model"}
-      onConnected={(s) => {
-        setAgent(s);
-        setChanging(false);
-      }}
-      onCancel={() => setChanging(false)}
-    />
-  );
-
   return (
     <main className="ask" aria-label="Ask">
       <div className="ask-col">
@@ -193,16 +161,7 @@ export function AskView({ scan, ix, route, navigate }: Props) {
             lead="Ask anything, or start with one of these"
           />
         )}
-        {!asked && connect}
-        {run && (
-          <AgentAnswer
-            run={run}
-            onOpen={open}
-            modelConnected={ready}
-            onChange={() => setChanging(true)}
-          />
-        )}
-        {asked && connect}
+        {run && <AgentAnswer run={run} onOpen={open} />}
         {!run && state.status === "loading" && <p className="ask-status">Reading the docs…</p>}
         {!run && state.status === "error" && (
           <p className="ask-status" role="alert">

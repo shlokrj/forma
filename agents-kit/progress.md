@@ -10,6 +10,8 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-10
 
+- Ask no longer offers to connect a model: the reader answers, and a model is used only if the environment or a running Ollama provides one. The setup endpoint and the saved key file are gone. The "Live" dot in the bar is gone too; the bar still says briefly when the project changed and was read again.
+
 - Forma's own reader answers Ask with no model and no key (decision 016): it works out what kind of question it is, ranks the docs' sections, and quotes the lines that answer, cited, with the same live steps as the model agent. "What's the spec?", "How long do sessions last?" (both disagreeing lines), "What should I build next?" and "What is this project about?" all get answers now. Connecting a model is a link under the answer instead of a card in the way.
 - Choose a folder with the system's own dialog: "Choose a folder" is the first thing in the open screen and dialog, and the server opens Finder's (or Windows', or zenity's) folder picker. A GitHub link or a typed path still work below it.
 

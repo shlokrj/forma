@@ -165,5 +165,5 @@ Template:
 - status: accepted
 - context: Decision 015 made Ask an agent on a free model, but that still needs a key or Ollama, and without one the page showed a setup card where an answer should be. Building our own language model is out of reach, and bundling a small one means a download of a gigabyte or more and slow, weak answers on most laptops.
 - decision: With no model, a built-in reader answers through the same endpoint and the same events, so the page looks the same. It is retrieval, not generation: it sorts the question by rules, answers what the query engine can, ranks doc sections with BM25 over verification's concepts, and quotes the best lines with citations. A model stays an option, offered as a link under the answer.
+- later: the card to connect a model was removed; it read as an upsell. A model is only picked up from the environment or a running Ollama, and the page never asks for one.
 - consequences: Every question gets an answer at once, offline and free, and every sentence in it is the docs' own, so it is right about what the docs say even when it misses what was asked. It does not reason across sections or explain in its own words; that is what connecting a model adds. Ranking is tested on the fixtures, and phrasing it does not know falls back to "the docs don't mention that" with names to ask about.
-

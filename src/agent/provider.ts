@@ -1,11 +1,8 @@
 /**
  * Language models the agent can use, all free to start with and all spoken to through the same
- * OpenAI-style chat API (decision 015): Groq, Google Gemini and OpenRouter with a free key, or
- * Ollama on this computer with no key. No SDK: one `fetch` per call.
+ * OpenAI-style chat API (decision 015): Groq, Google Gemini and OpenRouter with a key in the
+ * environment, or Ollama on this computer with no key. Without one, Forma's own reader answers. No SDK: one `fetch` per call.
  */
-import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import path from "node:path";
 
 export type ProviderId = "groq" | "gemini" | "openrouter" | "ollama" | "custom";
 
@@ -13,12 +10,8 @@ export interface ProviderInfo {
   id: ProviderId;
   label: string;
   baseUrl: string;
-  /** Where to get a free key. Absent when none is needed. */
-  keyUrl?: string;
   /** The environment variable read for the key. */
   env?: string;
-  /** One line on what it costs and what it needs. */
-  note: string;
 }
 
 export const PROVIDERS: Record<Exclude<ProviderId, "custom">, ProviderInfo> = {
@@ -26,31 +19,24 @@ export const PROVIDERS: Record<Exclude<ProviderId, "custom">, ProviderInfo> = {
     id: "groq",
     label: "Groq",
     baseUrl: "https://api.groq.com/openai/v1",
-    keyUrl: "https://console.groq.com/keys",
     env: "GROQ_API_KEY",
-    note: "Free key, no card. Fast open models.",
   },
   gemini: {
     id: "gemini",
     label: "Google Gemini",
     baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-    keyUrl: "https://aistudio.google.com/apikey",
     env: "GEMINI_API_KEY",
-    note: "Free key from Google AI Studio, with a daily limit.",
   },
   openrouter: {
     id: "openrouter",
     label: "OpenRouter",
     baseUrl: "https://openrouter.ai/api/v1",
-    keyUrl: "https://openrouter.ai/keys",
     env: "OPENROUTER_API_KEY",
-    note: "Free key; uses its free models only.",
   },
   ollama: {
     id: "ollama",
     label: "Ollama",
     baseUrl: "http://127.0.0.1:11434/v1",
-    note: "Runs on this computer. No key, nothing leaves it.",
   },
 };
 
@@ -65,69 +51,20 @@ export interface ModelConfig {
 }
 
 /** Where the configuration came from. */
-export type ConfigSource = "saved" | "env" | "local";
-
-/** What a user saves from the page: a provider, its key, and a model if they want one. */
-export interface SavedConfig {
-  provider: ProviderId;
-  apiKey?: string;
-  model?: string;
-  baseUrl?: string;
-}
-
-export const defaultConfigPath = () =>
-  path.join(process.env.XDG_CONFIG_HOME || path.join(homedir(), ".config"), "forma", "agent.json");
-
-export async function readSaved(file: string | null): Promise<SavedConfig | null> {
-  if (!file) return null;
-  try {
-    const raw = JSON.parse(await readFile(file, "utf8")) as Partial<SavedConfig>;
-    if (typeof raw.provider !== "string") return null;
-    return raw as SavedConfig;
-  } catch {
-    return null;
-  }
-}
-
-/** Save the key for the user only (mode 600), or forget it with null. */
-export async function writeSaved(file: string, saved: SavedConfig | null) {
-  if (!saved) return rm(file, { force: true });
-  await mkdir(path.dirname(file), { recursive: true });
-  await writeFile(file, JSON.stringify(saved, null, 2) + "\n", { mode: 0o600 });
-  await chmod(file, 0o600);
-}
-
-export function configFrom(saved: SavedConfig): ModelConfig | null {
-  if (saved.provider === "custom") {
-    if (!saved.baseUrl) return null;
-    return { provider: "custom", label: "Custom", baseUrl: saved.baseUrl, ...rest(saved) };
-  }
-  const info = PROVIDERS[saved.provider];
-  if (!info) return null;
-  if (info.env && !saved.apiKey) return null;
-  return { provider: info.id, label: info.label, baseUrl: info.baseUrl, ...rest(saved) };
-}
-
-const rest = (s: SavedConfig) => ({
-  ...(s.apiKey ? { apiKey: s.apiKey } : {}),
-  ...(s.model ? { model: s.model } : {}),
-});
+export type ConfigSource = "env" | "local";
 
 /**
- * The model to use, first found: one saved from the page, then the environment
+ * The model to use, first found: the environment
  * (`FORMA_LLM_BASE_URL`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`), then Ollama if it
  * is running. `FORMA_MODEL` picks the model.
  */
 export async function resolveConfig(opts: {
-  saved: SavedConfig | null;
   env: Record<string, string | undefined>;
   /** Look for Ollama on this computer. */
   probeLocal?: boolean;
 }): Promise<{ config: ModelConfig; source: ConfigSource } | null> {
   const { env } = opts;
   const model = env.FORMA_MODEL ? { model: env.FORMA_MODEL } : {};
-  const fromSaved = opts.saved && configFrom(opts.saved);
-  if (fromSaved) return { config: fromSaved, source: "saved" };
   if (env.FORMA_LLM_BASE_URL) {
     return {
       config: {

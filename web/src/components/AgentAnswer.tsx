@@ -1,6 +1,4 @@
-import { useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
-import { setupAgent, type AgentStatus } from "../api";
 import { cx } from "./DocMapView";
 
 export interface AgentRun {
@@ -35,14 +33,9 @@ export function linkCitations(text: string): string {
 export function AgentAnswer({
   run,
   onOpen,
-  modelConnected,
-  onChange,
 }: {
   run: AgentRun;
   onOpen: (path: string, line: number) => void;
-  /** Whether a language model answered, or Forma's own reader. */
-  modelConnected: boolean;
-  onChange: () => void;
 }) {
   const components: Components = {
     a({ href = "", children }) {
@@ -105,145 +98,11 @@ export function AgentAnswer({
           {run.error}
         </p>
       )}
-      {run.model &&
-        run.status !== "running" &&
-        (modelConnected ? (
-          <p className="agent-by">
-            Answered by {run.provider}, {run.model}. Check the cited lines before relying on it.{" "}
-            <button type="button" className="link-btn" onClick={onChange}>
-              Change model
-            </button>
-          </p>
-        ) : (
-          <p className="agent-by">
-            Quoted from the docs by Forma's built-in reader, on this computer.{" "}
-            <button type="button" className="link-btn" onClick={onChange}>
-              Connect a free model
-            </button>{" "}
-            for answers in full sentences.
-          </p>
-        ))}
+      {run.status === "done" && run.provider !== "Forma" && (
+        <p className="agent-by">
+          Written by {run.model} from the lines it cites. Check them before relying on it.
+        </p>
+      )}
     </article>
-  );
-}
-
-/**
- * Connect a free model so questions are answered in words. The key is checked against the
- * provider before it is kept, on this computer only.
- */
-export function ConnectModel({
-  status,
-  lead,
-  onConnected,
-  onCancel,
-}: {
-  status: AgentStatus;
-  lead: string;
-  onConnected: (s: AgentStatus) => void;
-  onCancel?: () => void;
-}) {
-  const [provider, setProvider] = useState(status.providers[0]?.id ?? "groq");
-  const [key, setKey] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const chosen = status.providers.find((p) => p.id === provider);
-
-  const connect = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      onConnected(await setupAgent({ provider, ...(key.trim() ? { apiKey: key.trim() } : {}) }));
-      setKey("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <section className="connect glass-card" aria-labelledby="connect-title">
-      <h2 id="connect-title">{lead}</h2>
-      <p className="connect-lede">
-        A language model reads the docs and code for you, looks things up step by step and cites the
-        lines it used. These all have a free tier.
-      </p>
-      {status.error && <p className="connect-error">{status.error}</p>}
-      <form onSubmit={connect}>
-        <div className="connect-providers" role="radiogroup" aria-label="Provider">
-          {status.providers.map((p) => (
-            <button
-              key={p.id}
-              type="button"
-              role="radio"
-              aria-checked={p.id === provider}
-              className={cx("connect-provider", p.id === provider && "is-on")}
-              onClick={() => {
-                setProvider(p.id);
-                setError(null);
-              }}
-            >
-              <span className="connect-provider-name">{p.label}</span>
-              <span className="connect-provider-note">{p.note}</span>
-            </button>
-          ))}
-        </div>
-        {chosen?.needsKey ? (
-          <>
-            <div className="connect-row">
-              <label htmlFor="connect-key" className="sr-only">
-                {chosen.label} API key
-              </label>
-              <input
-                id="connect-key"
-                className="connect-input"
-                type="password"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder={`Paste your ${chosen.label} key`}
-                value={key}
-                onChange={(e) => setKey(e.target.value)}
-              />
-              <button type="submit" className="btn btn-ink" disabled={busy || !key.trim()}>
-                {busy ? "Checking…" : "Connect"}
-              </button>
-            </div>
-            <p className="connect-hint">
-              <a href={chosen.keyUrl} target="_blank" rel="noreferrer noopener">
-                Get a free {chosen.label} key
-              </a>
-              . It stays on this computer, in ~/.config/forma. Questions and the parts of the docs
-              the model reads are sent to {chosen.label}.
-            </p>
-          </>
-        ) : (
-          <>
-            <div className="connect-row">
-              <button type="submit" className="btn btn-ink" disabled={busy}>
-                {busy ? "Looking for Ollama…" : "Use Ollama"}
-              </button>
-            </div>
-            <p className="connect-hint">
-              Install it from{" "}
-              <a href="https://ollama.com/download" target="_blank" rel="noreferrer noopener">
-                ollama.com
-              </a>{" "}
-              and run <code>ollama pull qwen3</code>. Nothing leaves this computer.
-            </p>
-          </>
-        )}
-        {error && (
-          <p className="connect-error" role="alert">
-            {error}
-          </p>
-        )}
-        {onCancel && (
-          <button type="button" className="link-btn connect-cancel" onClick={onCancel}>
-            Keep the current model
-          </button>
-        )}
-      </form>
-    </section>
   );
 }
