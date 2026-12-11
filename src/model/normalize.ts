@@ -83,13 +83,17 @@ export const tokenSet = (text: string) => new Set(tokens(text));
 
 /** Strip list numbering, ADR prefixes and trailing punctuation from a heading. */
 export function cleanName(heading: string): string {
-  return heading
-    .replace(/<[^>]+>/g, " ")
-    .replace(/^\s*(\d+[.)]|[ivx]+[.)])\s+/i, "")
-    .replace(/[`*_]/g, "")
-    .replace(/\s+/g, " ")
-    .replace(/[:.\s]+$/, "")
-    .trim();
+  return (
+    heading
+      .replace(/<[^>]+>/g, " ")
+      .replace(/^\s*(\d+[.)]|[ivx]+[.)])\s+/i, "")
+      // Step markers: "② Train", "❸ Deploy".
+      .replace(/^\s*[\u2460-\u2473\u24F5-\u24FE\u2776-\u2793]\s*/, "")
+      .replace(/[`*_]/g, "")
+      .replace(/\s+/g, " ")
+      .replace(/[:.\s]+$/, "")
+      .trim()
+  );
 }
 
 /** Similarity of two token sets: 1 for the same tokens, containment-based otherwise. */

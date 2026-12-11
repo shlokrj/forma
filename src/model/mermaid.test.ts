@@ -27,6 +27,13 @@ describe("parseMermaidFlowchart", () => {
     ]);
   });
 
+  it("drops step numbers drawn into labels", () => {
+    const chart = parseMermaidFlowchart(`flowchart LR
+  a["① Ingest video"] --> b["② Unity Catalog volume"]
+`)!;
+    expect(chart.nodes.map((n) => n.label)).toEqual(["Ingest video", "Unity Catalog volume"]);
+  });
+
   it("handles chains, & groups, edge labels, undirected and two-way edges", () => {
     const chart = parseMermaidFlowchart(`graph TD
   A --> B --> C

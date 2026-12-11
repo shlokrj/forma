@@ -45,14 +45,18 @@ const ARROW =
   /\s*(<)?(-{2,}|={2,}|-\.+-)(?:\s+[^-=|>]+?\s+(?:-{2,}|={2,}|-\.+-))?([>ox])?(?:\|([^|]*)\|)?\s*/g;
 
 function cleanLabel(raw: string): string {
-  return raw
-    .trim()
-    .replace(/^"(.*)"$/s, "$1")
-    .replace(/<br\s*\/?>/gi, " ")
-    .replace(/<[^>]+>/g, "")
-    .replace(/#quot;/g, '"')
-    .replace(/\s+/g, " ")
-    .trim();
+  return (
+    raw
+      .trim()
+      .replace(/^"(.*)"$/s, "$1")
+      .replace(/<br\s*\/?>/gi, " ")
+      .replace(/<[^>]+>/g, "")
+      .replace(/#quot;/g, '"')
+      // Step markers drawn into a label: "② Train" is the step called "Train".
+      .replace(/^\s*[\u2460-\u2473\u24F5-\u24FE\u2776-\u2793]\s*/, "")
+      .replace(/\s+/g, " ")
+      .trim()
+  );
 }
 
 function parseNode(spec: string): MermaidNode | null {

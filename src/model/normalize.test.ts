@@ -26,6 +26,7 @@ describe("cleanName", () => {
   it("strips numbering, markup and trailing punctuation", () => {
     expect(cleanName("1. Ingestion")).toBe("Ingestion");
     expect(cleanName("**Login form**:")).toBe("Login form");
+    expect(cleanName("② Unity Catalog volume")).toBe("Unity Catalog volume");
     expect(cleanName("iv) Views")).toBe("Views");
   });
 });

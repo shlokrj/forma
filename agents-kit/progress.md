@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- Step numbers drawn into names ("② Unity Catalog volume") are dropped, from diagram labels and headings alike.
 - A GitHub commit link (`/commit/<sha>`, a short id too) reads the repo as it was at that commit, labelled "commit 9da2d20" and never polled (decision 018). Before, it read the latest version. When a repo's docs were removed, Forma finds the commit that removed them and offers the one before: the no-docs screen says what removed them and opens it, and the home page mentions it when the earlier version had at least five docs more. On shlokrj/surg-f, it found 35 docs at 9da2d20 before "chore: remove internal notes", in about 5 seconds. The home heading uses the repo's name without its owner and doesn't break a line at a hyphen.
 - "Fix first" on the timeline no longer repeats each finding's own path and line at the start of its message, since the card shows them underneath: "This line is ticked as done, but … does not exist."
 - A project whose docs describe no architecture gets a home picture of what its docs are: the six biggest doc kinds with counts and bars in their colours, each opening the doc map, instead of a note that there are no components and a "0 components" chip.
