@@ -112,8 +112,18 @@ export function TopBar({
           </svg>
         </span>
         <span className="topbar-stats">
-          {scan.docs.length} {scan.docs.length === 1 ? "doc" : "docs"}, {docEdges}{" "}
-          {docEdges === 1 ? "connection" : "connections"}
+          {scan.source.type === "github" && scan.source.pinned ? (
+            // An old commit: say which, in place of the connection count, to keep the line short.
+            <>
+              commit {scan.source.commit?.slice(0, 7)}, {scan.docs.length}{" "}
+              {scan.docs.length === 1 ? "doc" : "docs"}
+            </>
+          ) : (
+            <>
+              {scan.docs.length} {scan.docs.length === 1 ? "doc" : "docs"}, {docEdges}{" "}
+              {docEdges === 1 ? "connection" : "connections"}
+            </>
+          )}
         </span>
       </button>
       <nav className="tabs" aria-label="Views" ref={nav}>

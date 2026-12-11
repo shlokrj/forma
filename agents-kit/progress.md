@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- A repo read at a commit says so under its name in the top bar ("commit 9da2d20, 35 docs"), not only in a tooltip, so it is clear the docs are from then and not the latest.
 - Switching views keeps your place. The tab you go to opens on what you had selected if it shows it, else on the nearest thing it does: a feature stays picked in Architecture, with what it uses; on the timeline it is the roadmap task that tracks it; a component in Features opens the feature that relies on it; a milestone in Features, a feature its tasks track. The page crossfades in 180 ms while the bar holds still, and not at all with reduced motion.
 - A help page's "Next steps" list is no longer read as a roadmap milestone. On monicahq/monica, a page called "the timeline" had made one, and "Build next" listed its links as raw `@doc(life-events.record, …)` directives. A roadmap's "Next" heading, as in Now / Next / Later, still counts, and so does a "Next steps" section with checkboxes.
 - A tour of the timeline: "Walk me through it" by the roadmap goes through where the plan stands (milestones, tasks ticked, the latest log entry), what is done, the milestone being worked on and what is left in it, what comes after, and the newest progress entry, quoted. Each stop dims the rest of the timeline and cites the roadmap lines. Long task names are cut to their first clause, so "Left: Tours of a feature and Transitions between views that keep your place" stays readable.
