@@ -121,6 +121,18 @@ export function FeaturesView({ scan, ix, route, navigate, query, step, onMatchCo
           checkboxes or bullets under a "Requirements" heading become its requirements. Add a spec,
           or set <code>kind: spec</code> in a doc's front matter.
         </p>
+        {ix.model.entities.some((e) => e.type === "milestone") && (
+          <>
+            <p>Until then, the roadmap shows what is planned and what is done.</p>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => navigate({ view: "timeline", entity: null })}
+            >
+              Open the timeline
+            </button>
+          </>
+        )}
       </main>
     );
   }

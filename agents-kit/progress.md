@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- Features with none found offers the timeline when the docs have a roadmap, instead of ending at how to write a spec.
 - Checks with nothing to look at is one page, not an empty list beside an empty page: it says nothing disagrees, how many tasks or requirements were matched to code, and opens Features or the timeline to see them. The note no longer points at "the feature workspace", a name the app does not use.
 - The search box's hints fit the box: "Find a component", "Find a task or note", "Find a check" instead of hints cut off mid-word.
 - A long roadmap opens scrolled to where the work is: the first phase not done, with the last done one beside it. On Forma's own roadmap Phase 7 was off the right edge.
