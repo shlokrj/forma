@@ -7,6 +7,7 @@ import { ChecksView } from "./components/ChecksView";
 import { CodePanel } from "./components/CodePanel";
 import { cx, DocMapView } from "./components/DocMapView";
 import { FeaturesView } from "./components/FeaturesView";
+import { HomeView } from "./components/HomeView";
 import { TimelineView } from "./components/TimelineView";
 import { TopBar } from "./components/TopBar";
 import { isAlert } from "./checks";
@@ -201,7 +202,9 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         </p>
       )}
       <div className="workspace">
-        {route.view === "features" ? (
+        {route.view === "home" ? (
+          <HomeView scan={scan} ix={ix} navigate={navigate} />
+        ) : route.view === "features" ? (
           <FeaturesView {...viewProps} ix={ix} />
         ) : route.view === "architecture" ? (
           <ArchitectureView {...viewProps} ix={ix} submitNonce={submitNonce} />

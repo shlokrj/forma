@@ -24,7 +24,7 @@ const LIVE: Record<ScanPayload["live"], string> = {
   off: "Scans only when you rescan",
 };
 
-function sourceName(scan: ScanPayload): { name: string; detail: string } {
+export function sourceName(scan: ScanPayload): { name: string; detail: string } {
   const s = scan.source;
   if (s.type === "github") {
     const where = [s.ref, s.subpath].filter(Boolean).join(" / ");
@@ -38,7 +38,7 @@ function sourceName(scan: ScanPayload): { name: string; detail: string } {
 }
 
 /** Each view's tab, and what its search box finds. The ask view has its own question box. */
-const TABS: { view: View; label: string; placeholder: string | null }[] = [
+const TABS: { view: Exclude<View, "home">; label: string; placeholder: string | null }[] = [
   { view: "docs", label: "Docs", placeholder: "Find a doc by title or path" },
   { view: "features", label: "Features", placeholder: "Find a feature" },
   { view: "architecture", label: "Architecture", placeholder: "Find a component or decision" },
@@ -67,9 +67,15 @@ export function TopBar({
   ).length;
   return (
     <header className="topbar">
-      <span className="wordmark" aria-label="forma">
+      <button
+        type="button"
+        className="wordmark"
+        aria-label="forma, home"
+        aria-current={view === "home" ? "page" : undefined}
+        onClick={() => onView("home")}
+      >
         forma
-      </span>
+      </button>
       <div className="topbar-source" title={detail}>
         <span className="topbar-name">{name}</span>
         <span className="topbar-stats">
@@ -100,7 +106,7 @@ export function TopBar({
           </button>
         ))}
       </nav>
-      {TABS.find((t) => t.view === view)?.placeholder === null ? (
+      {view === "home" || TABS.find((t) => t.view === view)?.placeholder === null ? (
         <span className="topbar-search" aria-hidden="true" />
       ) : (
         <form

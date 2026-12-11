@@ -10,9 +10,10 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-10
 
-- New look (decision 011):
+- New look and a home page (decision 011):
   - Figtree and Geist Mono replace IBM Plex. Surfaces are near white and neutral; each doc kind and entity type has a pastel swatch after Figma's hues, drawn as a small gradient dot beside its label instead of a colored folder tab. Controls, tabs, search and chips are pills; cards have soft corners and light shadows; the canvas has a dot grid.
   - A feature's header is a soft gradient of its swatch; the Ask box is a large pill; the highlighter and the tour's progress are apricot.
+  - The app now opens on a home page: one sentence of what the docs describe, with the project's own counts, the architecture drawn small on an apricot panel (it draws itself once, column by column), "Take the tour" and "Ask a question", a picker for the views (Architecture, Features, Timeline, Checks, Docs) with figures for each on a panel that changes color with it, and questions to try. The wordmark returns to it.
 - Changes spread step by step:
   - Architecture: selecting a card lights what a change to it reaches in the order it reaches it, one step every 220 ms: the highlighter swipes each name and each arrow lights as the change crosses it. On a selected card a pulse runs against the arrows, from what changed to what uses it. Hovering shows the same order without the pulse.
   - Ask: an impact map builds as the change spreads. What changed first, then each link draws itself toward the next column before that column appears.

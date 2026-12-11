@@ -2,10 +2,19 @@ import type { EntityType } from "./api";
 
 /** App location, kept in the URL hash so links and the back button work. */
 
-export const VIEWS = ["docs", "features", "architecture", "timeline", "checks", "ask"] as const;
+export const VIEWS = [
+  "home",
+  "docs",
+  "features",
+  "architecture",
+  "timeline",
+  "checks",
+  "ask",
+] as const;
 export type View = (typeof VIEWS)[number];
 
 export const VIEW_LABELS: Record<View, string> = {
+  home: "Home",
   docs: "Docs",
   features: "Features",
   architecture: "Architecture",
@@ -24,9 +33,18 @@ export interface Route {
   entity: string | null;
   /** The question asked in the ask view. */
   q: string | null;
+  /** Start the architecture tour on arrival. */
+  tour: boolean;
 }
 
-export const EMPTY_ROUTE: Route = { view: "docs", doc: null, line: null, entity: null, q: null };
+export const EMPTY_ROUTE: Route = {
+  view: "home",
+  doc: null,
+  line: null,
+  entity: null,
+  q: null,
+  tour: false,
+};
 
 const isView = (v: string): v is View => (VIEWS as readonly string[]).includes(v);
 
@@ -34,11 +52,11 @@ export function parseHash(hash: string): Route {
   const h = hash.replace(/^#/, "");
   // Links from phase 1: #doc=path
   const legacy = h.match(/^doc=(.+)$/);
-  if (legacy?.[1]) return { ...EMPTY_ROUTE, doc: decodeURIComponent(legacy[1]) };
+  if (legacy?.[1]) return { ...EMPTY_ROUTE, view: "docs", doc: decodeURIComponent(legacy[1]) };
 
   const m = h.match(/^\/([a-z]+)(?:\?(.*))?$/);
   if (!m) return { ...EMPTY_ROUTE };
-  const view = isView(m[1]!) ? m[1]! : "docs";
+  const view = isView(m[1]!) ? m[1]! : "home";
   const params = new URLSearchParams(m[2] ?? "");
   const line = Number(params.get("line"));
   return {
@@ -47,11 +65,13 @@ export function parseHash(hash: string): Route {
     line: Number.isInteger(line) && line > 0 ? line : null,
     entity: params.get("entity"),
     q: params.get("q"),
+    tour: params.get("tour") === "1",
   };
 }
 
 export function formatHash(route: Route): string {
   const params = new URLSearchParams();
+  if (route.tour) params.set("tour", "1");
   if (route.q) params.set("q", route.q);
   if (route.entity) params.set("entity", route.entity);
   if (route.doc) params.set("doc", route.doc);

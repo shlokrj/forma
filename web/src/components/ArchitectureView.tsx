@@ -102,6 +102,13 @@ export function ArchitectureView({ ix, route, navigate, query, submitNonce, onMa
     });
   }, [step, layout.nodes, rf]);
 
+  // Arriving from a "take the tour" link starts it once, then drops the flag from the address.
+  useEffect(() => {
+    if (!route.tour) return;
+    if (tour.length > 1) setStepIx(0);
+    navigate({ tour: false, entity: null }, { replace: true });
+  }, [route.tour, tour.length, navigate]);
+
   const endTour = useCallback(() => {
     setStepIx(null);
     void rf.fitView({

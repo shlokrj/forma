@@ -110,10 +110,12 @@ Template:
 
 - date: 2026-12-10
 - status: accepted
-- context: The owner asked for a lighter, more modern look: a geometric sans like Figtree, pastel two-stop gradients like a paint chip (an apricot from #FFE3CC to #EE7D52), and colors close to Figma's, made more pastel. The first look ("drafting table": graph paper, saturated folder tabs, IBM Plex and a yellow highlighter) gave every card a strong color, so nothing stood out.
+- context: The owner asked for a lighter, more modern look: a geometric sans like Figtree, pastel two-stop gradients like a paint chip (an apricot from #FFE3CC to #EE7D52), and colors close to Figma's, made more pastel. The first look ("drafting table": graph paper, saturated folder tabs, IBM Plex and a yellow highlighter) gave every card a strong color, so nothing stood out. The app also opened straight onto the doc map, with no sense of what the project is.
 - decision:
   - Surfaces, text and lines stay neutral. Color lives in swatches: a pastel pair per doc kind and entity type after Figma's five hues plus a few between them (apricot, coral, lilac, plum, sky, mint, lemon, rose, sea, fog, slate). Text never sits on the deep tone.
-  - A swatch is drawn as a small gradient dot next to a label. It is drawn large, as a soft gradient, only where one thing leads a page: a feature's header and the changed item of an impact map.
+  - A swatch is drawn as a small gradient dot next to a label. It is drawn large, as a soft gradient, only where one thing leads a page: a feature's header, the home page's map and view panels, the changed item of an impact map.
   - Apricot is the one accent: the highlighter, selection in the tour and focus rings.
   - Figtree for everything, at 400 to 600, tight tracking only on large headings; Geist Mono for paths, lines and code. Pills for controls and chips, 14 to 16 px corners for cards, 24 to 32 px for panels.
+  - A home page comes first: one sentence of what the docs describe, the architecture drawn small, the ways to read it, and questions to try.
+  - It refines decision 010 in one place: on the home page the small map draws itself once, column by column, left to right. That is the order the maps are read in, and it is the only motion on load.
 - consequences: The kind colors are no longer readable as white text on a tab, so labels sit beside the dot. Doc kinds that share a hue family (spec and guide, plan and decision) rely on the label as well as the color.
