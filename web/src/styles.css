@@ -5385,3 +5385,68 @@ body.is-resizing {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
+
+/*
+ * One logo from start to finish. On the first screen the headline steps aside while a project
+ * is read and the mark glides down to sit above what is being read, its plates lifting; once
+ * read, the mark flies into the bar.
+ */
+.welcome-mark,
+.wordmark .logo-mark {
+  view-transition-name: forma-mark;
+}
+.welcome-title {
+  view-transition-name: welcome-title;
+}
+.welcome-lede {
+  view-transition-name: welcome-lede;
+}
+.welcome.is-busy .welcome-mark path {
+  transform-box: fill-box;
+  animation: plate-lift 1100ms var(--ease) infinite alternate;
+}
+.welcome.is-busy .welcome-mark path:nth-of-type(2) {
+  animation-delay: 140ms;
+}
+.welcome.is-busy .welcome-mark path:nth-of-type(3) {
+  animation-delay: 280ms;
+}
+.welcome.is-busy .open-busy {
+  padding: 0;
+}
+.welcome.is-busy .open-busy-title {
+  margin-top: 24px;
+  font-size: 28px;
+  line-height: 1.15;
+}
+.welcome.is-busy .open-busy-note {
+  margin-top: 8px;
+  font-size: 16px;
+}
+::view-transition-group(forma-mark) {
+  animation-duration: 640ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+::view-transition-old(welcome-title),
+::view-transition-old(welcome-lede) {
+  animation: welcome-leave 320ms var(--ease) both;
+}
+::view-transition-old(welcome-lede) {
+  animation-delay: 40ms;
+}
+::view-transition-new(welcome-title),
+::view-transition-new(welcome-lede) {
+  animation: view-in 480ms var(--ease) 120ms both;
+}
+@keyframes welcome-leave {
+  to {
+    opacity: 0;
+    transform: translateY(-12px);
+    filter: blur(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome.is-busy .welcome-mark path {
+    animation-duration: 2400ms;
+  }
+}

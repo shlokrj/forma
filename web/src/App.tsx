@@ -11,6 +11,7 @@ import { FeaturesView } from "./components/FeaturesView";
 import { HomeView } from "./components/HomeView";
 import { NoDocs } from "./components/NoDocs";
 import { OpenDialog, Welcome } from "./components/OpenProject";
+import { withTransition } from "./transition";
 import { TimelineView } from "./components/TimelineView";
 import { ShortcutsDialog, isTyping } from "./components/Shortcuts";
 import { TAB_VIEWS, TopBar } from "./components/TopBar";
@@ -44,8 +45,10 @@ export function App() {
       <Welcome
         onOpened={(next) => {
           history.replaceState(null, "", "#/home");
-          setScan(next);
-          setNoProject(false);
+          withTransition(() => {
+            setScan(next);
+            setNoProject(false);
+          });
         }}
       />
     );

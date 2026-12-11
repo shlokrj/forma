@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchInfo, openProject, pickFolder, type ScanPayload } from "../api";
+import { withTransition } from "../transition";
 import { LogoMark } from "./Logo";
 
 const RECENT_KEY = "forma.recent";
@@ -56,8 +57,16 @@ interface FormProps {
   autoFocus?: boolean;
 }
 
+interface OpenFormProps extends FormProps {
+  /**
+   * Set on the first screen, which keeps its own logo: the form then shows no mark of its own
+   * while reading, tells the screen when reading starts and stops, and glides between the two.
+   */
+  onBusy?: (busy: boolean) => void;
+}
+
 /** A GitHub link or a folder path, the recent ones, and what happens while it is read. */
-export function OpenForm({ onOpened, autoFocus }: FormProps) {
+export function OpenForm({ onOpened, autoFocus, onBusy }: OpenFormProps) {
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -97,24 +106,33 @@ export function OpenForm({ onOpened, autoFocus }: FormProps) {
   const submit = async (raw: string) => {
     const target = raw.trim();
     if (!target || busy) return;
-    setBusy(target);
-    setError(null);
+    const change = onBusy ? withTransition : (fn: () => void) => fn();
+    change(() => {
+      setBusy(target);
+      setError(null);
+      onBusy?.(true);
+    });
     try {
       const scan = await openProject(target);
       rememberProject(target);
       onOpened(scan, target);
     } catch (err) {
-      setError((err as Error).message);
-      setBusy(null);
+      change(() => {
+        setError((err as Error).message);
+        setBusy(null);
+        onBusy?.(false);
+      });
     }
   };
 
   if (busy) {
     return (
       <div className="open-busy" role="status">
-        <span className="open-busy-mark" aria-hidden="true">
-          <LogoMark size={56} />
-        </span>
+        {!onBusy && (
+          <span className="open-busy-mark" aria-hidden="true">
+            <LogoMark size={56} />
+          </span>
+        )}
         <p className="open-busy-title">
           {isGithub(busy) ? "Downloading and reading" : "Reading"} {shortName(busy)}
         </p>
@@ -212,18 +230,25 @@ export function OpenForm({ onOpened, autoFocus }: FormProps) {
 
 /** The first screen when Forma was started without a project. */
 export function Welcome({ onOpened }: FormProps) {
+  // One logo throughout: while a project is read, the headline gives way and the mark glides
+  // down to sit above what is being read, its plates lifting; once read, it flies to the bar.
+  const [busy, setBusy] = useState(false);
   return (
-    <main className="welcome">
+    <main className={busy ? "welcome is-busy" : "welcome"}>
       <div className="welcome-col">
         <span className="welcome-mark" aria-hidden="true">
           <LogoMark size={64} />
         </span>
-        <h1>Understand any project from its docs</h1>
-        <p className="welcome-lede">
-          Point Forma at a repo. It reads the Markdown, draws the architecture, walks you through
-          it, and checks what the docs say against the code.
-        </p>
-        <OpenForm onOpened={onOpened} autoFocus />
+        {!busy && (
+          <>
+            <h1 className="welcome-title">Understand any project from its docs</h1>
+            <p className="welcome-lede">
+              Point Forma at a repo. It reads the Markdown, draws the architecture, walks you
+              through it, and checks what the docs say against the code.
+            </p>
+          </>
+        )}
+        <OpenForm onOpened={onOpened} autoFocus onBusy={setBusy} />
       </div>
     </main>
   );
