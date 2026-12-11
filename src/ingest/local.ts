@@ -28,6 +28,9 @@ export const DEFAULT_IGNORED_DIRS = [
   "testdata",
 ];
 
+/** The folders above that hold test samples: not read, but their files exist. */
+const FIXTURE_DIRS = new Set(["fixtures", "__fixtures__", "testdata"]);
+
 const MARKDOWN_EXTENSIONS = new Set([".md", ".mdx", ".markdown"]);
 
 /** Agent instruction files that are not plain `.md`. */
@@ -95,6 +98,18 @@ export async function ingestLocal(
   const docs: IngestedDoc[] = [];
   const files: string[] = [];
   const skipped: IngestResult["skipped"] = [];
+  const present: string[] = [];
+
+  /** List a fixture folder's files without reading them. */
+  async function list(dirRel: string): Promise<void> {
+    for (const entry of await readdir(path.join(root, dirRel), { withFileTypes: true })) {
+      const rel = `${dirRel}/${entry.name}`;
+      if (entry.isSymbolicLink()) continue;
+      if (entry.isDirectory()) {
+        if (!defaultDirs.has(entry.name) || FIXTURE_DIRS.has(entry.name)) await list(rel);
+      } else if (entry.isFile()) present.push(rel);
+    }
+  }
 
   async function walk(dirRel: string, scopes: IgnoreScope[]): Promise<void> {
     const dirAbs = path.join(root, dirRel);
@@ -111,8 +126,12 @@ export async function ingestLocal(
       if (entry.isSymbolicLink()) continue;
 
       if (entry.isDirectory()) {
-        if (defaultDirs.has(entry.name)) continue;
         if (isIgnored(current, rel, true)) continue;
+        if (FIXTURE_DIRS.has(entry.name)) {
+          await list(rel);
+          continue;
+        }
+        if (defaultDirs.has(entry.name)) continue;
         await walk(rel, current);
         continue;
       }
@@ -135,6 +154,7 @@ export async function ingestLocal(
   await walk("", [baseScope]);
   docs.sort((a, b) => a.path.localeCompare(b.path));
   files.sort();
+  present.sort();
 
-  return { source: { type: "local", root }, root, docs, files, skipped };
+  return { source: { type: "local", root }, root, docs, files, skipped, present };
 }

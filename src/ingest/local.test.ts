@@ -77,6 +77,18 @@ describe("ingestLocal", () => {
     expect((await ingestLocal(root)).docs.map((d) => d.path)).toEqual(["README.md"]);
   });
 
+  it("lists test fixtures as present without reading them as the project's", async () => {
+    await put("README.md");
+    await put("backend/fixtures/chat.json", "{}");
+    await put("backend/fixtures/sample/README.md");
+    await put("node_modules/x/fixtures/a.json", "{}");
+
+    const r = await ingestLocal(root);
+    expect(r.docs.map((d) => d.path)).toEqual(["README.md"]);
+    expect(r.files).not.toContain("backend/fixtures/chat.json");
+    expect(r.present).toEqual(["backend/fixtures/chat.json", "backend/fixtures/sample/README.md"]);
+  });
+
   it("respects root and nested .gitignore files", async () => {
     await put(".gitignore", "drafts/\nsecret.md\n");
     await put("README.md");

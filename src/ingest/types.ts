@@ -36,4 +36,9 @@ export interface IngestResult {
   files: string[];
   /** Files that matched but were skipped, with a reason. */
   skipped: { path: string; reason: string }[];
+  /**
+   * Files in test fixture folders: not read as the project's docs or code, but they are there,
+   * so a doc that names one is not wrong.
+   */
+  present?: string[];
 }

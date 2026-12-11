@@ -175,6 +175,7 @@ Template:
 - context: Opening forma on itself showed two "discrepancies", both between sample docs in `test/fixtures/medium`, and its features, components and roadmap answers mixed in the sample project's. Most repos with tests keep sample inputs under folders like these, and their docs describe a made-up project on purpose.
 - decision: Folders named `fixtures`, `__fixtures__` or `testdata` are skipped by default, like `node_modules`, for both docs and code. The names are matched below the root only, so opening a fixture folder itself still works.
 - consequences: Checks and the model describe the project, not its test inputs. A project that keeps real docs in a folder with one of these names loses them; none we have seen does, and the root can be pointed at that folder. Other sample folders (`examples`, `samples`) still count, since they are often real docs; the reader ranks them lower instead.
+- amended 2026-12-11: skipping them made docs that name a fixture file look wrong (13 false "files that are gone" on shlokrj/surg-f). Their files are now listed without being read, and a path a doc names counts as there if it is one of them. In the same check, a file the repo's `.gitignore` keeps out (a downloaded video), the destination of a copy or move ("Copy a.json to shared/b.json") and a placeholder name (`CASE.json`) are not called missing.
 
 ## 018: reading a repo at a commit, and offering docs its history had
 

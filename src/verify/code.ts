@@ -158,7 +158,8 @@ const REMOVES =
 const RUNTIME = /\.(log|sqlite|sqlite3|db|key|pem|crt|pid|lock|cache|tmp)$/i;
 
 /** Placeholders, globs and templated names are not real paths. */
-const PLACEHOLDER = /YYYY|XXX|NNN|[{}<>*]|\.\.\./;
+const PLACEHOLDER =
+  /YYYY|XXX|NNN|[{}<>*]|\.\.\.|\/(CASE|NAME|ID|SLUG|FILE|KEY|FOO|BAR|EXAMPLE|YOUR[A-Z_]*)\.[a-z0-9]+$/;
 
 /** File paths a line of text mentions: `app/Models/Group.php`, `src/auth/session.ts`. */
 export function pathsIn(text: string): string[] {
@@ -173,21 +174,43 @@ export function pathsIn(text: string): string[] {
   return [...new Set(out)];
 }
 
+/** What is true of the repo beyond the files Forma read. */
+export interface RepoFacts {
+  /** Files that exist but were not read (test fixtures): naming one is not naming a lost file. */
+  present?: readonly string[];
+  /** Whether git is told to ignore a path: such files are kept out of the repo on purpose. */
+  gitignored?: (path: string) => boolean;
+}
+
+/**
+ * Where a path is the destination of a copy or move ("Copy a.json to shared/b.json"): it is
+ * meant to appear, so it need not exist yet.
+ */
+function isDestination(text: string, ref: string): boolean {
+  const at = text.indexOf(ref);
+  if (at < 0) return false;
+  return /\b(copy|copies|copied|move|moves|rename|renames|promote|promotes|save|saves|write|writes|export|exports|place|put)\b(?:[^.;]|\.(?!\s))*\b(to|into|at|as)\s*[`"']?$/i.test(
+    text.slice(0, at),
+  );
+}
+
 /** Paths that docs mention: do they exist? A ticked task about a missing file is stale. */
 export function checkPaths(
   docs: ScannedDoc[],
   code: CodeIndex,
   locate: (path: string, line: number) => string | undefined,
+  { present = [], gitignored = () => false }: RepoFacts = {},
 ): Finding[] {
-  const exists = new Set(code.paths);
+  const all = present.length ? [...code.paths, ...present] : code.paths;
+  const exists = new Set(all);
   const dirs = new Set<string>();
-  for (const p of code.paths) {
+  for (const p of all) {
     const parts = p.split("/");
     for (let i = 1; i < parts.length; i++) dirs.add(parts.slice(0, i).join("/"));
   }
-  const top = new Set(code.paths.filter((p) => p.includes("/")).map((p) => p.split("/")[0]!));
+  const top = new Set(all.filter((p) => p.includes("/")).map((p) => p.split("/")[0]!));
   // "Models/Group.php" in a doc may be short for app/Models/Group.php.
-  const bySuffix = (ref: string) => code.paths.some((p) => p.endsWith(`/${ref}`));
+  const bySuffix = (ref: string) => all.some((p) => p.endsWith(`/${ref}`));
   // Logs, databases and keys appear when the app runs, often in folders git is told to ignore.
   const generated = (ref: string) =>
     RUNTIME.test(ref) || exists.has(`${ref.slice(0, ref.lastIndexOf("/"))}/.gitignore`);
@@ -221,9 +244,16 @@ export function checkPaths(
         const local = docDir ? `${docDir}/${ref}` : ref;
         if (exists.has(ref) || exists.has(local) || dirs.has(ref))
           found.push(exists.has(ref) ? ref : local);
-        else if (bySuffix(ref)) found.push(code.paths.find((p) => p.endsWith(`/${ref}`))!);
+        else if (bySuffix(ref)) found.push(all.find((p) => p.endsWith(`/${ref}`))!);
         else if (isRoute(ref)) continue;
-        else if (top.has(ref.split("/")[0]!) && !removes && !generated(ref)) missing.push(ref);
+        else if (
+          top.has(ref.split("/")[0]!) &&
+          !removes &&
+          !generated(ref) &&
+          !gitignored(ref) &&
+          !isDestination(item.text, ref)
+        )
+          missing.push(ref);
         // Otherwise the path is about some other repo or an example: not ours to check.
       }
       if (!found.length && !missing.length) continue;

@@ -1,4 +1,5 @@
-import { stat } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
+import ignore from "ignore";
 import path from "node:path";
 import { ingest, type SourceInfo } from "./ingest/index.js";
 import type { GithubIngestOptions } from "./ingest/github.js";
@@ -87,7 +88,8 @@ export async function scan(input: string, options: ScanOptions = {}): Promise<Sc
     const graph = buildDocGraph(docs, (p) => status.get(p) ?? "missing");
     const model = buildProjectModel(docs);
     const code = await indexCode(ingested.root, ingested.files);
-    const verification = verify(docs, model, code);
+    const gitignored = await gitignoreMatcher(ingested.root, ingested.files);
+    const verification = verify(docs, model, code, { present: ingested.present, gitignored });
 
     return {
       source: ingested.source,
@@ -103,4 +105,22 @@ export async function scan(input: string, options: ScanOptions = {}): Promise<Sc
   } finally {
     if (!options.keepClone) await ingested.dispose();
   }
+}
+
+/**
+ * Whether the repo's .gitignore files keep a path out of git: such a file (a downloaded video,
+ * a local config) is left out on purpose, so a doc that names it is not describing a lost file.
+ */
+async function gitignoreMatcher(root: string, files: string[]): Promise<(p: string) => boolean> {
+  const scopes: { base: string; ig: ReturnType<typeof ignore> }[] = [];
+  for (const f of files) {
+    if (f !== ".gitignore" && !f.endsWith("/.gitignore")) continue;
+    const text = await readFile(path.join(root, f), "utf8").catch(() => "");
+    if (text) scopes.push({ base: f.slice(0, -".gitignore".length), ig: ignore().add(text) });
+  }
+  return (p) =>
+    scopes.some(
+      ({ base, ig }) =>
+        p.startsWith(base) && p.length > base.length && ig.ignores(p.slice(base.length)),
+    );
 }

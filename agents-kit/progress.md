@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- No more false "files that are gone". On shlokrj/surg-f at 9da2d20, all 13 were wrong and none are left: files in test fixture folders are listed (not read) so docs that name them check out, files the repo's `.gitignore` keeps out on purpose don't count, nor does where a copy or move is going ("Copy a.json to shared/b.json"), nor a placeholder like `CASE.json` (decision 017, amended).
 - A repo read at a commit is kept after another project is opened (the last three), since a commit never changes: going back to it is instant instead of downloading it again. On surg-f at 9da2d20, reopening took 0.01 s instead of 59 s. Kept clones are removed when Forma stops.
 - Opening a GitHub link names it properly ("shlokrj/surg-f at commit 9da2d20", not "commit/9da2d20f260b…"), in the wait and in the recent projects, and the wait counts the seconds from 3 s on; past 15 s it says it is still downloading from GitHub and that the time depends on the connection, so a slow clone doesn't look stuck.
 - The doc and code panels can be made wider or narrower by dragging their left edge (or focusing it and using the arrow keys); double-click puts the width back, and Forma remembers it. Clicking a doc's or file's path copies it and says "Copied".

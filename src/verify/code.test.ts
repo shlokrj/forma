@@ -148,6 +148,29 @@ describe("checkPaths", () => {
     expect(f!.message).toContain("A similar file is there: DeliverNotifications.php.");
   });
 
+  it("doesn't call a test fixture that is there missing", () => {
+    const prose = [{ text: "Examples are in app/fixtures/chat.json", checked: null, line: 8 }];
+    const [gone] = checkPaths([doc("docs/guide.md", prose)], code, () => undefined);
+    expect(gone?.status).toBe("stale");
+    const there = checkPaths([doc("docs/guide.md", prose)], code, () => undefined, {
+      present: ["app/fixtures/chat.json"],
+    });
+    expect(there.every((f) => f.status === "verified")).toBe(true);
+  });
+
+  it("doesn't call a copy's destination, a git-ignored file or a placeholder missing", () => {
+    const at = (text: string) => [{ text, checked: null, line: 8 }];
+    const check = (text: string) =>
+      checkPaths([doc("docs/guide.md", at(text))], code, () => undefined, {
+        gitignored: (p) => p.endsWith(".mp4"),
+      });
+    expect(check("Copy app/Models/Group.php to app/Shared/group.php.")).toEqual([]);
+    expect(check("Download the demo video to app/videos/VID01.mp4")).toEqual([]);
+    expect(check("Place the export at app/overlays/CASE.json")).toEqual([]);
+    // A plain mention of a file that is not there is still stale.
+    expect(check("Groups are saved by app/Actions/SaveGroup.php")[0]?.status).toBe("stale");
+  });
+
   it("leaves plans, removals and other repos alone", () => {
     expect(
       run([

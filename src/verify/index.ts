@@ -2,20 +2,25 @@ import type { CodeIndex } from "../code/types.js";
 import type { ProjectModel } from "../model/types.js";
 import type { ScannedDoc } from "../scan.js";
 import { entityLocator, extractClaims } from "./claims.js";
-import { checkPaths, checkValues, checkWork } from "./code.js";
+import { checkPaths, checkValues, checkWork, type RepoFacts } from "./code.js";
 import { docConflicts } from "./docs.js";
 import type { Finding, Verification } from "./types.js";
 
 export * from "./types.js";
 export { extractClaims, quantitiesIn, formatQuantity } from "./claims.js";
 export { docConflicts, sameSubject } from "./docs.js";
-export { checkPaths, checkValues, checkWork, pathsIn } from "./code.js";
+export { checkPaths, checkValues, checkWork, pathsIn, type RepoFacts } from "./code.js";
 export { concepts, stem, words } from "./text.js";
 
 /** Check what the docs say against each other and against the code. */
-export function verify(docs: ScannedDoc[], model: ProjectModel, code: CodeIndex): Verification {
+export function verify(
+  docs: ScannedDoc[],
+  model: ProjectModel,
+  code: CodeIndex,
+  repo: RepoFacts = {},
+): Verification {
   const claims = extractClaims(docs, model);
-  const paths = checkPaths(docs, code, entityLocator(model));
+  const paths = checkPaths(docs, code, entityLocator(model), repo);
   // A line that names its files is checked by them, not by its words.
   const byPath = new Set(paths.map((f) => `${f.claim.anchor.path}:${f.claim.anchor.startLine}`));
   const unmatched: string[] = [];
