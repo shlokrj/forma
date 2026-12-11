@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- With discrepancies to show, Checks lists "Matched to code" last among its groups, in place of a note pointing elsewhere.
 - Checks with nothing to look at is one page, not an empty list beside an empty page: it says nothing disagrees and lists below it, by doc, the requirements and tasks matched to code, each with the files whose names share its words and a note that a match by words is a hint. Before, it pointed at "the feature workspace", a name the app does not use, where on many projects those tasks do not appear at all.
 - A folder unpacked from a GitHub download ("surg-f-9da2d20f…") goes by the repo's name, "surg-f", and a long name with no spaces breaks in the home headline instead of running under the map.
 - Features no longer says "No features match." above a list of possible features when nothing was searched; with a search that finds nothing it names the search. The sentence naming a feature's docs ends with a period before what follows.

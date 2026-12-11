@@ -37,7 +37,11 @@ export function ChecksView({ scan, ix, route, navigate, query, step, onMatchCoun
         : all,
     [all, q],
   );
-  const groups = useMemo(() => checkGroups(shown), [shown]);
+  // The discrepancies by kind, then what was matched to code, last since it needs no fixing.
+  const groups = useMemo(() => {
+    const matched = matchedGroup(shown);
+    return matched ? [...checkGroups(shown), matched] : checkGroups(shown);
+  }, [shown]);
   // Enter in the search box opens each group of matching checks in turn.
   const matchList = useMemo(() => (q ? groups.map((g) => g.id) : null), [q, groups]);
   useMatchCursor(
@@ -55,7 +59,6 @@ export function ChecksView({ scan, ix, route, navigate, query, step, onMatchCoun
   );
   const open = (path: string, line: number) => navigate({ doc: path, line });
   const alerts = all.filter(isAlert).length;
-  const evidenceCount = all.filter((f) => f.kind === "work-vs-code").length;
 
   if (all.length === 0) {
     return (
@@ -73,7 +76,7 @@ export function ChecksView({ scan, ix, route, navigate, query, step, onMatchCoun
   // Nothing disagrees: one calm page, with the requirements and tasks that were matched to code
   // listed under it, each with the files that match.
   if (alerts === 0 && !q) {
-    const matched = all.filter((f) => f.kind === "work-vs-code");
+    const matched = matchedGroup(all);
     return (
       <main className="checks-calm">
         <div className="view-empty">
@@ -83,19 +86,7 @@ export function ChecksView({ scan, ix, route, navigate, query, step, onMatchCoun
             with the code, and found nothing that disagrees.
           </p>
         </div>
-        {matched.length > 0 && (
-          <Group
-            group={{
-              id: "matched",
-              title: "Matched to code",
-              note: `${matched.length} ${matched.length === 1 ? "item" : "items"} the docs call done or planned, with the files whose names share their words. A match by words is a hint, not a proof.`,
-              findings: matched,
-            }}
-            ix={ix}
-            onOpen={open}
-            heading="h2"
-          />
-        )}
+        {matched && <Group group={matched} ix={ix} onOpen={open} heading="h2" />}
       </main>
     );
   }
@@ -128,12 +119,6 @@ export function ChecksView({ scan, ix, route, navigate, query, step, onMatchCoun
             </li>
           ))}
         </ul>
-        {evidenceCount > 0 && (
-          <p className="entity-list-note">
-            {evidenceCount} requirements and tasks were matched to code by their words. Pick one in
-            Features or the timeline to see the files that match it.
-          </p>
-        )}
       </nav>
       <main className="entity-main" aria-label="Check results">
         {selected ? (
@@ -152,6 +137,19 @@ export function ChecksView({ scan, ix, route, navigate, query, step, onMatchCoun
       </main>
     </div>
   );
+}
+
+/** Requirements and tasks matched to code by their words: not discrepancies, but worth a look. */
+function matchedGroup(findings: Finding[]): CheckGroup | null {
+  const matched = findings.filter((f) => f.kind === "work-vs-code");
+  if (!matched.length) return null;
+  const n = matched.length;
+  return {
+    id: "matched",
+    title: "Matched to code",
+    note: `${n} ${n === 1 ? "item" : "items"} the docs call done or planned, with the files whose names share their words. A match by words is a hint, not a proof.`,
+    findings: matched,
+  };
 }
 
 function Group({
