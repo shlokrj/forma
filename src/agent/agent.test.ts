@@ -275,9 +275,16 @@ describe("Forma's own reader", () => {
     expect((await answer("what breaks if I change the database")).text).toMatch(
       /^Changing Database affects/,
     );
-    expect((await answer("what should I build next")).text).toContain(
+    expect((await answer("what's left to build")).text).toContain(
       "Users can reset a forgotten password",
     );
+  });
+
+  it("reads the roadmap for what to build next", async () => {
+    const { text } = await answer("what should I build next");
+    expect(text).toMatch(/^Next on the roadmap is \*\*v0\.1: private alpha\*\*, with 1 of 3 left/);
+    expect(text).toContain("- Password reset [docs/roadmap.md:7]");
+    expect(text).not.toContain("The docs also say");
   });
 
   it("says plainly when the docs don't mention something", async () => {

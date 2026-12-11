@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-10
 
+- "What should I build next?" reads the roadmap: the first milestone with tasks left, how many are left, and those tasks, cited. "What's left?" still lists the requirements not built. The reader prefers the project's own docs to the sample projects in tests and examples, and no longer quotes a Mermaid diagram as a part's own words.
 - The built-in reader describes a named part in plain words: what it is and where it stands, what it uses and what uses it, a feature's requirements ticked or not, a component's own lines, and any disagreement with the code. File references in an answer are links. Ask starts with broad questions (what is this project about, what to build next, how a feature works), and does not repeat the same description below.
 - Rescan is a small icon in the bar that spins while the project is read again; Forma already does this on its own when files change.
 - Features, Checks and the other list-and-detail views work on a phone again: the detail no longer leaves a band of empty space under the list, and the list shows all its groups.

@@ -39,6 +39,16 @@ const KIND_WORDS: [DocKind, RegExp][] = [
   ["readme", /\breadme\b/],
 ];
 
+/** Docs that describe something other than the project: tests' sample repos, examples, vendored code. */
+const AUX =
+  /(^|\/)(tests?|__tests__|spec\/fixtures|fixtures?|__fixtures__|examples?|samples?|vendor|third[_-]party|node_modules)\//;
+const isAux = (p: string) => AUX.test(p);
+/** The project's own items first; aux ones only if there is nothing else. */
+const ownFirst = <T>(items: T[], pathOf: (t: T) => string | undefined): T[] => {
+  const own = items.filter((t) => !isAux(pathOf(t) ?? ""));
+  return own.length ? own : items;
+};
+
 const OVERVIEW =
   /\b(what (is|does) (this|the) (project|app|repo|thing)|what is this|overview|summary|summari[sz]e|about (this|the) (project|app|repo)|explain (this|the) (project|app|repo)|tell me about (this|the) (project|app|repo))\b/;
 
@@ -116,7 +126,8 @@ function rank(all: Passage[], query: string[]): { p: Passage; score: number; hit
           idf * ((tf * 2.2) / (tf + 1.2 * (0.25 + 0.75 * (len / avg))) + (inHeading ? 1.5 : 0));
       }
       // A passage that has all the question's words beats one that repeats one of them.
-      return { p, score: score * (hits / query.length), hits };
+      const aux = isAux(p.doc.path) ? 0.3 : 1;
+      return { p, score: score * (hits / query.length) * aux, hits };
     })
     .filter((r) => r.score > 0)
     .sort((a, b) => b.score - a.score);
@@ -263,12 +274,20 @@ function describe(cx: QueryContext, scan: ScanResult, e: Entity): string {
     const a = e.sources[0]?.anchor;
     const doc = a && scan.docs.find((d) => d.path === a.path);
     if (a && doc) {
-      const own = (doc.content ?? "")
-        .split(/\r?\n/)
-        .slice(a.startLine, a.endLine)
-        .map((l, i) => ({ line: a.startLine + 1 + i, text: plain(l) }))
-        .filter((l) => l.text.length >= 4 && !/^#/.test(l.text))
-        .slice(0, 2);
+      const all = (doc.content ?? "").split(/\r?\n/);
+      // Code blocks (a Mermaid diagram the part was drawn in) are not its words.
+      let fence = all.slice(0, a.startLine).filter((l) => /^\s*(```|~~~)/.test(l)).length % 2 === 1;
+      const own: { line: number; text: string }[] = [];
+      for (let i = a.startLine; i < a.endLine && own.length < 2; i++) {
+        const raw = all[i] ?? "";
+        if (/^\s*(```|~~~)/.test(raw)) {
+          fence = !fence;
+          continue;
+        }
+        if (fence || /^#{1,6}\s/.test(raw)) continue;
+        const text = plain(raw);
+        if (text.length >= 4) own.push({ line: i + 1, text });
+      }
       if (own.length)
         lines.push(own.map((l) => `${clip(l.text)} ${cite(a.path, l.line)}`).join(" "));
     }
@@ -287,6 +306,34 @@ function describe(cx: QueryContext, scan: ScanResult, e: Entity): string {
     );
   }
   return lines.join("\n\n");
+}
+
+/** "What should I build next?": the first roadmap milestone with work left, and its open tasks. */
+function buildNext(cx: QueryContext): string | null {
+  const milestones = ownFirst(
+    cx.model.entities.filter((e) => e.type === "milestone"),
+    (m) => m.sources[0]?.anchor.path,
+  ).sort(
+    (a, b) =>
+      (a.sources[0]?.anchor.path ?? "").localeCompare(b.sources[0]?.anchor.path ?? "") ||
+      Number(a.attrs?.order ?? 0) - Number(b.attrs?.order ?? 0),
+  );
+  for (const m of milestones) {
+    const tasks = (cx.in.get(m.id) ?? [])
+      .filter((r) => r.type === "scheduled_in")
+      .map((r) => cx.byId.get(r.source))
+      .filter((t): t is Entity => Boolean(t));
+    const open = tasks.filter((t) => t.status !== "done");
+    if (!open.length) continue;
+    const at = (x: Entity) => {
+      const a = x.sources[0]?.anchor;
+      return a ? ` ${cite(a.path, a.startLine)}` : "";
+    };
+    const shown = open.slice(0, 6).map((t) => `- ${t.name}${at(t)}`);
+    const more = open.length > 6 ? `\n- and ${open.length - 6} more` : "";
+    return `Next on the roadmap is **${m.name}**, with ${open.length} of ${tasks.length} left.${at(m)}\n\n${shown.join("\n")}${more}`;
+  }
+  return null;
 }
 
 const lowerFirst = (s: string) => (s ? s[0]!.toLowerCase() + s.slice(1) : s);
@@ -326,6 +373,8 @@ export async function* localAnswer(
     ...conceptWords(question),
   ]);
   const parts: string[] = [];
+  /** Set when an answer is whole on its own: quoting search hits under it only adds noise. */
+  let whole = false;
   const used = new Set<string>();
   const usedSections = new Set<string>();
 
@@ -339,8 +388,15 @@ export async function* localAnswer(
       parts.push(docSummary(readme));
       used.add(readme.path);
     }
-    const features = cx.model.entities.filter((e) => e.type === "feature");
-    const components = cx.model.entities.filter((e) => e.type === "component");
+    const src = (e: Entity) => e.sources[0]?.anchor.path;
+    const features = ownFirst(
+      cx.model.entities.filter((e) => e.type === "feature"),
+      src,
+    );
+    const components = ownFirst(
+      cx.model.entities.filter((e) => e.type === "component"),
+      src,
+    );
     if (features.length || components.length) {
       yield { type: "step", tool: "list", label: "Listed the features and components" };
       const f = features
@@ -362,16 +418,24 @@ export async function* localAnswer(
       label: `Worked out ${lowerFirst(parsed.understood)}`,
     };
     parts.push(brief(run(cx, parsed.query)));
-  } else if (
-    /\bnext\b|\bto ?do\b|\bshould (i|we) (build|work on|do)\b|\bwhat'?s left\b/.test(low)
-  ) {
+  } else if (/\bnext\b|\bshould (i|we) (build|work on|do)\b|\bwhere to start\b/.test(low)) {
+    yield { type: "step", tool: "open_work", label: "Read the roadmap for what's next" };
+    parts.push(buildNext(cx) ?? brief(gaps(cx)));
+    whole = true;
+  } else if (/\bto ?do\b|\bwhat'?s left\b|\bremaining\b/.test(low)) {
     yield { type: "step", tool: "open_work", label: "Checked what's left to build" };
     parts.push(brief(gaps(cx)));
+    whole = true;
   }
 
   // "What's the spec?": the doc of that kind.
   const kind = KIND_WORDS.find(([, re]) => re.test(low))?.[0];
-  const kindDocs = kind ? scan.docs.filter((d) => d.classification.kind === kind) : [];
+  const kindDocs = kind
+    ? ownFirst(
+        scan.docs.filter((d) => d.classification.kind === kind),
+        (d) => d.path,
+      )
+    : [];
   if (kindDocs.length && !parts.length) {
     for (const doc of kindDocs.slice(0, 2)) {
       yield { type: "step", tool: "read_doc", label: `Read ${doc.path}` };
@@ -414,7 +478,7 @@ export async function* localAnswer(
   }
 
   // The sections that answer best, in their own words.
-  if (query.length && parts.length < 2) {
+  if (query.length && parts.length < 2 && !whole) {
     const shown = query.map((q) => wordFor.get(q) ?? q).join(", ");
     yield { type: "step", tool: "search", label: `Searched the docs for “${shown}”` };
     const ranked = rank(passages(scan), query);
