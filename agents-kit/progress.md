@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- On a phone the row of tabs scrolls to keep the current view's tab in sight.
 - On a phone the bar is back to one row of mark, search and buttons over a row of tabs: the rules that keep the wide bar from overflowing had also reached the phone layout, pushing the reload button onto a row of its own and the bar over the page.
 - With discrepancies to show, Checks lists "Matched to code" last among its groups, in place of a note pointing elsewhere.
 - Checks with nothing to look at is one page, not an empty list beside an empty page: it says nothing disagrees and lists below it, by doc, the requirements and tasks matched to code, each with the files whose names share its words and a note that a match by words is a hint. Before, it pointed at "the feature workspace", a name the app does not use, where on many projects those tasks do not appear at all.

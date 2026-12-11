@@ -167,6 +167,16 @@ export function TopBar({
     if (nav.current) ro.observe(nav.current);
     return () => ro.disconnect();
   }, [view, featureCount, alertCount]);
+  // On a phone the tabs scroll sideways: keep the current one in sight.
+  useEffect(() => {
+    const bar = nav.current;
+    const el = bar?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!bar || !el || bar.scrollWidth <= bar.clientWidth) return;
+    const left = el.offsetLeft - 16;
+    const right = el.offsetLeft + el.offsetWidth + 16 - bar.clientWidth;
+    if (bar.scrollLeft > left) bar.scrollTo({ left, behavior: "smooth" });
+    else if (bar.scrollLeft < right) bar.scrollTo({ left: right, behavior: "smooth" });
+  }, [view]);
   const docEdges = scan.graph.edges.filter(
     (e) => scan.graph.nodes.find((n) => n.id === e.target)?.type === "doc",
   ).length;
