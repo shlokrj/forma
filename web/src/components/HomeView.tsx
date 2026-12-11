@@ -638,10 +638,14 @@ function MiniMap({ ix, onOpen }: { ix: ModelIndex; onOpen: (id: string) => void 
         </p>
       )}
       <figcaption className="home-map-chips">
-        <span className="home-chip">
-          <span className="home-chip-dot" style={{ background: swatchFill("apricot") }} />
-          {plural(counts.features, "feature")}
-        </span>
+        {counts.features > 0 ? (
+          <span className="home-chip">
+            <span className="home-chip-dot" style={{ background: swatchFill("apricot") }} />
+            {plural(counts.features, "feature")}
+          </span>
+        ) : (
+          <span />
+        )}
         {focus && hub && focus.id !== hub ? (
           <button type="button" className="home-chip home-chip-btn" onClick={() => setFocusId(hub)}>
             Back to {clip(displayName(ix.byId.get(hub)!), 20)}

@@ -8,6 +8,10 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Log
 
+### 2026-12-11
+
+- A vision or pitch doc's sections ("The problem", "One-liner", "Who it is for", "Core principles", "What makes it different") are no longer read as features, and a vision doc is not taken for a spec of one feature. Forma's own docs now show no features, which is right: they have no spec. The home picture leaves out a feature count of zero.
+
 ### 2026-12-10
 
 - The home page no longer shrinks the whole architecture into its picture, which turned big projects into specks. It shows one part at a readable size: the most connected one in the middle, what uses it on the left and what it uses on the right, at most five a side with "and N more". Clicking a neighbour moves to it, "Back to …" returns, and clicking the middle opens it in Architecture. On a phone the neighbours stack above and below, two to a row.

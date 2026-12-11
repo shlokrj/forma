@@ -97,6 +97,54 @@ Generic intro, not a feature.
   });
 });
 
+describe("extractDoc: vision docs", () => {
+  it("reads a pitch's sections as the why, not as features", () => {
+    const x = extract(
+      "docs/vision.md",
+      "spec",
+      `# Vision
+
+## One-liner
+
+A map of your docs.
+
+## The problem
+
+Docs drift from the code.
+
+## Who it is for
+
+Teams with many Markdown files.
+
+## Core principles (for now)
+
+- Read only.
+`,
+    );
+    expect(summary(x)).toEqual([]);
+  });
+
+  it("still finds a feature section next to pitch sections", () => {
+    const x = extract(
+      "docs/spec.md",
+      "spec",
+      `# Product
+
+## The problem
+
+Docs drift.
+
+## Sign-in
+
+- [ ] Users can sign in with email
+`,
+    );
+    expect(summary(x).filter((s) => s.startsWith("feature"))).toEqual([
+      "feature: Sign-in (unknown)",
+    ]);
+  });
+});
+
 describe("extractDoc: architecture", () => {
   const arch = `# Architecture
 

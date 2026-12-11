@@ -229,7 +229,16 @@ const plain = (heading: string) =>
     .trim()
     .toLowerCase();
 
-const isGeneric = (heading: string) => GENERIC_HEADINGS.has(plain(heading));
+/** Headings of a pitch or vision doc: they say why and for whom, not what the product does. */
+const PITCH_HEADING =
+  /^(the )?(problem|problem statement|one[- ]liner|elevator pitch|pitch|vision|mission|why|why now|why this|audience|target (users|audience|experience)|who (it is|it's|this is|is it) for|(core |guiding |design )?principles|values|positioning|differentiators|what makes (it|us|this) different|what (we are|we're) building|what it is|north star|the experience|non-goals)$/;
+
+const isGeneric = (heading: string) =>
+  GENERIC_HEADINGS.has(plain(heading)) || PITCH_HEADING.test(plain(heading));
+
+/** Docs about the project as a whole, which are not one feature even with no feature sections. */
+const WHOLE_PROJECT_TITLE =
+  /^(vision|mission|overview|about|introduction|readme|product vision|project vision)$/i;
 
 function flatten(sections: Section[]): Section[] {
   return sections.flatMap((s) => [s, ...flatten(s.children)]);
@@ -455,7 +464,9 @@ export function extractDoc(doc: ExtractInputDoc): DocExtraction {
 
   if (!folder && kind === "spec") {
     const featureSections = contentSections(doc).filter((s) => !isGeneric(s.heading));
-    if (featureSections.length === 0) {
+    if (featureSections.length === 0 && WHOLE_PROJECT_TITLE.test(cleanName(doc.title))) {
+      // A vision doc: what the project is for. Its sections are not features.
+    } else if (featureSections.length === 0) {
       const feature = add({
         type: "feature",
         name: titleSubject(doc.title) ?? cleanName(doc.title),
