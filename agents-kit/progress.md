@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- The doc map of a big repo opens on its README at a readable size instead of fitting every doc on screen (on monicahq/monica, 2,042 docs came out as hairlines). Small maps still show all of it. Doc titles keep to one line with an ellipsis and show in full on hover; two lines pushed the path and counts out of the card.
 - Big architectures stay readable. The map opens no smaller than 70%, so a 60-part project shows its middle at a size the cards can be read, to pan from, instead of all of it as specks. Past 40 arrows, they are drawn faintly until a part is hovered or picked. The home picture centres on a part with arrows both ways and hides a side's label when that side is empty. Tried on a made-up project with 60 components and 120 arrows.
 - A vision or pitch doc's sections ("The problem", "One-liner", "Who it is for", "Core principles", "What makes it different") are no longer read as features, and a vision doc is not taken for a spec of one feature. Forma's own docs now show no features, which is right: they have no spec. The home picture leaves out a feature count of zero.
 

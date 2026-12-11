@@ -336,7 +336,8 @@ code {
 
 .doc-title {
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  /* One line: two pushed the path and counts out of the card's fixed height. */
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
   font-size: 15px;

@@ -17,6 +17,7 @@ function DocCardImpl({ id, data }: NodeProps<DocFlowNode>) {
         className="doc-card"
         onClick={() => d.onOpen?.(id)}
         aria-label={`${d.title}, ${kindLabel(d.kind)}, ${d.path}`}
+        title={d.title}
       >
         <span className="doc-title">
           <span className="doc-title-text">{d.title}</span>

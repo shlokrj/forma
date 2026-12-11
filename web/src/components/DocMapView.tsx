@@ -6,6 +6,7 @@ import {
   ReactFlow,
   useReactFlow,
   type EdgeTypes,
+  type FitViewOptions,
   type NodeTypes,
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -48,6 +49,28 @@ export function DocMapView({ scan, route, navigate, query, submitNonce, onMatchC
     () => layoutGraph(scan.graph, { hiddenKinds, showFiles }),
     [scan, hiddenKinds, showFiles],
   );
+
+  /**
+   * The first view: the whole map if its cards can be read that way, otherwise its top, where
+   * each column's heading and first docs are, at a readable size to scroll down from.
+   */
+  const firstView = useMemo((): FitViewOptions => {
+    const fit = {
+      padding: { top: "112px", right: "48px", bottom: "88px", left: "48px" },
+      maxZoom: 1,
+    } as const;
+    if (layout.nodes.length <= 60) return fit;
+    // Start where a newcomer would: the README nearest the root, else the top of the map.
+    const readme = layout.nodes
+      .filter((n) => n.type === "doc" && n.data.kind === "readme")
+      .sort((a, b) => {
+        const depth = (n: typeof a) => (n.type === "doc" ? n.data.path.split("/").length : 99);
+        return depth(a) - depth(b);
+      })[0];
+    const top = Math.min(...layout.nodes.map((n) => n.position.y));
+    const start = readme ? [readme] : layout.nodes.filter((n) => n.position.y < top + 480);
+    return { ...fit, minZoom: 0.6, nodes: start.map((n) => ({ id: n.id })) };
+  }, [layout.nodes]);
 
   const centerOn = useCallback(
     (id: string) => {
@@ -170,10 +193,7 @@ export function DocMapView({ scan, route, navigate, query, submitNonce, onMatchC
         nodesConnectable={false}
         elementsSelectable={false}
         fitView
-        fitViewOptions={{
-          padding: { top: "112px", right: "48px", bottom: "88px", left: "48px" },
-          maxZoom: 1,
-        }}
+        fitViewOptions={firstView}
         onInit={() => {
           if (selected) requestAnimationFrame(() => centerOn(selected));
         }}
