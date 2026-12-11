@@ -188,8 +188,23 @@ export function TopBar({
         </svg>
         <span>Open project</span>
       </button>
-      <button type="button" className="btn" onClick={onRescan} disabled={rescanning}>
-        {rescanning ? "Rescanning…" : "Rescan"}
+      <button
+        type="button"
+        className={rescanning ? "btn icon-btn topbar-rescan is-busy" : "btn icon-btn topbar-rescan"}
+        onClick={onRescan}
+        disabled={rescanning}
+        aria-label={rescanning ? "Reading the project again" : "Read the project again"}
+        title="Read the project again. Forma also does this on its own when files change."
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path
+            d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
       </button>
     </header>
   );

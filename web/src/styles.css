@@ -4936,3 +4936,24 @@ code {
   height: 1px;
   background: var(--rule);
 }
+
+.topbar-rescan {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  padding: 0;
+  color: var(--ink-2);
+}
+.topbar-rescan.is-busy svg {
+  animation: spin 900ms linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .topbar-rescan.is-busy svg {
+    animation-duration: 3s;
+  }
+}
