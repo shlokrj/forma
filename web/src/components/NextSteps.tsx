@@ -30,6 +30,15 @@ interface Column {
 
 const SHOWN = 4;
 
+/**
+ * A finding's message names its own line first ("docs/a.md:12 says …"); the card shows where it
+ * is underneath, so the message starts "This line" instead.
+ */
+export function ownLine(message: string, a: SourceAnchor): string {
+  const own = `${a.path}:${a.startLine} `;
+  return message.startsWith(own) ? `This line ${message.slice(own.length)}` : message;
+}
+
 /** What the docs and the code say is left: what to fix, what to build next, what is not built. */
 export function NextSteps({ scan, ix, navigate }: Props) {
   const columns = useMemo(() => {
@@ -48,7 +57,7 @@ export function NextSteps({ scan, ix, navigate }: Props) {
       swatch: "coral",
       items: alerts.slice(0, SHOWN).map((f) => ({
         key: f.id,
-        text: f.message,
+        text: ownLine(f.message, f.claim.anchor),
         meta: `${short(f.claim.anchor.path)}:${f.claim.anchor.startLine}`,
         onOpen: at(f.claim.anchor),
       })),

@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- "Fix first" on the timeline no longer repeats each finding's own path and line at the start of its message, since the card shows them underneath: "This line is ticked as done, but … does not exist."
 - A project whose docs describe no architecture gets a home picture of what its docs are: the six biggest doc kinds with counts and bars in their colours, each opening the doc map, instead of a note that there are no components and a "0 components" chip.
 - The doc map of a big repo opens on its README at a readable size instead of fitting every doc on screen (on monicahq/monica, 2,042 docs came out as hairlines). Small maps still show all of it. Doc titles keep to one line with an ellipsis and show in full on hover; two lines pushed the path and counts out of the card.
 - Big architectures stay readable. The map opens no smaller than 70%, so a 60-part project shows its middle at a size the cards can be read, to pan from, instead of all of it as specks. Past 40 arrows, they are drawn faintly until a part is hovered or picked. The home picture centres on a part with arrows both ways and hides a side's label when that side is empty. Tried on a made-up project with 60 components and 120 arrows.
