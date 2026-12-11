@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchQuestions, type ScanPayload } from "../api";
-import { ARCH_H, ARCH_W, architectureGraph, layoutArchitecture } from "../archGraph";
+import { architectureGraph } from "../archGraph";
 import { isAlert } from "../checks";
 import { ENTITY_LABELS, ENTITY_SWATCH, SWATCHES, swatchFill, type Swatch } from "../kinds";
 import { displayName, type ModelIndex } from "../model";
 import type { Route, View } from "../route";
+import type { Entity } from "../api";
 import { cx } from "./DocMapView";
 import { sourceName } from "./TopBar";
 
@@ -306,61 +307,171 @@ function waysToRead(scan: ScanPayload, f: Facts): Way[] {
 /** Keep names on one line of a small card. */
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
-const MAX_NODES = 14;
+/** The picture keeps one size whatever the project's: one part and its neighbours. */
+const SIDE_W = 180;
+const SIDE_H = 54;
+const MID_W = 208;
+const MID_H = 84;
+const GAP = 14;
 
-/** The architecture drawn small on a pastel chip: the project at a glance. */
-function MiniMap({ ix, onOpen }: { ix: ModelIndex; onOpen: (id: string) => void }) {
-  const drawing = useMemo(() => {
-    const graph = architectureGraph(ix);
-    const { nodes, edges } = layoutArchitecture(graph);
-    const connected = new Set(edges.flatMap((e) => [e.source, e.target]));
-    const placed = nodes.filter(
-      (n): n is Extract<(typeof nodes)[number], { type: "entity" }> =>
-        n.type === "entity" && connected.has(n.id),
-    );
-    if (!placed.length) return null;
-    // Big projects: keep the leftmost columns, which is where the reading starts.
-    const xs = [...new Set(placed.map((n) => n.position.x))].sort((a, b) => a - b);
-    const shown = placed
-      .slice()
-      .sort((a, b) => a.position.x - b.position.x || a.position.y - b.position.y)
-      .slice(0, MAX_NODES);
-    const ids = new Set(shown.map((n) => n.id));
-    const minX = Math.min(...shown.map((n) => n.position.x));
-    const minY = Math.min(...shown.map((n) => n.position.y));
-    const w = Math.max(...shown.map((n) => n.position.x)) - minX + ARCH_W;
-    const h = Math.max(...shown.map((n) => n.position.y)) - minY + ARCH_H;
-    const at = new Map(
-      shown.map((n) => [
-        n.id,
-        { x: n.position.x - minX, y: n.position.y - minY, col: xs.indexOf(n.position.x) },
-      ]),
-    );
-    const lines = edges
-      .filter((e) => ids.has(e.source) && ids.has(e.target))
-      .map((e) => {
-        const a = at.get(e.source)!;
-        const b = at.get(e.target)!;
-        const x1 = a.x + ARCH_W;
-        const y1 = a.y + ARCH_H / 2;
-        const x2 = b.x - 6;
-        const y2 = b.y + ARCH_H / 2;
-        const mid = (x1 + x2) / 2;
-        return {
-          id: e.id,
-          d: `M${x1},${y1} C${mid},${y1} ${mid},${y2} ${x2},${y2}`,
-          col: a.col,
-          dashed: e.data?.relation.type !== "depends_on",
-        };
-      });
+interface Neighbour {
+  entity: Entity;
+  dashed: boolean;
+}
+
+interface Placed extends Neighbour {
+  x: number;
+  y: number;
+}
+
+interface Group {
+  dir: "in" | "out";
+  label: string;
+  labelAt: { x: number; y: number; anchor: "start" | "end" };
+  cards: Placed[];
+  more: { x: number; y: number; n: number } | null;
+}
+
+interface Layout {
+  w: number;
+  h: number;
+  vertical: boolean;
+  mid: { x: number; y: number };
+  groups: Group[];
+}
+
+/**
+ * Wide: what uses the part down the left, what it uses down the right. Narrow (a phone): what
+ * uses it in rows above, what it uses in rows below, so the cards stay a readable size.
+ */
+export function layoutFocus(uses: Neighbour[], used: Neighbour[], narrow: boolean): Layout {
+  const cut = (items: Neighbour[], max: number) => {
+    const shown = items.length > max ? items.slice(0, max - (narrow ? 0 : 1)) : items;
+    return { shown, more: items.length - shown.length };
+  };
+  if (!narrow) {
+    const w = 660;
+    const h = 440;
+    const column = (items: Neighbour[], dir: "in" | "out"): Group => {
+      const { shown, more } = cut(items, 5);
+      const x = dir === "in" ? 12 : w - 12 - SIDE_W;
+      const rows = shown.length + (more ? 1 : 0);
+      const top = (h - (rows * SIDE_H + (rows - 1) * (GAP + 2))) / 2;
+      const cards = shown.map((n, i) => ({ ...n, x, y: top + i * (SIDE_H + GAP + 2) }));
+      return {
+        dir,
+        label: dir === "in" ? "Uses it" : "It uses",
+        labelAt:
+          dir === "in"
+            ? { x, y: top - 12, anchor: "start" }
+            : { x: w - 12, y: top - 12, anchor: "end" },
+        cards,
+        more: more ? { x, y: top + shown.length * (SIDE_H + GAP + 2), n: more } : null,
+      };
+    };
     return {
       w,
       h,
-      nodes: shown.map((n) => ({ entity: n.data.entity, ...at.get(n.id)! })),
-      lines,
-      hidden: placed.length - shown.length,
+      vertical: false,
+      mid: { x: (w - MID_W) / 2, y: (h - MID_H) / 2 },
+      groups: [column(uses, "in"), column(used, "out")],
     };
-  }, [ix]);
+  }
+  const w = SIDE_W * 2 + GAP + 24;
+  let y = 0;
+  const row = (items: Neighbour[], dir: "in" | "out"): Group | null => {
+    if (!items.length) return null;
+    const { shown, more } = cut(items, 2);
+    const labelY = y + 14;
+    y += 26;
+    const left = (w - (shown.length * SIDE_W + (shown.length - 1) * GAP)) / 2;
+    const cards = shown.map((n, i) => ({ ...n, x: left + i * (SIDE_W + GAP), y }));
+    y += SIDE_H;
+    const moreAt = more ? { x: w / 2 - SIDE_W / 2, y: y + 2, n: more } : null;
+    if (more) y += 26;
+    return {
+      dir,
+      label: dir === "in" ? "Uses it" : "It uses",
+      labelAt: { x: left, y: labelY, anchor: "start" },
+      cards,
+      more: moreAt,
+    };
+  };
+  const above = row(uses, "in");
+  if (above) y += 40;
+  const mid = { x: (w - MID_W) / 2, y };
+  y += MID_H;
+  if (used.length) y += 28;
+  const below = row(used, "out");
+  return {
+    w,
+    h: y + 12,
+    vertical: true,
+    mid,
+    groups: [above, below].filter((g): g is Group => g !== null),
+  };
+}
+
+/** The part with the most connections: where a reader of the architecture would start. */
+function hubOf(graph: ReturnType<typeof architectureGraph>): string | null {
+  const degree = new Map<string, number>();
+  for (const r of graph.relations) {
+    degree.set(r.source, (degree.get(r.source) ?? 0) + 1);
+    degree.set(r.target, (degree.get(r.target) ?? 0) + 1);
+  }
+  const ranked = graph.entities
+    .filter((e) => degree.has(e.id))
+    // A component makes a better centre than a feature or a decision.
+    .map((e) => ({ e, score: (degree.get(e.id) ?? 0) + (e.type === "component" ? 0.5 : 0) }))
+    .sort((a, b) => b.score - a.score);
+  return ranked[0]?.e.id ?? null;
+}
+
+const NARROW = "(max-width: 640px)";
+
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(
+    () => typeof matchMedia !== "undefined" && matchMedia(NARROW).matches,
+  );
+  useEffect(() => {
+    if (typeof matchMedia === "undefined") return;
+    const m = matchMedia(NARROW);
+    const on = () => setNarrow(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return narrow;
+}
+
+/**
+ * The architecture at a readable size, however big it is: one part in the middle, what uses it
+ * on one side and what it uses on the other. Clicking a neighbour moves to it; clicking the
+ * middle opens it in the architecture view.
+ */
+function MiniMap({ ix, onOpen }: { ix: ModelIndex; onOpen: (id: string) => void }) {
+  const graph = useMemo(() => architectureGraph(ix), [ix]);
+  const hub = useMemo(() => hubOf(graph), [graph]);
+  const [focusId, setFocusId] = useState<string | null>(hub);
+  useEffect(() => setFocusId(hub), [hub]);
+  const narrow = useNarrow();
+
+  const focus = focusId ? ix.byId.get(focusId) : undefined;
+  const layout = useMemo(() => {
+    if (!focus) return null;
+    const pick = (dir: "in" | "out") => {
+      const seen = new Set<string>();
+      const out: Neighbour[] = [];
+      for (const r of graph.relations) {
+        const mine = dir === "in" ? r.target === focus.id : r.source === focus.id;
+        const e = mine ? ix.byId.get(dir === "in" ? r.source : r.target) : undefined;
+        if (!e || seen.has(e.id) || e.id === focus.id) continue;
+        seen.add(e.id);
+        out.push({ entity: e, dashed: r.type !== "depends_on" });
+      }
+      return out;
+    };
+    return layoutFocus(pick("in"), pick("out"), narrow);
+  }, [focus, graph, ix, narrow]);
 
   const counts = useMemo(() => {
     const by = (t: string) => ix.model.entities.filter((e) => e.type === t).length;
@@ -368,7 +479,6 @@ function MiniMap({ ix, onOpen }: { ix: ModelIndex; onOpen: (id: string) => void 
   }, [ix]);
 
   const swatches = Object.keys(SWATCHES) as Swatch[];
-  const pad = 28;
 
   const tilt = useRef<HTMLElement>(null);
   const onMove = (e: React.PointerEvent) => {
@@ -377,8 +487,8 @@ function MiniMap({ ix, onOpen }: { ix: ModelIndex; onOpen: (id: string) => void 
     const r = el.getBoundingClientRect();
     const x = (e.clientX - r.left) / r.width - 0.5;
     const y = (e.clientY - r.top) / r.height - 0.5;
-    el.style.setProperty("--ry", `${(x * 8).toFixed(2)}deg`);
-    el.style.setProperty("--rx", `${(-y * 8).toFixed(2)}deg`);
+    el.style.setProperty("--ry", `${(x * 6).toFixed(2)}deg`);
+    el.style.setProperty("--rx", `${(-y * 6).toFixed(2)}deg`);
     el.style.setProperty("--mx", `${((x + 0.5) * 100).toFixed(1)}%`);
     el.style.setProperty("--my", `${((y + 0.5) * 100).toFixed(1)}%`);
   };
@@ -387,20 +497,91 @@ function MiniMap({ ix, onOpen }: { ix: ModelIndex; onOpen: (id: string) => void 
     tilt.current?.style.setProperty("--ry", "0deg");
   };
 
+  const card = (e: Entity, x: number, y: number, mid: boolean) => {
+    const act = () => (mid ? onOpen(e.id) : setFocusId(e.id));
+    return (
+      <g
+        key={`${mid ? "mid" : "side"}-${e.id}`}
+        className={cx("home-map-node", mid && "is-focus")}
+        transform={`translate(${x} ${y})`}
+        style={{ "--col": mid ? 0 : 1 } as React.CSSProperties}
+        role="button"
+        tabIndex={0}
+        aria-label={
+          mid ? `Open ${displayName(e)} in the architecture` : `Move to ${displayName(e)}`
+        }
+        onClick={act}
+        onKeyDown={(ev) => {
+          if (ev.key !== "Enter" && ev.key !== " ") return;
+          ev.preventDefault();
+          act();
+        }}
+      >
+        <g className="home-map-card">
+          <rect width={mid ? MID_W : SIDE_W} height={mid ? MID_H : SIDE_H} rx={mid ? 18 : 14} />
+          <circle
+            cx={mid ? 22 : 18}
+            cy={mid ? 26 : 19}
+            r={mid ? 6 : 5}
+            fill={`url(#sw-${ENTITY_SWATCH[e.type]})`}
+          />
+          <text className="home-map-kind" x={mid ? 34 : 28} y={mid ? 30 : 23}>
+            {ENTITY_LABELS[e.type]}
+          </text>
+          <text
+            className={cx("home-map-name", mid && "is-focus")}
+            x={mid ? 16 : 13}
+            y={mid ? 60 : 42}
+          >
+            {clip(displayName(e), mid ? 19 : 21)}
+          </text>
+        </g>
+      </g>
+    );
+  };
+
+  /** An arrow between a neighbour and the middle card, in the direction the relation runs. */
+  const link = (l: Layout, g: Group, n: Placed) => {
+    const m = l.mid;
+    let a: [number, number];
+    let b: [number, number];
+    if (l.vertical) {
+      a = g.dir === "in" ? [n.x + SIDE_W / 2, n.y + SIDE_H] : [m.x + MID_W / 2, m.y + MID_H];
+      b = g.dir === "in" ? [m.x + MID_W / 2, m.y - 4] : [n.x + SIDE_W / 2, n.y - 4];
+    } else {
+      a = g.dir === "in" ? [n.x + SIDE_W, n.y + SIDE_H / 2] : [m.x + MID_W, m.y + MID_H / 2];
+      b = g.dir === "in" ? [m.x - 4, m.y + MID_H / 2] : [n.x - 4, n.y + SIDE_H / 2];
+    }
+    const d = l.vertical
+      ? `M${a[0]},${a[1]} C${a[0]},${(a[1] + b[1]) / 2} ${b[0]},${(a[1] + b[1]) / 2} ${b[0]},${b[1]}`
+      : `M${a[0]},${a[1]} C${(a[0] + b[0]) / 2},${a[1]} ${(a[0] + b[0]) / 2},${b[1]} ${b[0]},${b[1]}`;
+    return (
+      <path
+        key={`${g.dir}-${n.entity.id}`}
+        className={cx("home-map-line", n.dashed && "is-dashed")}
+        d={d}
+        pathLength={1}
+        markerEnd="url(#home-arrow)"
+        style={{ "--col": 1 } as React.CSSProperties}
+      />
+    );
+  };
+
   return (
     <figure className="home-map" ref={tilt} onPointerMove={onMove} onPointerLeave={onLeave}>
-      {drawing ? (
+      {focus && layout ? (
         <svg
+          key={focus.id}
           className="home-map-svg"
-          viewBox={`${-pad} ${-pad} ${drawing.w + pad * 2} ${drawing.h + pad * 2}`}
-          role="img"
-          aria-label={`Architecture: ${drawing.nodes.map((n) => displayName(n.entity)).join(", ")}`}
+          viewBox={`0 0 ${layout.w} ${layout.h}`}
+          role="group"
+          aria-label={`${displayName(focus)} and the parts it connects to`}
         >
           <defs>
-            {swatches.map((s) => (
-              <radialGradient key={s} id={`sw-${s}`} cx="0.28" cy="0.22" r="1.1">
-                <stop offset="0" stopColor={SWATCHES[s][0]} />
-                <stop offset="1" stopColor={SWATCHES[s][1]} />
+            {swatches.map((sw) => (
+              <radialGradient key={sw} id={`sw-${sw}`} cx="0.28" cy="0.22" r="1.1">
+                <stop offset="0" stopColor={SWATCHES[sw][0]} />
+                <stop offset="1" stopColor={SWATCHES[sw][1]} />
               </radialGradient>
             ))}
             <marker
@@ -408,43 +589,48 @@ function MiniMap({ ix, onOpen }: { ix: ModelIndex; onOpen: (id: string) => void 
               viewBox="0 0 8 8"
               refX="7"
               refY="4"
-              markerWidth="8"
-              markerHeight="8"
+              markerWidth="7"
+              markerHeight="7"
               orient="auto"
             >
               <path d="M0,0.5 L7.5,4 L0,7.5 z" fill="rgba(23,23,26,0.45)" />
             </marker>
           </defs>
-          {drawing.lines.map((l) => (
-            <path
-              key={l.id}
-              className={cx("home-map-line", l.dashed && "is-dashed")}
-              d={l.d}
-              pathLength={1}
-              markerEnd="url(#home-arrow)"
-              style={{ "--col": l.col } as React.CSSProperties}
-            />
-          ))}
-          {drawing.nodes.map((n) => (
-            <g
-              key={n.entity.id}
-              className="home-map-node"
-              transform={`translate(${n.x} ${n.y})`}
-              style={{ "--col": n.col } as React.CSSProperties}
-              onClick={() => onOpen(n.entity.id)}
-            >
-              <g className="home-map-card">
-                <rect width={ARCH_W} height={ARCH_H} rx="16" />
-                <circle cx="23" cy="28" r="7" fill={`url(#sw-${ENTITY_SWATCH[n.entity.type]})`} />
-                <text className="home-map-kind" x="38" y="33">
-                  {ENTITY_LABELS[n.entity.type]}
+          {layout.groups.map((g) => g.cards.map((n) => link(layout, g, n)))}
+          {card(focus, layout.mid.x, layout.mid.y, true)}
+          {layout.groups.map((g) => (
+            <g key={g.dir}>
+              <text
+                className="home-map-side"
+                x={g.labelAt.x}
+                y={g.labelAt.y}
+                textAnchor={g.labelAt.anchor}
+              >
+                {g.label}
+              </text>
+              {g.cards.map((n) => card(n.entity, n.x, n.y, false))}
+              {g.more && (
+                <text
+                  className="home-map-more"
+                  x={g.more.x + SIDE_W / 2}
+                  y={g.more.y + (layout.vertical ? 14 : SIDE_H / 2 + 4)}
+                  textAnchor="middle"
+                >
+                  and {g.more.n} more
                 </text>
-                <text className="home-map-name" x="16" y="66">
-                  {clip(displayName(n.entity), 16)}
-                </text>
-              </g>
+              )}
             </g>
           ))}
+          {layout.groups.every((g) => !g.cards.length) && (
+            <text
+              className="home-map-more"
+              x={layout.w / 2}
+              y={layout.mid.y + MID_H + 32}
+              textAnchor="middle"
+            >
+              Not connected to other parts
+            </text>
+          )}
         </svg>
       ) : (
         <p className="home-map-empty">
@@ -456,11 +642,16 @@ function MiniMap({ ix, onOpen }: { ix: ModelIndex; onOpen: (id: string) => void 
           <span className="home-chip-dot" style={{ background: swatchFill("apricot") }} />
           {plural(counts.features, "feature")}
         </span>
-        <span className="home-chip">
-          <span className="home-chip-dot" style={{ background: swatchFill("sky") }} />
-          {plural(counts.components, "component")}
-          {drawing && drawing.hidden > 0 && `, ${drawing.hidden} more on the map`}
-        </span>
+        {focus && hub && focus.id !== hub ? (
+          <button type="button" className="home-chip home-chip-btn" onClick={() => setFocusId(hub)}>
+            Back to {clip(displayName(ix.byId.get(hub)!), 20)}
+          </button>
+        ) : (
+          <span className="home-chip">
+            <span className="home-chip-dot" style={{ background: swatchFill("sky") }} />
+            {plural(counts.components, "component")}
+          </span>
+        )}
       </figcaption>
     </figure>
   );

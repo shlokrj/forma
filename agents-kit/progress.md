@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-10
 
+- The home page no longer shrinks the whole architecture into its picture, which turned big projects into specks. It shows one part at a readable size: the most connected one in the middle, what uses it on the left and what it uses on the right, at most five a side with "and N more". Clicking a neighbour moves to it, "Back to …" returns, and clicking the middle opens it in Architecture. On a phone the neighbours stack above and below, two to a row.
 - Checks says "Nothing disagrees" when there is nothing to report, instead of "No checks match", and names the search when one finds nothing.
 - A part drawn only in a diagram is described by the line that defines it elsewhere in its doc, such as a table row ("Verification: `src/verify/` …"). A quoted line that ends in a colon brings the first items of its list along, and decision records' fields read as sentences ("Context: …").
 - Test fixture folders (`fixtures`, `__fixtures__`, `testdata`) are no longer read as the project's docs or code (decision 017). On forma itself the two false discrepancies between sample docs are gone.

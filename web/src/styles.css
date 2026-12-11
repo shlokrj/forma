@@ -3382,13 +3382,42 @@ code {
   stroke: var(--ink);
 }
 .home-map-kind {
-  font: 500 15px var(--sans);
+  font: 500 11px var(--sans);
   fill: var(--muted);
 }
 .home-map-name {
-  font: 600 22px var(--sans);
-  letter-spacing: -0.01em;
+  font: 500 14px var(--sans);
   fill: var(--ink);
+}
+.home-map-name.is-focus {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.home-map-node.is-focus rect {
+  stroke: rgba(23, 23, 26, 0.18);
+}
+.home-map-node:focus-visible {
+  outline: none;
+}
+.home-map-node:focus-visible rect {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.home-map-side,
+.home-map-more {
+  font: 500 12px var(--sans);
+  fill: rgba(23, 23, 26, 0.55);
+}
+.home-chip-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 0 18px;
+  font-family: inherit;
+  color: var(--ink);
+}
+.home-chip-btn:hover {
+  background: #fff;
 }
 .home-map-line {
   fill: none;
