@@ -1,0 +1,395 @@
+/**
+ * Forma's own reader: answers a question with no language model, offline and at once
+ * (decision 016). It works out what kind of question it is, finds the doc sections that answer
+ * it, and quotes their lines with citations. It never writes a sentence of its own about the
+ * project, so what it says is always what the docs say.
+ */
+import path from "node:path";
+import type { DocKind } from "../classify/classify.js";
+import type { Section } from "../parse/types.js";
+import {
+  about,
+  findMentions,
+  gaps,
+  parseQuestion,
+  run,
+  type Answer,
+  type QueryContext,
+} from "../query/index.js";
+import type { ScanResult, ScannedDoc } from "../scan.js";
+import { conceptWords, concepts } from "../verify/text.js";
+import type { AgentEvent } from "./agent.js";
+
+export const LOCAL_LABEL = "Forma";
+export const LOCAL_MODEL = "built-in reader";
+
+/** Words that name a kind of doc, so "what's the spec?" opens the spec. */
+const KIND_WORDS: [DocKind, RegExp][] = [
+  ["spec", /\b(spec|specs|specification|requirements? doc)\b/],
+  ["roadmap", /\b(roadmap|milestones|release plan)\b/],
+  ["plan", /\b(plan|plans)\b/],
+  ["architecture", /\b(architecture|system design|how (it|the system) is built)\b/],
+  ["design-system", /\b(design system|design tokens|styles?|ui kit)\b/],
+  ["progress", /\b(progress|progress log|dev log)\b/],
+  ["changelog", /\b(changelog|release notes|what changed)\b/],
+  ["adr", /\b(adrs?|decisions?|decision log)\b/],
+  ["agent-instructions", /\b(agents?\.md|agent instructions|claude\.md|rules for agents)\b/],
+  ["guide", /\b(guide|setup|set up|getting started|install|how to run)\b/],
+  ["readme", /\breadme\b/],
+];
+
+const OVERVIEW =
+  /\b(what (is|does) (this|the) (project|app|repo|thing)|what is this|overview|summary|summari[sz]e|about (this|the) (project|app|repo)|explain (this|the) (project|app|repo)|tell me about (this|the) (project|app|repo))\b/;
+
+interface Passage {
+  doc: ScannedDoc;
+  heading: string;
+  /** Section heading line, and the lines of its own text (not its subsections'). */
+  start: number;
+  end: number;
+  terms: Map<string, number>;
+  headingTerms: Set<string>;
+}
+
+/** Every section's own text, as passages to rank. */
+function passages(scan: ScanResult): Passage[] {
+  const out: Passage[] = [];
+  for (const doc of scan.docs) {
+    const lines = (doc.content ?? "").split(/\r?\n/);
+    // A section's own text runs to its first subsection; the subsections are passages of their own.
+    const walk = (sections: Section[]) => {
+      for (const s of sections) {
+        const start = s.anchor.startLine;
+        const end = (s.children[0]?.anchor.startLine ?? s.anchor.endLine + 1) - 1;
+        out.push(passage(doc, lines, s.heading, start, end));
+        walk(s.children);
+      }
+    };
+    const first = doc.sections[0]?.anchor.startLine ?? lines.length + 1;
+    if (first > 1) out.push(passage(doc, lines, doc.title, 1, first - 1));
+    walk(doc.sections);
+  }
+  return out.filter((p) => p.terms.size);
+}
+
+function passage(
+  doc: ScannedDoc,
+  lines: string[],
+  heading: string,
+  start: number,
+  end: number,
+): Passage {
+  const terms = new Map<string, number>();
+  for (const c of concepts(lines.slice(start - 1, end).join("\n"))) {
+    terms.set(c, (terms.get(c) ?? 0) + 1);
+  }
+  // concepts() gives each word once; count repeats for weight.
+  const text = lines
+    .slice(start - 1, end)
+    .join("\n")
+    .toLowerCase();
+  for (const c of terms.keys()) terms.set(c, Math.max(1, text.split(c).length - 1));
+  return { doc, heading, start, end, terms, headingTerms: new Set(concepts(heading)) };
+}
+
+/** BM25 over section text, with words in the heading or the doc title counting extra. */
+function rank(all: Passage[], query: string[]): { p: Passage; score: number; hits: number }[] {
+  if (!query.length) return [];
+  const n = all.length;
+  const avg = all.reduce((s, p) => s + sum(p.terms), 0) / Math.max(n, 1);
+  const df = new Map<string, number>();
+  for (const q of query)
+    df.set(q, all.filter((p) => p.terms.has(q) || p.headingTerms.has(q)).length);
+  return all
+    .map((p) => {
+      let score = 0;
+      let hits = 0;
+      const len = sum(p.terms);
+      for (const q of query) {
+        const tf = p.terms.get(q) ?? 0;
+        const inHeading = p.headingTerms.has(q);
+        if (!tf && !inHeading) continue;
+        hits++;
+        const idf = Math.log(1 + (n - df.get(q)! + 0.5) / (df.get(q)! + 0.5));
+        score +=
+          idf * ((tf * 2.2) / (tf + 1.2 * (0.25 + 0.75 * (len / avg))) + (inHeading ? 1.5 : 0));
+      }
+      // A passage that has all the question's words beats one that repeats one of them.
+      return { p, score: score * (hits / query.length), hits };
+    })
+    .filter((r) => r.score > 0)
+    .sort((a, b) => b.score - a.score);
+}
+
+const sum = (m: Map<string, number>) => [...m.values()].reduce((a, b) => a + b, 0);
+
+/** A Markdown line as plain text: no list markers, checkboxes, heading marks or table pipes. */
+function plain(line: string): string {
+  const t = line.trim();
+  if (/^\|?\s*:?-{3,}/.test(t)) return "";
+  if (t.startsWith("|")) {
+    const cells = t
+      .split("|")
+      .map((c) => c.trim())
+      .filter(Boolean);
+    return cells.length >= 2 ? `${cells[0]}: ${cells.slice(1).join(", ")}` : (cells[0] ?? "");
+  }
+  return t
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/^#{1,6}\s+/, "")
+    .replace(/^([-*+]|\d+[.)])\s+/, "")
+    .replace(/^\[[ xX]\]\s+/, "")
+    .replace(/^>\s?/, "")
+    .trim();
+}
+
+/** The lines of a passage that answer best: most of the question's words, earliest first. */
+function bestLines(p: Passage, query: string[], max = 2): { line: number; text: string }[] {
+  const lines = (p.doc.content ?? "").split(/\r?\n/);
+  const scored: { line: number; text: string; score: number }[] = [];
+  let fence = false;
+  for (let i = p.start; i <= p.end; i++) {
+    const raw = lines[i - 1] ?? "";
+    if (/^\s*(```|~~~)/.test(raw)) fence = !fence;
+    if (fence || (i === p.start && /^#{1,6}\s/.test(raw))) continue;
+    const text = plain(raw);
+    if (text.length < 4) continue;
+    const have = new Set(concepts(text));
+    const score = query.filter((q) => have.has(q)).length;
+    scored.push({ line: i, text, score });
+  }
+  const top = scored
+    .filter((s) => s.score > 0)
+    .sort((a, b) => b.score - a.score || a.line - b.line);
+  const chosen = (top.length ? top : scored).slice(0, max);
+  return chosen
+    .sort((a, b) => a.line - b.line)
+    .map(({ line, text }) => ({ line, text: clip(text) }));
+}
+
+const clip = (s: string, max = 260) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
+const cite = (p: string, line: number) => `[${p}:${line}]`;
+
+/** The doc's first real paragraph line and its main headings. */
+function docSummary(doc: ScannedDoc): string {
+  const lines = (doc.content ?? "").split(/\r?\n/);
+  let first: { line: number; text: string } | null = null;
+  let fence = false;
+  let inFrontMatter = lines[0]?.trim() === "---";
+  for (let i = 1; i <= lines.length; i++) {
+    const raw = lines[i - 1] ?? "";
+    if (inFrontMatter) {
+      if (i > 1 && raw.trim() === "---") inFrontMatter = false;
+      continue;
+    }
+    if (/^\s*(```|~~~)/.test(raw)) fence = !fence;
+    if (/^#{2,6}\s/.test(raw)) break;
+    if (fence || /^#\s/.test(raw) || /^\s*[|>-]/.test(raw)) continue;
+    const text = plain(raw);
+    if (text.length >= 20) {
+      first = { line: i, text };
+      break;
+    }
+  }
+  const heads = doc.sections
+    .flatMap((s) => (s.depth === 1 ? s.children : [s]))
+    .slice(0, 6)
+    .map((s) => s.heading);
+  const out = [
+    `**${doc.title}** (${doc.path}) ${heads.length ? `covers ${listing(heads)}` : "is short"}. ${cite(doc.path, 1)}`,
+  ];
+  if (first) out.push(`${clip(first.text)} ${cite(doc.path, first.line)}`);
+  return out.join(" ");
+}
+
+const lowerFirst = (s: string) => (s ? s[0]!.toLowerCase() + s.slice(1) : s);
+
+/** An answer from the rules as a few lines: the summary and the first items, cited. */
+function brief(a: Answer, max = 6): string {
+  const items = a.groups.flatMap((g) => g.items).slice(0, max);
+  const total = a.groups.reduce((n, g) => n + g.total, 0);
+  const lines = items.map((i) => {
+    const c = i.cite[0];
+    return `- ${i.label}: ${i.why}${c ? ` ${cite(c.path, c.startLine)}` : ""}`;
+  });
+  const more = total > items.length ? `\n\nThe full list of ${total} is below.` : "";
+  return `${a.summary}${lines.length ? `\n${lines.join("\n")}` : ""}${more}`;
+}
+
+const listing = (parts: string[]) =>
+  parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+
+/** Answer a question from the docs alone. Emits the same events as the model agent. */
+export async function* localAnswer(
+  tc: { scan: ScanResult; cx: QueryContext },
+  question: string,
+): AsyncGenerator<AgentEvent> {
+  const { scan, cx } = tc;
+  yield { type: "start", provider: LOCAL_LABEL, model: LOCAL_MODEL };
+  const low = question.toLowerCase();
+  let query = concepts(question).filter((c) => !QUESTION_WORDS.has(c));
+  for (const x of EXPAND) {
+    if (!x.when.test(low)) continue;
+    query = query.filter((q) => !x.drop.includes(q));
+    for (const a of x.add) if (!query.includes(a)) query.push(a);
+  }
+  // Concepts are stemmed ("expir"); steps show the words as written ("expiry").
+  const wordFor = new Map([
+    ...conceptWords(EXPAND.map((x) => x.words).join(" ")),
+    ...conceptWords(question),
+  ]);
+  const parts: string[] = [];
+  const used = new Set<string>();
+
+  // What is this project? The readme's opening and what the docs describe.
+  if (OVERVIEW.test(low)) {
+    const readme =
+      scan.docs.find((d) => d.classification.kind === "readme" && !d.path.includes("/")) ??
+      scan.docs.find((d) => d.classification.kind === "readme");
+    if (readme) {
+      yield { type: "step", tool: "read_doc", label: `Read ${readme.path}` };
+      parts.push(docSummary(readme));
+      used.add(readme.path);
+    }
+    const features = cx.model.entities.filter((e) => e.type === "feature");
+    const components = cx.model.entities.filter((e) => e.type === "component");
+    if (features.length || components.length) {
+      yield { type: "step", tool: "list", label: "Listed the features and components" };
+      const f = features
+        .slice(0, 8)
+        .map((e) => `${e.name} ${cite(e.sources[0]!.anchor.path, e.sources[0]!.anchor.startLine)}`);
+      const c = components.slice(0, 8).map((e) => e.name);
+      if (f.length) parts.push(`Features the docs describe:\n${f.map((x) => `- ${x}`).join("\n")}`);
+      if (c.length)
+        parts.push(`It is built from ${listing(c)}${components.length > 8 ? " and more" : ""}.`);
+    }
+  }
+
+  // Questions the rules read (what a change affects, what's left, lists): their answer, short.
+  const parsed = parseQuestion(cx, question);
+  if (!("reason" in parsed) && parsed.query.kind !== "about") {
+    yield {
+      type: "step",
+      tool: parsed.query.kind,
+      label: `Worked out ${lowerFirst(parsed.understood)}`,
+    };
+    parts.push(brief(run(cx, parsed.query)));
+  } else if (
+    /\bnext\b|\bto ?do\b|\bshould (i|we) (build|work on|do)\b|\bwhat'?s left\b/.test(low)
+  ) {
+    yield { type: "step", tool: "open_work", label: "Checked what's left to build" };
+    parts.push(brief(gaps(cx)));
+  }
+
+  // "What's the spec?": the doc of that kind.
+  const kind = KIND_WORDS.find(([, re]) => re.test(low))?.[0];
+  const kindDocs = kind ? scan.docs.filter((d) => d.classification.kind === kind) : [];
+  if (kindDocs.length && !parts.length) {
+    for (const doc of kindDocs.slice(0, 2)) {
+      yield { type: "step", tool: "read_doc", label: `Read ${doc.path}` };
+      parts.push(docSummary(doc));
+      used.add(doc.path);
+    }
+    // "spec" is answered by the spec itself: search for the rest of the question only.
+    const kindTerms = new Set(concepts(low.match(KIND_WORDS.find(([k]) => k === kind)![1])![0]));
+    query = query.filter((q) => !kindTerms.has(q));
+    if (kindDocs.length > 2) {
+      parts.push(
+        `Also: ${kindDocs
+          .slice(2, 8)
+          .map((d) => d.path)
+          .join(", ")}.`,
+      );
+    }
+  }
+
+  // A part of the project named in the question: what the model knows about it.
+  const mention = findMentions(cx, question).find(
+    // Whole names score 10 and up; a few shared words score less.
+    (m) => m.target.kind === "entity" && m.score >= 10,
+  );
+  // Skipped when the rules already answered about it.
+  if (
+    mention?.target.kind === "entity" &&
+    !("reason" in parsed ? false : parsed.query.kind !== "about")
+  ) {
+    yield { type: "step", tool: "about", label: `Looked up ${mention.label}` };
+    const a = about(cx, mention.target);
+    const e = cx.byId.get(mention.target.id);
+    const src = e?.sources[0]?.anchor;
+    parts.push(`${a.summary}${src ? ` ${cite(src.path, src.startLine)}` : ""}`);
+  }
+
+  // The sections that answer best, in their own words.
+  if (query.length && parts.length < 2) {
+    const shown = query.map((q) => wordFor.get(q) ?? q).join(", ");
+    yield { type: "step", tool: "search", label: `Searched the docs for “${shown}”` };
+    const ranked = rank(passages(scan), query);
+    const best = ranked[0]?.score ?? 0;
+    const picked = ranked
+      .filter((r) => r.score >= best * 0.35 && !(used.has(r.p.doc.path) && r.p.start === 1))
+      .slice(0, parts.length ? 3 : 4);
+    if (picked.length) {
+      for (const d of new Set(picked.map((r) => r.p.doc.path))) {
+        yield { type: "step", tool: "read_doc", label: `Read ${d}` };
+      }
+      const items = picked.flatMap(({ p }) => {
+        const lines = bestLines(p, query);
+        if (!lines.length) return [];
+        const quote = lines.map((l) => `${l.text} ${cite(p.doc.path, l.line)}`).join(" ");
+        return [`- **${p.heading}** (${path.basename(p.doc.path)}): ${quote}`];
+      });
+      if (items.length) {
+        parts.push(
+          `${parts.length ? "The docs also say:" : "What the docs say:"}\n${items.join("\n")}`,
+        );
+      }
+    }
+  }
+
+  if (!parts.length) {
+    const names = cx.model.entities
+      .filter((e) => e.type === "feature" || e.type === "component")
+      .slice(0, 4)
+      .map((e) => e.name);
+    yield {
+      type: "answer",
+      text: `The docs don't mention that.${names.length ? ` Try asking about ${listing(names)}, or name a doc such as the spec or the roadmap.` : ""}`,
+    };
+    return;
+  }
+  yield { type: "answer", text: parts.join("\n\n") };
+}
+
+/**
+ * What some questions mean in the docs' words: "how long do sessions last" is answered by lines
+ * about expiry, lifetimes and timeouts.
+ */
+const EXPAND: { when: RegExp; drop: string[]; add: string[]; words: string }[] = [
+  {
+    when: /\bhow long\b|\blasts?\b|\bduration\b|\bexpir/,
+    drop: concepts("long length last lasts"),
+    add: concepts("expiry lifetime duration ttl timeout"),
+    words: "expiry lifetime duration ttl timeout",
+  },
+  {
+    when: /\bhow (many|much)\b|\blimits?\b|\bmax(imum)?\b/,
+    drop: concepts("many much"),
+    add: concepts("limit maximum"),
+    words: "limit maximum",
+  },
+  {
+    when: /\bwhere\b.*\b(stored?|kept|saved|live|lives)\b/,
+    drop: [],
+    add: concepts("store storage database"),
+    words: "store storage database",
+  },
+];
+
+/** Words of a question that say what kind of question it is, not what it is about. */
+const QUESTION_WORDS = new Set(
+  concepts(
+    "what whats how does do did is are where which why when who explain tell describe show give list mean means work works working use used happen happens anything something thing things project app repo doc docs documentation say says said about know",
+  ),
+);

@@ -60,10 +60,11 @@ export function AskView({ scan, ix, route, navigate }: Props) {
     };
   }, []);
 
-  // With a model connected, the agent answers in words; the model's own answer shows below.
+  // The agent answers every question: a connected model if there is one, else Forma's own
+  // reader. The rules' structured answer shows below it.
   const ready = agent?.ready ?? false;
   useEffect(() => {
-    if (!asked || !ready) {
+    if (!asked) {
       setRun(null);
       return;
     }
@@ -141,21 +142,15 @@ export function AskView({ scan, ix, route, navigate }: Props) {
   const result = state.status === "ready" ? state.result : null;
   const answer = result && !("error" in result) ? result : null;
 
-  const connect = agent && (!ready || changing) && (
+  const connect = agent && changing && (
     <ConnectModel
       status={agent}
-      lead={
-        changing
-          ? "Change the model"
-          : answer
-            ? "Get answers in your own words"
-            : "Ask anything, in your own words"
-      }
+      lead={ready ? "Change the model" : "Connect a free model"}
       onConnected={(s) => {
         setAgent(s);
         setChanging(false);
       }}
-      {...(changing ? { onCancel: () => setChanging(false) } : {})}
+      onCancel={() => setChanging(false)}
     />
   );
 
@@ -181,11 +176,7 @@ export function AskView({ scan, ix, route, navigate }: Props) {
               type="text"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder={
-                ready
-                  ? "How does sign-in work? What should I build next?"
-                  : "What is affected if I change…"
-              }
+              placeholder="How does sign-in work? What should I build next?"
               autoComplete="off"
               maxLength={500}
             />
@@ -199,14 +190,19 @@ export function AskView({ scan, ix, route, navigate }: Props) {
           <Suggestions
             questions={questions}
             onAsk={ask}
-            lead={
-              ready ? "Ask anything, or start with one of these" : "Questions these docs can answer"
-            }
+            lead="Ask anything, or start with one of these"
           />
         )}
-        {state.status === "idle" && !asked && connect}
-        {run && <AgentAnswer run={run} onOpen={open} onChange={() => setChanging(true)} />}
-        {asked && changing && connect}
+        {!asked && connect}
+        {run && (
+          <AgentAnswer
+            run={run}
+            onOpen={open}
+            modelConnected={ready}
+            onChange={() => setChanging(true)}
+          />
+        )}
+        {asked && connect}
         {!run && state.status === "loading" && <p className="ask-status">Reading the docs…</p>}
         {!run && state.status === "error" && (
           <p className="ask-status" role="alert">
@@ -216,7 +212,6 @@ export function AskView({ scan, ix, route, navigate }: Props) {
         {!run && result && "error" in result && (
           <div className="ask-unread" role="status">
             <p>{result.error}</p>
-            {connect}
             <Suggestions questions={result.suggestions} onAsk={ask} lead="Or try one of these" />
           </div>
         )}
@@ -232,7 +227,6 @@ export function AskView({ scan, ix, route, navigate }: Props) {
             onOpen={open}
           />
         )}
-        {answer && !run && connect}
       </div>
     </main>
   );

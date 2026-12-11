@@ -35,10 +35,13 @@ export function linkCitations(text: string): string {
 export function AgentAnswer({
   run,
   onOpen,
+  modelConnected,
   onChange,
 }: {
   run: AgentRun;
   onOpen: (path: string, line: number) => void;
+  /** Whether a language model answered, or Forma's own reader. */
+  modelConnected: boolean;
   onChange: () => void;
 }) {
   const components: Components = {
@@ -102,14 +105,24 @@ export function AgentAnswer({
           {run.error}
         </p>
       )}
-      {run.model && (
-        <p className="agent-by">
-          Answered by {run.provider}, {run.model}. Check the cited lines before relying on it.{" "}
-          <button type="button" className="link-btn" onClick={onChange}>
-            Change model
-          </button>
-        </p>
-      )}
+      {run.model &&
+        run.status !== "running" &&
+        (modelConnected ? (
+          <p className="agent-by">
+            Answered by {run.provider}, {run.model}. Check the cited lines before relying on it.{" "}
+            <button type="button" className="link-btn" onClick={onChange}>
+              Change model
+            </button>
+          </p>
+        ) : (
+          <p className="agent-by">
+            Quoted from the docs by Forma's built-in reader, on this computer.{" "}
+            <button type="button" className="link-btn" onClick={onChange}>
+              Connect a free model
+            </button>{" "}
+            for answers in full sentences.
+          </p>
+        ))}
     </article>
   );
 }

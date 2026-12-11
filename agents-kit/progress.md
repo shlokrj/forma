@@ -10,7 +10,9 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-10
 
+- Forma's own reader answers Ask with no model and no key (decision 016): it works out what kind of question it is, ranks the docs' sections, and quotes the lines that answer, cited, with the same live steps as the model agent. "What's the spec?", "How long do sessions last?" (both disagreeing lines), "What should I build next?" and "What is this project about?" all get answers now. Connecting a model is a link under the answer instead of a card in the way.
 - Choose a folder with the system's own dialog: "Choose a folder" is the first thing in the open screen and dialog, and the server opens Finder's (or Windows', or zenity's) folder picker. A GitHub link or a typed path still work below it.
+
 - Ask is now answered by an agent when a model is connected (decision 015): it searches and reads the docs and code through read-only tools, shows each step as it happens, and answers in a few sentences that cite `path:line` as links. Free providers: Groq, Google Gemini and OpenRouter with a key pasted on the page (checked, then kept in `~/.config/forma/agent.json`), or Ollama with none. The rule-based answers stay underneath and are what you get without a model. Tested with a stand-in provider (tool calls, the step limit, refused keys, the saved file's mode) and in headless Chrome.
 - "Open project" is now a button in the bar and a link on the home page, not only the project name.
 - Dots next to labels stay round: the timeline's entity chips drew them 10×7, and several others could be squeezed by long text.

@@ -6,6 +6,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runAgent, type ChatFn, type Turn } from "../agent/agent.js";
+import { localAnswer } from "../agent/local.js";
 import {
   configFrom,
   defaultConfigPath,
@@ -539,13 +540,8 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
             error: `Questions can be up to ${MAX_QUESTION} characters.`,
           });
         }
+        // With no model connected, Forma's own reader answers from the docs' own words.
         const model = await agentModel();
-        if (!model.config) {
-          return sendJson(res, 409, {
-            error: model.error ?? "Connect a model to get answers in words.",
-            code: "no-model",
-          });
-        }
         // One JSON event a line, sent as the agent works.
         res.writeHead(200, {
           "content-type": "application/x-ndjson; charset=utf-8",
@@ -553,14 +549,18 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         });
         const stop = new AbortController();
         res.on("close", () => stop.abort());
-        for await (const event of runAgent({
-          question,
-          history,
-          tools: { scan: current!, cx: queryContext() },
-          config: model.config,
-          ...(options.agent?.chat ? { chat: options.agent.chat } : {}),
-          signal: stop.signal,
-        })) {
+        const tools = { scan: current!, cx: queryContext() };
+        const events = model.config
+          ? runAgent({
+              question,
+              history,
+              tools,
+              config: model.config,
+              ...(options.agent?.chat ? { chat: options.agent.chat } : {}),
+              signal: stop.signal,
+            })
+          : localAnswer(tools, question);
+        for await (const event of events) {
           if (stop.signal.aborted) break;
           res.write(JSON.stringify(event) + "\n");
         }

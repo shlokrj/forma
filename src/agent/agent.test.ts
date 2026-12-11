@@ -9,6 +9,7 @@ import { contextOf } from "../query/index.js";
 import { scan, type ScanResult } from "../scan.js";
 import { serve, type AgentEvent, type AgentStatus, type RunningServer } from "../server/server.js";
 import { runAgent, type ChatFn } from "./agent.js";
+import { localAnswer } from "./local.js";
 import { pickModel, resolveConfig, type ChatMessage } from "./provider.js";
 import { runTool, type ToolContext } from "./tools.js";
 
@@ -237,9 +238,14 @@ describe("serve with an agent", () => {
     const status = (await (await fetch(app.url + "/api/agent")).json()) as AgentStatus;
     expect(status.ready).toBe(false);
     expect(status.providers.map((p) => p.id)).toEqual(["groq", "gemini", "openrouter", "ollama"]);
-    const res = await post("/api/agent/ask", { question: "hi" });
-    expect(res.status).toBe(409);
-    expect(((await res.json()) as { code: string }).code).toBe("no-model");
+    // Without one, Forma's own reader answers.
+    const res = await post("/api/agent/ask", { question: "How long do sessions last?" });
+    const events = (await res.text())
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l) as AgentEvent);
+    expect(events[0]).toMatchObject({ type: "start", provider: "Forma" });
+    expect(events.at(-1)).toMatchObject({ type: "answer" });
   });
 
   it("refuses setup from another site and a provider it does not know", async () => {
@@ -287,5 +293,46 @@ describe("serve with an agent", () => {
     } finally {
       PROVIDERS.groq.baseUrl = real;
     }
+  });
+});
+
+describe("Forma's own reader", () => {
+  const answer = async (q: string) => {
+    const events: AgentEvent[] = [];
+    for await (const e of localAnswer(tc, q)) events.push(e);
+    const last = events.at(-1);
+    return { events, text: last?.type === "answer" ? last.text : "" };
+  };
+
+  it("opens the doc a question names", async () => {
+    const { text, events } = await answer("what's spec");
+    expect(text).toContain("[docs/spec.md:1]");
+    expect(text).toContain("Authentication, Tasks and Notifications");
+    expect(events.some((e) => e.type === "step" && e.label === "Read docs/spec.md")).toBe(true);
+  });
+
+  it("finds both lines when the docs disagree on how long sessions last", async () => {
+    const { text } = await answer("How long do sessions last?");
+    expect(text).toContain("expire after 7 days. [docs/architecture.md:21]");
+    expect(text).toContain("Session expiry: 24 hours [docs/spec.md:23]");
+  });
+
+  it("answers what the rules read, briefly, and what is left to build", async () => {
+    expect((await answer("what breaks if I change the database")).text).toMatch(
+      /^Changing Database affects/,
+    );
+    expect((await answer("what should I build next")).text).toContain(
+      "Users can reset a forgotten password",
+    );
+  });
+
+  it("says plainly when the docs don't mention something", async () => {
+    expect((await answer("who is the ceo")).text).toMatch(/^The docs don't mention that/);
+  });
+
+  it("quotes plain text, not Markdown links", async () => {
+    const { text } = await answer("how does authentication work");
+    expect(text).not.toMatch(/\]\(design-system/);
+    expect(text).toContain("Authentication is a feature");
   });
 });
