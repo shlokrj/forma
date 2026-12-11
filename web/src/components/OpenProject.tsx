@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchInfo, openProject, pickFolder, type ScanPayload } from "../api";
 import { withTransition } from "../transition";
+import { Credit } from "./Credit";
 import { LogoMark } from "./Logo";
 
 const RECENT_KEY = "forma.recent";
@@ -250,6 +251,9 @@ export function Welcome({ onOpened }: FormProps) {
         )}
         <OpenForm onOpened={onOpened} autoFocus onBusy={setBusy} />
       </div>
+      <footer className="welcome-foot">
+        <Credit />
+      </footer>
     </main>
   );
 }

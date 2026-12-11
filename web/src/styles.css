@@ -3842,7 +3842,13 @@ code {
   font-size: 13px;
   color: var(--muted);
 }
-.home-foot span:first-child {
+.home-foot-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 24px;
+}
+.home-foot > span:first-child {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -5384,6 +5390,45 @@ body.is-resizing {
   font-size: 13px;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+/* Who made Forma: a quiet line at the foot of the first screen and of the home view. */
+.credit {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.credit a {
+  color: var(--ink-2);
+  text-decoration: none;
+}
+.credit a:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.credit-github {
+  display: inline-flex;
+  padding: 4px;
+  margin: -4px;
+  border-radius: 6px;
+}
+.credit a:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.welcome {
+  position: relative;
+}
+.welcome-foot {
+  position: absolute;
+  right: 24px;
+  bottom: 20px;
+  left: 24px;
+  display: flex;
+  justify-content: center;
 }
 
 /*

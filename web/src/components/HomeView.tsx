@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Credit } from "./Credit";
 import {
   fetchEarlierDocs,
   fetchQuestions,
@@ -208,8 +209,11 @@ export function HomeView({ scan, ix, navigate, onOpenProject, onOpened }: Props)
 
       <footer className="home-foot">
         <span>{detail}</span>
-        <span>
-          Last read {new Date(scan.scannedAt).toLocaleTimeString([], { timeStyle: "short" })}
+        <span className="home-foot-end">
+          <span>
+            Last read {new Date(scan.scannedAt).toLocaleTimeString([], { timeStyle: "short" })}
+          </span>
+          <Credit />
         </span>
       </footer>
     </div>
