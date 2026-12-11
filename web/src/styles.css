@@ -4261,3 +4261,93 @@ code {
     animation: none;
   }
 }
+
+/* Load-in: the bar settles once when the app opens, each view fades up when you switch to it,
+   and the home page's hero comes in line by line. Maps only fade, so the camera is not moved. */
+
+.topbar {
+  animation: bar-in 600ms var(--ease) backwards;
+}
+@keyframes bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+.workspace > :first-child {
+  animation: view-in 460ms var(--ease) backwards;
+}
+.workspace > .canvas:first-child {
+  animation-name: fade-in;
+}
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+.home-intro > * {
+  animation: view-in 700ms var(--ease) backwards;
+}
+.home-intro > :nth-child(2) {
+  animation-delay: 70ms;
+}
+.home-intro > :nth-child(3) {
+  animation-delay: 140ms;
+}
+.home-intro > :nth-child(4) {
+  animation-delay: 210ms;
+}
+.home-map {
+  animation: map-in 900ms var(--ease) 120ms backwards;
+}
+@keyframes map-in {
+  from {
+    opacity: 0;
+    transform: perspective(1400px) rotateX(12deg) translateY(24px) scale(0.97);
+  }
+}
+
+/* The pill under the current tab slides to the next one. */
+.tabs {
+  position: relative;
+}
+.tab-pill {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  height: 32px;
+  border-radius: var(--pill);
+  background: var(--card);
+  box-shadow:
+    0 0 0 1px var(--rule),
+    var(--shadow-sm);
+  transition:
+    transform 420ms var(--ease),
+    width 420ms var(--ease);
+}
+.tabs .tab {
+  position: relative;
+  z-index: 1;
+}
+.tabs .tab[aria-current="page"] {
+  background: none;
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar,
+  .workspace > :first-child,
+  .home-intro > *,
+  .home-map {
+    animation: none;
+  }
+  .tab-pill {
+    transition: none;
+  }
+}

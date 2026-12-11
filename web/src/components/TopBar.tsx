@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState } from "react";
 import type { ScanPayload } from "../api";
 import type { View } from "../route";
 import { LogoMark } from "./Logo";
@@ -63,6 +64,19 @@ export function TopBar({
   liveNote,
 }: Props) {
   const { name, detail } = sourceName(scan);
+  // The current tab's pill slides from tab to tab.
+  const nav = useRef<HTMLElement>(null);
+  const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
+      setPill(el ? { x: el.offsetLeft, w: el.offsetWidth } : null);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    if (nav.current) ro.observe(nav.current);
+    return () => ro.disconnect();
+  }, [view, featureCount, alertCount]);
   const docEdges = scan.graph.edges.filter(
     (e) => scan.graph.nodes.find((n) => n.id === e.target)?.type === "doc",
   ).length;
@@ -84,7 +98,14 @@ export function TopBar({
           {scan.docs.length} docs, {docEdges} connections
         </span>
       </div>
-      <nav className="tabs" aria-label="Views">
+      <nav className="tabs" aria-label="Views" ref={nav}>
+        {pill && (
+          <span
+            className="tab-pill"
+            aria-hidden="true"
+            style={{ width: pill.w, transform: `translateX(${pill.x}px)` }}
+          />
+        )}
         {TABS.map((t) => (
           <button
             key={t.view}
