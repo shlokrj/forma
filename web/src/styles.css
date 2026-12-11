@@ -5547,3 +5547,25 @@ body.is-resizing {
     min-width: 120px;
   }
 }
+
+/* Checks with nothing to look at: the calm note, then what was matched to code beneath it. */
+.checks-calm {
+  flex: 1;
+  overflow-y: auto;
+  padding-top: var(--chrome);
+}
+.checks-calm .view-empty,
+.checks-calm .checks {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 24px 36px 0;
+}
+.checks-calm .checks {
+  padding-bottom: 64px;
+}
+.checks-calm .checks-head h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}

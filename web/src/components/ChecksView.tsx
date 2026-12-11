@@ -70,32 +70,31 @@ export function ChecksView({ scan, ix, route, navigate, query, step, onMatchCoun
     );
   }
 
-  // Nothing to look at: one calm page, saying where the matches to code can be seen instead.
+  // Nothing disagrees: one calm page, with the requirements and tasks that were matched to code
+  // listed under it, each with the files that match.
   if (alerts === 0 && !q) {
-    const hasFeatures = ix.model.entities.some((e) => e.type === "feature");
+    const matched = all.filter((f) => f.kind === "work-vs-code");
     return (
-      <main className="view-empty">
-        <h1>Nothing disagrees</h1>
-        <p>
-          Forma compared the values the docs state and the files they name with each other and with
-          the code, and found nothing that disagrees.
-        </p>
-        {evidenceCount > 0 && (
-          <>
-            <p>
-              {evidenceCount} {hasFeatures ? "requirements and tasks" : "tasks"} were matched to
-              code by their words. Pick one to see the files that match it.
-            </p>
-            <button
-              type="button"
-              className="btn"
-              onClick={() =>
-                navigate({ view: hasFeatures ? "features" : "timeline", entity: null })
-              }
-            >
-              {hasFeatures ? "See them in Features" : "See them in the timeline"}
-            </button>
-          </>
+      <main className="checks-calm">
+        <div className="view-empty">
+          <h1>Nothing disagrees</h1>
+          <p>
+            Forma compared the values the docs state and the files they name with each other and
+            with the code, and found nothing that disagrees.
+          </p>
+        </div>
+        {matched.length > 0 && (
+          <Group
+            group={{
+              id: "matched",
+              title: "Matched to code",
+              note: `${matched.length} ${matched.length === 1 ? "item" : "items"} the docs call done or planned, with the files whose names share their words. A match by words is a hint, not a proof.`,
+              findings: matched,
+            }}
+            ix={ix}
+            onOpen={open}
+            heading="h2"
+          />
         )}
       </main>
     );
@@ -159,16 +158,18 @@ function Group({
   group,
   ix,
   onOpen,
+  heading: Heading = "h1",
 }: {
   group: CheckGroup;
   ix: ModelIndex;
   onOpen: (path: string, line: number) => void;
+  heading?: "h1" | "h2";
 }) {
   const docs = byDoc(group.findings);
   return (
     <article className="checks">
       <header className="checks-head">
-        <h1>{group.title}</h1>
+        <Heading>{group.title}</Heading>
         <p>{group.note}</p>
       </header>
       {docs.map(([path, findings], i) => {
