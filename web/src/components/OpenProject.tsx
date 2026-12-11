@@ -206,7 +206,7 @@ export function OpenForm({ onOpened, autoFocus, onBusy }: OpenFormProps) {
       )}
       <p className="open-hint">
         {hosted
-          ? "A branch, a folder in it (github.com/owner/repo/tree/main/docs) or a single commit works too. Forma reads only the Markdown and the code beside it. To open a folder on your computer, run Forma there."
+          ? "A branch, a folder in it (github.com/owner/repo/tree/main/docs) or a single commit works too. Forma reads only the Markdown and the code beside it."
           : "A branch or folder in one works too (github.com/owner/repo/tree/main/docs), and so does a folder path. Forma reads only the Markdown and the code beside it."}
       </p>
       {recent.length > 0 && (
