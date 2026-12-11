@@ -3,7 +3,7 @@
  * (decision 006); the query is answered with citations.
  */
 import type { Entity, EntityType, WorkStatus } from "../model/types.js";
-import { displayName, type QueryContext } from "./context.js";
+import { displayName, shortLabel, type QueryContext } from "./context.js";
 import { about, list, STATUS_NAMES, TYPE_NAMES } from "./describe.js";
 import { gaps } from "./gaps.js";
 import { impact, targetName } from "./impact.js";
@@ -152,7 +152,9 @@ export function suggest(cx: QueryContext): string[] {
   };
   const component = first("component");
   const feature = first("feature");
-  const milestone = first("milestone");
+  // The next milestone not yet done, by its short label when it has one ("Phase 7").
+  const milestones = cx.model.entities.filter((e) => e.type === "milestone");
+  const milestone = milestones.find((e) => e.status !== "done") ?? first("milestone");
   const out: string[] = [];
   if (component) out.push(`What is affected if I change ${displayName(component)}?`);
   out.push(
@@ -161,7 +163,10 @@ export function suggest(cx: QueryContext): string[] {
       : "Which tasks aren't done?",
   );
   if (feature) out.push(`What's left in ${displayName(feature)}?`);
-  if (milestone) out.push(`What's planned in ${displayName(milestone)}?`);
+  if (milestone) {
+    const name = shortLabel(milestone) ?? displayName(milestone);
+    if (name.length <= 40) out.push(`What's planned in ${name}?`);
+  }
   if (cx.model.entities.some((e) => e.type === "feature"))
     out.push("Which features are in progress?");
   return out.slice(0, 5);

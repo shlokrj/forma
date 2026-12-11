@@ -79,6 +79,16 @@ export function displayName(e: Entity): string {
   return name[0]!.toUpperCase() + name.slice(1);
 }
 
+/**
+ * What a numbered milestone goes by: "Phase 6" for "Phase 6: explain the project", "v2" for
+ * "v2 - sharing". Null when the name has no such label.
+ */
+export function shortLabel(e: Entity): string | null {
+  if (e.type !== "milestone") return null;
+  const m = /^((?:[A-Za-z]+ ?)?v?\d+(?:\.\d+)*[a-z]?)\s*(?::|\s[-–—])\s*\S/.exec(e.name.trim());
+  return m ? m[1]!.trim() : null;
+}
+
 /** An entity as an answer item, citing where the docs define it. */
 export function entityItem(
   cx: QueryContext,

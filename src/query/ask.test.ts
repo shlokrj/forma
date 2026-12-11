@@ -99,6 +99,12 @@ describe("parseQuestion", () => {
       type: "task",
       scope: "milestone:v0-2-beta",
     });
+    // A numbered milestone answers to its number alone.
+    expect(read("What's planned in v0.2?")).toEqual({
+      kind: "list",
+      type: "task",
+      scope: "milestone:v0-2-beta",
+    });
   });
 
   it("reads anything else that names something as a question about it", () => {
@@ -149,5 +155,7 @@ describe("ask", () => {
     expect(a).toMatchObject({ error: expect.any(String) });
     expect(suggest(cx)).toContain("What is affected if I change API server?");
     expect(suggest(cx)).toContain("Which requirements aren't implemented?");
+    // The next milestone not yet done, by its short label.
+    expect(suggest(cx)).toContain("What's planned in v0.1?");
   });
 });

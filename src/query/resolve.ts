@@ -3,7 +3,7 @@
  */
 import type { Entity, EntityType } from "../model/types.js";
 import { concepts, stem } from "../verify/text.js";
-import { displayName, type QueryContext } from "./context.js";
+import { displayName, shortLabel, type QueryContext } from "./context.js";
 import type { Target } from "./types.js";
 
 export interface Mention {
@@ -95,6 +95,8 @@ function nameIndex(cx: QueryContext): NameIndex {
       add(norm, e);
       add(stemmed(norm), e);
     }
+    const short = shortLabel(e);
+    if (short) add(normalize(short), e);
   }
   const index = { names, longest, named, df, total: named.length };
   indexes.set(cx, index);
