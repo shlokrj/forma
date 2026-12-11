@@ -218,6 +218,17 @@ describe("extractDoc: roadmaps", () => {
     expect(x.candidates[1]!.parentRelation).toBe("scheduled_in");
   });
 
+  it("doesn't take a spec's workflow or contracts sections for features", () => {
+    const x = extract(
+      "SPEC.md",
+      "spec",
+      "# MVP\n\n## Workflow\n\n- Data goes to search.\n\n## Shared contracts\n\nA hit has an id.\n",
+    );
+    const features = summary(x).filter((l) => l.startsWith("feature"));
+    expect(features).not.toContain("feature: Workflow (unknown)");
+    expect(features).not.toContain("feature: Shared contracts (unknown)");
+  });
+
   it("needs a plan's milestone to list its work", () => {
     const prose = extract(
       "proposal.md",

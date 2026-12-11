@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- A spec's "Workflow", "Shared contracts", "Interfaces", "Data flow" and "Conventions" sections are no longer read as features. On surg-f the features were "Workflow" and "Shared contracts"; now only "Stage 3: video localization" is left.
 - A plan's section that is only named like a milestone ("Stage 3: video localization" in a contract proposal, with prose under it) is no longer drawn as the roadmap; a plan's milestones need work listed under them. Roadmap docs keep the looser rule.
 - Each tab says what it is for on hover ("Where the docs and the code disagree", "What to do next, the roadmap and the progress log"), with its number key.
 - No more false "files that are gone". On shlokrj/surg-f at 9da2d20, all 13 were wrong and none are left: files in test fixture folders are listed (not read) so docs that name them check out, files the repo's `.gitignore` keeps out on purpose don't count, nor does where a copy or move is going ("Copy a.json to shared/b.json"), nor a placeholder like `CASE.json` (decision 017, amended).
