@@ -81,7 +81,7 @@ export function list(
           group(
             s,
             capital(STATUS_NAMES[s]),
-            here.map((e) => listItem(cx, e)),
+            here.map((e) => listItem(cx, e, scope?.id)),
           ),
         );
     }
@@ -93,7 +93,7 @@ export function list(
           group(
             t,
             capital(TYPE_NAMES[t][1]),
-            here.map((e) => listItem(cx, e)),
+            here.map((e) => listItem(cx, e, scope?.id)),
           ),
         );
     }
@@ -127,7 +127,8 @@ export function list(
 /** Things that hold others: a list "in" them; for anything else, a list of what it connects to. */
 const CONTAINERS = new Set<EntityType>(["feature", "milestone", "requirement"]);
 
-function listItem(cx: QueryContext, e: Entity): AnswerItem {
+/** An item of a list; the milestone or feature the list is about is not repeated on each line. */
+function listItem(cx: QueryContext, e: Entity, scopeId?: string): AnswerItem {
   const owner = (cx.out.get(e.id) ?? []).find(
     (r) => r.type === "part_of" || r.type === "tracks" || r.type === "scheduled_in",
   );
@@ -136,9 +137,10 @@ function listItem(cx: QueryContext, e: Entity): AnswerItem {
   const progress = e.progress?.total
     ? ` ${e.progress.done} of ${e.progress.total} ${e.progress.of ?? "items"} done.`
     : "";
-  const of = o
-    ? ` ${owner!.type === "scheduled_in" ? "Planned in" : "Part of"} ${displayName(o)}.`
-    : "";
+  const of =
+    o && o.id !== scopeId
+      ? ` ${owner!.type === "scheduled_in" ? "Planned in" : "Part of"} ${displayName(o)}.`
+      : "";
   const why = `${status}${progress}${of}`.trim() || `A ${TYPE_NAMES[e.type][0]}.`;
   return entityItem(cx, e, why, 1);
 }

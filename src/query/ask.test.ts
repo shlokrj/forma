@@ -150,6 +150,14 @@ describe("ask", () => {
     expect(a.summary).toMatch(/^src\/auth\/session\.ts is tied to \d+ doc statements/);
   });
 
+  it("does not repeat the milestone a list is about on each of its items", () => {
+    const a = ask(cx, "What's planned in v0.2?");
+    if ("error" in a) throw new Error(a.error);
+    const details = a.groups.flatMap((g) => g.items.map((i) => i.why));
+    expect(details.length).toBeGreaterThan(0);
+    expect(details.join(" ")).not.toMatch(/Planned in v0\.2/);
+  });
+
   it("suggests questions from the project's own names when it cannot read one", () => {
     const a = ask(cx, "hello there");
     expect(a).toMatchObject({ error: expect.any(String) });
