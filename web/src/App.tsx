@@ -181,7 +181,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
               : reason === "opened"
                 ? "Opened another project"
                 : reason === "read"
-                  ? `Map updated from ${next.readBy?.model ?? "the model"}’s reading`
+                  ? `Read by ${next.readBy?.model ?? "the model"}`
                   : `Updated: ${reason}`,
           );
         },
@@ -277,10 +277,15 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         liveNote={
           liveNote ??
           (reading?.state === "reading" && reading.read + reading.failed < reading.total
-            ? `Reading the docs: ${reading.read} of ${reading.total}`
+            ? `Reading docs, ${reading.read} of ${reading.total}`
             : null)
         }
         liveWorking={!liveNote && reading?.state === "reading"}
+        progress={
+          reading?.state === "reading" && reading.total > 0
+            ? Math.min(1, (reading.read + reading.failed) / reading.total)
+            : null
+        }
         liveTitle={
           reading
             ? reading.state === "failed"

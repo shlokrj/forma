@@ -28,6 +28,8 @@ describe("cleanName", () => {
     expect(cleanName("**Login form**:")).toBe("Login form");
     expect(cleanName("② Unity Catalog volume")).toBe("Unity Catalog volume");
     expect(cleanName("iv) Views")).toBe("Views");
+    expect(cleanName("📋 Team Member Checklist")).toBe("Team Member Checklist");
+    expect(cleanName("🛠️ Tools and 🧪 tests")).toBe("Tools and 🧪 tests");
   });
 });
 

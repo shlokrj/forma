@@ -2350,49 +2350,39 @@ code {
 
 /* Small screens: the panel becomes a bottom sheet */
 
-/* Notes about the project ("Updated", "Reading the docs: 4 of 30") hang under the bar's right
-   end, out of its row, so the bar never changes width when one comes or goes. */
-.topbar-live {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 12px;
-  z-index: 1;
-  max-width: min(420px, calc(100% - 24px));
-  padding: 6px 12px;
-  overflow: hidden;
-  border: 1px solid var(--rule);
-  border-radius: var(--pill);
-  background: var(--card);
-  box-shadow: 0 4px 16px rgba(23, 23, 26, 0.08);
-  font-size: 12.5px;
-  line-height: 16px;
-  color: var(--muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  pointer-events: auto;
-  animation: live-in 240ms var(--ease) both;
+/* Notes about the project ("Updated", "Reading docs, 4 of 30") take the place of its counts
+   under its name, so the bar never changes size for them. While a model reads the docs, a hairline
+   along the bar's bottom edge fills as it goes: the one sign of it where the name is hidden. */
+.topbar-note {
+  color: var(--ink-2);
+  animation: fade-in 240ms var(--ease) both;
 }
-.topbar-live:empty {
-  display: none;
-}
-@keyframes live-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-}
-.topbar-live:not(:empty)::before {
+.topbar-note::before {
   content: "";
   display: inline-block;
-  width: 7px;
-  height: 7px;
   margin-right: 6px;
+  vertical-align: 1px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: var(--ok);
-  vertical-align: 1px;
 }
-.topbar-live.is-fresh {
-  color: var(--ink-2);
+.topbar-note.is-working::before {
+  background: var(--accent);
+  animation: reading-pulse 1.6s var(--ease) infinite;
+}
+.topbar-progress {
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  transform: scaleX(var(--read, 0));
+  transform-origin: left;
+  transition: transform 600ms var(--ease);
+  opacity: 0.7;
 }
 
 /* Verification: marks, alerts, the checks view and the code panel */
@@ -4960,7 +4950,6 @@ code {
 .details-tab::before,
 .req-unknown .req-check,
 .tl-marker,
-.topbar-live:not(:empty)::before,
 .ask-node-type::before,
 .ask-tag::before,
 .home-source::before,
@@ -5592,7 +5581,9 @@ body.is-resizing {
   .topbar-search {
     min-width: 168px;
   }
+  /* Its width is set, not taken from its text: a note in its second line never moves the tabs. */
   .topbar-source {
+    flex: 0 1 200px;
     min-width: 96px;
   }
 }
@@ -5658,17 +5649,13 @@ body.is-resizing {
 
 /* A model reading the docs (decision 019) */
 
-.topbar-live.is-working::before {
-  background: var(--accent);
-  animation: reading-pulse 1.6s var(--ease) infinite;
-}
 @keyframes reading-pulse {
   50% {
     opacity: 0.35;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .topbar-live.is-working::before {
+  .topbar-note.is-working::before {
     animation: none;
   }
 }

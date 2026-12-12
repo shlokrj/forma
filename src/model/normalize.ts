@@ -89,6 +89,8 @@ export function cleanName(heading: string): string {
       .replace(/^\s*(\d+[.)]|[ivx]+[.)])\s+/i, "")
       // Step markers: "② Train", "❸ Deploy".
       .replace(/^\s*[\u2460-\u2473\u24F5-\u24FE\u2776-\u2793]\s*/, "")
+      // Emoji in front of a name: "📋 Team checklist" is "Team checklist".
+      .replace(/^\s*(?:\p{Extended_Pictographic}\uFE0F?\u200D?)+\s*/u, "")
       .replace(/[`*_]/g, "")
       .replace(/\s+/g, " ")
       .replace(/[:.\s]+$/, "")

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useNarrow } from "../narrow";
 import type { ScanPayload } from "../api";
 import type { View } from "../route";
@@ -26,6 +26,8 @@ interface Props {
   /** The note is about work still going on (a model reading the docs). */
   liveWorking?: boolean;
   liveTitle?: string | undefined;
+  /** How much of the docs a model has read, 0–1, while it reads. */
+  progress?: number | null;
 }
 
 export function sourceName(scan: ScanPayload): { name: string; detail: string } {
@@ -118,6 +120,7 @@ export function TopBar({
   liveNote,
   liveWorking = false,
   liveTitle,
+  progress = null,
 }: Props) {
   const searchRef = useRef<HTMLInputElement>(null);
   // On a phone the box is too narrow for "Find a task or note"; it says "Search".
@@ -211,8 +214,13 @@ export function TopBar({
             />
           </svg>
         </span>
-        <span className="topbar-stats">
-          {scan.source.type === "github" && scan.source.pinned ? (
+        <span className="topbar-stats" title={liveNote ? liveTitle : undefined}>
+          {liveNote ? (
+            // Notes take the place of the counts, so the bar never changes size for them.
+            <span className={liveWorking ? "topbar-note is-working" : "topbar-note"}>
+              {liveNote}
+            </span>
+          ) : scan.source.type === "github" && scan.source.pinned ? (
             // An old commit: say which, in place of the connection count, to keep the line short.
             <>
               commit {scan.source.commit?.slice(0, 7)}, {scan.docs.length}{" "}
@@ -347,13 +355,17 @@ export function TopBar({
           )}
         </form>
       )}
-      <span
-        className={liveWorking ? "topbar-live is-fresh is-working" : "topbar-live is-fresh"}
-        role="status"
-        title={liveNote ? liveTitle : undefined}
-      >
+      <span className="sr-only" role="status">
         {liveNote}
       </span>
+      {progress !== null && (
+        <span
+          className="topbar-progress"
+          style={{ "--read": progress } as CSSProperties}
+          title={liveTitle}
+          aria-hidden="true"
+        />
+      )}
       <button
         type="button"
         className="btn topbar-open"

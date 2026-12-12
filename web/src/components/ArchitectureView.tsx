@@ -101,6 +101,8 @@ export function ArchitectureView({
   const tourFocus = useMemo(() => (step && lights ? new Set(step.focus) : null), [step, lights]);
   const tourFlow = useMemo(() => (step && lights ? new Set(step.flow) : null), [step, lights]);
 
+  /** Parts on the map, not counting the headings drawn on it. */
+  const parts = layout.nodes.filter((n) => n.type !== "label").length;
   const inGraph = (id: string | null) => !!id && layout.nodes.some((n) => n.id === id);
   const selected = inGraph(route.entity) ? route.entity : null;
   const selectedEntity = selected ? ix.byId.get(selected) : undefined;
@@ -335,7 +337,7 @@ export function ArchitectureView({
       className={cx("canvas", layout.edges.length > DENSE && "is-dense")}
       aria-label="Architecture"
     >
-      {layout.nodes.length > 1 && modeSwitch}
+      {parts > 1 && modeSwitch}
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -374,7 +376,7 @@ export function ArchitectureView({
         </div>
       )}
 
-      {!step && !selectedEntity && tour.length > 1 && layout.nodes.length > 1 && (
+      {!step && !selectedEntity && tour.length > 1 && parts > 1 && (
         <button
           type="button"
           className="btn btn-ink tour-start"
