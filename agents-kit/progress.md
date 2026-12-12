@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- An architecture with one part on it offers no tour and no layers, which had nothing to show; Ask's starter "How does … work?" names the feature Forma is surest of, not the first section it found ("How does Jobs work?").
 - On a phone, Checks keeps code names whole ("ToolReport", not "ToolRepor / t") and puts the file under them, and the legends of both maps stop short of the zoom buttons instead of running under them.
 - Two false discrepancies are gone (found on Kgan3039/ai-market-sentiment-dashboard). A number with no unit is compared with a stated time only if its name holds one ("ten minutes" had been held against `test_size = 0.2`). Two records of different days ("observation-2026-08-23.md", "observation-2026-10-14.md") are not compared with each other, since each says what it saw then.
 - Notes about the project ("Reading the docs: 4 of 30", "Updated") hang in a small pill under the bar's right end instead of sitting in its row: the bar no longer squeezes the search box and the project's name each time a note comes or goes, and phones show the notes too.

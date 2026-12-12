@@ -335,7 +335,7 @@ export function ArchitectureView({
       className={cx("canvas", layout.edges.length > DENSE && "is-dense")}
       aria-label="Architecture"
     >
-      {modeSwitch}
+      {layout.nodes.length > 1 && modeSwitch}
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -374,7 +374,7 @@ export function ArchitectureView({
         </div>
       )}
 
-      {!step && !selectedEntity && tour.length > 1 && (
+      {!step && !selectedEntity && tour.length > 1 && layout.nodes.length > 1 && (
         <button
           type="button"
           className="btn btn-ink tour-start"

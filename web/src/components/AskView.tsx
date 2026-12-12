@@ -100,7 +100,10 @@ export function AskView({ scan, ix, route, navigate }: Props) {
   useEffect(() => {
     let live = true;
     // The reader answers broad questions too; lead with those, then the project's own names.
-    const feature = scan.model.entities.find((e) => e.type === "feature");
+    // The feature Forma is surest of, with a name that reads as a question.
+    const feature = scan.model.entities
+      .filter((e) => e.type === "feature" && e.confidence >= 0.6 && e.name.length <= 32)
+      .sort((a, b) => b.confidence - a.confidence)[0];
     const broad = [
       "What is this project about?",
       "What should I build next?",
