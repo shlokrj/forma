@@ -197,6 +197,21 @@ describe("opening a project from the app", () => {
     expect((await post({ text: "a b c" }, { origin: "https://evil.example" })).status).toBe(403);
   });
 
+  it("opens nothing once whoever asked has stopped", async () => {
+    const stop = new AbortController();
+    const asked = fetch(`${app.url}/api/open`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ input: medium }),
+      signal: stop.signal,
+    });
+    setTimeout(() => stop.abort(), 5);
+    await expect(asked).rejects.toThrow();
+    // Openings run one at a time: once this one has failed, the stopped one is over too.
+    expect((await open("/no/such/folder")).status).toBe(400);
+    expect((await fetch(`${app.url}/api/scan`)).status).toBe(404);
+  });
+
   it("starts without a project and says so", async () => {
     const res = await fetch(`${app.url}/api/scan`);
     expect(res.status).toBe(404);

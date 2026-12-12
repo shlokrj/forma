@@ -1,22 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { MAX_IDEA } from "../../../src/idea/types";
 import { fetchInfo, type ScanPayload } from "../api";
-import { draftName, loadDrafts, newDraft, saveDraft, signature } from "../ideaDraft";
+import { draftName, loadDrafts, newDraft, pickedFiles, saveDraft, signature } from "../ideaDraft";
 import { ideaHash } from "../route";
 import { useShaping } from "../shaping";
 import { cx, reduceMotion } from "./DocMapView";
 import { CloseScene } from "./CloseScene";
 import { FormScene } from "./FormScene";
-import { EXAMPLES } from "./IdeaPage";
-import { OpenForm, recentProjects, shortName } from "./OpenProject";
+import { enoughWords, EXAMPLES } from "./IdeaPage";
+import { OpenForm, recentProjects, SAMPLE, shortName } from "./OpenProject";
 import { Lines } from "./Lines";
 import { Showcase } from "./Showcase";
+import { StartBox, StartList, StartTry } from "./StartBox";
 import { Busy } from "./Busy";
 import { SiteBar, SiteFoot } from "./SiteBar";
 import { sourceName } from "./TopBar";
-
-/** Forma's own repo, for someone with nothing of their own to open yet. */
-const SAMPLE = "github.com/shlokrj/forma";
 
 type Door = "idea" | "project";
 const DOORS: { id: Door; label: string }[] = [
@@ -137,91 +135,55 @@ function useCurrent(scan: ScanPayload | null): string | null {
 function IdeaDoor() {
   const [text, setText] = useState("");
   const [ideas] = useState(() => loadDrafts().slice(0, 2));
-  const box = useRef<HTMLTextAreaElement>(null);
-  const enough = text.trim().split(/\s+/).length >= 3;
+  const field = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
   const { busy, error, run, stop } = useShaping();
   const start = async () => {
-    if (!enough) return;
     const form = await run(text, []);
     if (!form) return;
     const draft = { ...newDraft(text), form, shapedFrom: signature(text, []) };
     saveDraft(draft);
     location.hash = ideaHash(draft.id);
   };
-  if (busy)
-    return (
-      <Busy title="Giving your idea form" onStop={stop}>
-        <p className="idea-quote">{text}</p>
-      </Busy>
-    );
   return (
-    <>
-      <form
-        className="idea-box"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void start();
-        }}
-      >
-        <label htmlFor="front-idea" className="sr-only">
-          Your idea
-        </label>
-        <textarea
-          id="front-idea"
-          ref={box}
-          value={text}
-          maxLength={MAX_IDEA}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
-              e.preventDefault();
-              void start();
-            }
-          }}
-          placeholder="An app for… People can… It should never…"
-        />
-        <div className="idea-box-foot">
-          <button type="submit" className="btn btn-ink" disabled={!enough}>
-            Give it form
-          </button>
-        </div>
-      </form>
-      {error && (
-        <p className="open-error" role="alert">
-          {error}
-        </p>
-      )}
+    <StartBox
+      id="front-idea"
+      label="Your idea"
+      lines
+      value={text}
+      maxLength={MAX_IDEA}
+      onChange={setText}
+      onSubmit={() => void start()}
+      placeholder="An app for… People can… It should never…"
+      field={field}
+      hint="A sentence or two is enough."
+      error={error}
+      action="Give it form"
+      ready={enoughWords(text)}
+      busy={busy && <Busy title="Giving your idea form" note={text} onStop={stop} />}
+    >
       {ideas.length > 0 ? (
-        <div className="open-recent">
-          <h3>Your ideas</h3>
-          <ul>
-            {ideas.map((d) => (
-              <li key={d.id}>
-                <a className="open-recent-item front-idea" href={ideaHash(d.id)}>
-                  <span className="open-recent-name">{draftName(d)}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <StartList
+          title="Your ideas"
+          items={ideas.map((d) => ({
+            key: d.id,
+            name: draftName(d),
+            note: d.form
+              ? `${pickedFiles(d.form, d.choices).length} files to write`
+              : "Not started",
+            go: ideaHash(d.id),
+          }))}
+        />
       ) : (
-        <div className="idea-examples">
-          <span className="muted">Try one</span>
-          {EXAMPLES.map((e) => (
-            <button
-              key={e.label}
-              type="button"
-              className="idea-chip"
-              onClick={() => {
-                setText(e.text);
-                box.current?.focus();
-              }}
-            >
-              {e.label}
-            </button>
-          ))}
-        </div>
+        <StartTry
+          items={EXAMPLES.map((e) => ({
+            label: e.label,
+            go: () => {
+              setText(e.text);
+              field.current?.focus();
+            },
+          }))}
+        />
       )}
-    </>
+    </StartBox>
   );
 }

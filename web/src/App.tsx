@@ -120,6 +120,7 @@ export function App() {
       <IdeaPage
         key={visit}
         id={place.id}
+        show={place.tab}
         project={scan ? sourceName(scan).name : null}
         onOpened={onOpened}
       />

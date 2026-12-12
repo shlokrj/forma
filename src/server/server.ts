@@ -514,12 +514,19 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
 
   /** Opening runs one at a time; a failed open leaves the current project as it was. */
   let opening: Promise<unknown> = Promise.resolve();
-  const open = (next: string): Promise<ScanPayload> => {
+  /** Opens a project for everyone looking, unless whoever asked stopped before it was read. */
+  const open = (next: string, signal: AbortSignal): Promise<ScanPayload> => {
     const run = opening.then(async () => {
       await rescanning?.catch(() => {});
+      signal.throwIfAborted();
       const again = keptFor(current ? [current, ...kept] : kept, next);
       if (again) kept = kept.filter((k) => k !== again);
       const result = again ?? (await scan(next, scanOptions));
+      if (signal.aborted) {
+        // Read, but no longer wanted.
+        await retire(result);
+        signal.throwIfAborted();
+      }
       const previous = current === result ? null : current;
       input = next;
       current = result;
@@ -616,8 +623,10 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
             error: `Paths and links can be up to ${MAX_INPUT} characters.`,
           });
         }
+        const stop = new AbortController();
+        res.on("close", () => stop.abort());
         try {
-          return sendJson(res, 200, withReading(await open(next)));
+          return sendJson(res, 200, withReading(await open(next, stop.signal)));
         } catch (err) {
           return sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
         }

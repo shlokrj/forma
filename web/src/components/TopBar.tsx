@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { cx } from "./DocMapView";
 import { useNarrow } from "../narrow";
 import type { ScanPayload } from "../api";
 import type { View } from "../route";
 import type { MatchState } from "../search";
 import { Wordmark } from "./SiteBar";
+import { Tabs } from "./Tabs";
 
 interface Props {
   scan: ScanPayload;
@@ -168,29 +169,6 @@ export function TopBar({
   }, [hasSearch, onStep]);
 
   const { name, detail } = sourceName(scan);
-  // The current tab's pill slides from tab to tab.
-  const nav = useRef<HTMLElement>(null);
-  const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
-  useLayoutEffect(() => {
-    const measure = () => {
-      const el = nav.current?.querySelector<HTMLElement>('[aria-current="page"]');
-      setPill(el ? { x: el.offsetLeft, w: el.offsetWidth } : null);
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    if (nav.current) ro.observe(nav.current);
-    return () => ro.disconnect();
-  }, [view, featureCount, alertCount]);
-  // On a phone the tabs scroll sideways: keep the current one in sight.
-  useEffect(() => {
-    const bar = nav.current;
-    const el = bar?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!bar || !el || bar.scrollWidth <= bar.clientWidth) return;
-    const left = el.offsetLeft - 16;
-    const right = el.offsetLeft + el.offsetWidth + 16 - bar.clientWidth;
-    if (bar.scrollLeft > left) bar.scrollTo({ left, behavior: "smooth" });
-    else if (bar.scrollLeft < right) bar.scrollTo({ left: right, behavior: "smooth" });
-  }, [view]);
   const docEdges = scan.graph.edges.filter(
     (e) => scan.graph.nodes.find((n) => n.id === e.target)?.type === "doc",
   ).length;
@@ -244,39 +222,22 @@ export function TopBar({
           )}
         </span>
       </button>
-      <nav className="tabs" aria-label="Views" ref={nav}>
-        {pill && (
-          <span
-            className="tab-pill"
-            aria-hidden="true"
-            style={{ width: pill.w, transform: `translateX(${pill.x}px)` }}
-          />
-        )}
-        {TABS.map((t) => (
-          <button
-            key={t.view}
-            type="button"
-            className="tab"
-            aria-current={t.view === view ? "page" : undefined}
-            aria-keyshortcuts={String(TABS.indexOf(t) + 1)}
-            title={`${t.about} (${TABS.indexOf(t) + 1})`}
-            onClick={() => onView(t.view)}
-          >
-            {t.label}
-            {t.view === "features" && featureCount > 0 && (
-              <span className="tab-count">{featureCount}</span>
-            )}
-            {t.view === "checks" && alertCount > 0 && (
-              <span
-                className="tab-count is-alert"
-                aria-label={`${alertCount} ${alertCount === 1 ? "discrepancy" : "discrepancies"}`}
-              >
-                {alertCount}
-              </span>
-            )}
-          </button>
-        ))}
-      </nav>
+      <Tabs
+        label="Views"
+        current={view}
+        onPick={onView}
+        tabs={TABS.map((t, i) => ({
+          id: t.view,
+          label: t.label,
+          about: t.about,
+          ...(t.view === "features" && { count: featureCount }),
+          ...(t.view === "checks" && {
+            count: alertCount,
+            alert: `${alertCount} ${alertCount === 1 ? "discrepancy" : "discrepancies"}`,
+          }),
+          digit: i + 1,
+        }))}
+      />
       {!hasSearch ? (
         <span className="topbar-search" aria-hidden="true" />
       ) : (

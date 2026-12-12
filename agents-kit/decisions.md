@@ -229,3 +229,11 @@ Template:
 - context: The first scroll-told home page pinned the window three times: pages becoming a map, six pictures dealt like cards, and the mark assembling. The owner liked the idea but found it too much in places. Render's page, which they pointed to, pins nothing but its bar: sections stand still and only small things in them move.
 - decision: Scrolling drives the one thing worth explaining that way, loose pages becoming a map, in fewer turns and less distance. What Forma does is a still grid of pictures that can be skimmed, and the ending is one small landing. Waiting happens where it was started, inside the box, not on a page of its own.
 - consequences: The page is about half as long and reads at a glance. A new capability is one more panel, not one more scene.
+
+## 024: an idea is laid out like a project
+
+- date: 2026-12-12
+- status: accepted
+- context: The idea page was one long column: parts, features, every open question and every file, with the prompt beside it. The owner found it hard to look at and unlike the project's pages, and the two halves of the home page's box looked like two products.
+- decision: An idea has tabs in the bar like a project (Overview, Questions, Files), the same header card, rows and dotted map, and its questions come one at a time, stepped through like a tour. The prompt stays beside every tab. Writing an idea and opening a project are one component with one layout, in every state.
+- consequences: Each tab fits about one screen. Questions are a click away instead of on the way down, so the overview's main button leads to them and their count is in the tab. A change to the start card or the tabs changes both places at once.

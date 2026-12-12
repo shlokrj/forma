@@ -1,8 +1,8 @@
 import dagre from "@dagrejs/dagre";
 import type { IdeaPart } from "./api";
 
-export const PART_W = 140;
-export const PART_H = 68;
+export const PART_W = 152;
+export const PART_H = 64;
 /** Room around the drawing, for what a hovered card casts. */
 const MARGIN = 8;
 

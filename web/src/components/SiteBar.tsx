@@ -20,7 +20,15 @@ export function Wordmark({ current = false }: { current?: boolean }) {
 }
 
 /** The bar on pages that are not about an open project. `crumb` says where this one is. */
-export function SiteBar({ crumb, children }: { crumb?: string; children?: ReactNode }) {
+export function SiteBar({
+  crumb,
+  tabs,
+  children,
+}: {
+  crumb?: string;
+  tabs?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
     <header className="site-bar glass">
       <Wordmark current={crumb === undefined} />
@@ -32,6 +40,7 @@ export function SiteBar({ crumb, children }: { crumb?: string; children?: ReactN
           <span className="site-crumb">{crumb}</span>
         </>
       )}
+      {tabs}
       <span className="site-bar-end">{children}</span>
     </header>
   );

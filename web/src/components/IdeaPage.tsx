@@ -1,12 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { buildPrompt } from "../../../src/idea/brief";
 import { applyEdits, hasEdits, keyed, NO_EDITS } from "../../../src/idea/edits";
-import { MAX_ANSWER, MAX_IDEA } from "../../../src/idea/types";
+import { MAX_IDEA } from "../../../src/idea/types";
 import {
   fetchAgentStatus,
   fetchInfo,
   type AgentStatus,
-  type IdeaFile,
   type IdeaForm,
   type ScanPayload,
 } from "../api";
@@ -25,18 +24,24 @@ import {
   withAnswer,
   type IdeaDraft,
 } from "../ideaDraft";
-import { KIND_SWATCH, swatchFill } from "../kinds";
-import { HOME_HASH, IDEA_HASH, ideaHash } from "../route";
+import { swatchVars } from "../kinds";
+import { useMedia } from "../narrow";
+import { HOME_HASH, IDEA_HASH, ideaHash, type IdeaTab } from "../route";
 import { useShaping } from "../shaping";
 import { withTransition } from "../transition";
 import { promptChange } from "../promptDiff";
 import { cx, reduceMotion } from "./DocMapView";
 import { EditIdea, type Editing } from "./EditIdea";
+import { IdeaFiles } from "./IdeaFiles";
 import { IdeaMap } from "./IdeaMap";
+import { IdeaQuestions } from "./IdeaQuestions";
 import { Lines } from "./Lines";
 import { Busy } from "./Busy";
 import { OpenDialog } from "./OpenProject";
+import { isTyping } from "./Shortcuts";
 import { SiteBar, SiteFoot } from "./SiteBar";
+import { StartBox, StartTry } from "./StartBox";
+import { Tabs, type TabItem } from "./Tabs";
 
 export const EXAMPLES: { label: string; text: string }[] = [
   {
@@ -53,14 +58,22 @@ export const EXAMPLES: { label: string; text: string }[] = [
   },
 ];
 
+/** Enough to go on. */
+export const enoughWords = (text: string) => text.trim().split(/\s+/).length >= 3;
+
+/** Narrower than this the prompt has no room beside the rest, and is a tab of its own. */
+const BESIDE = "(min-width: 1101px)";
+
 /** An idea given form: what it is made of, what is open, and a prompt that gets its docs written. */
 export function IdeaPage({
   id,
+  show,
   project,
   onOpened,
 }: {
   /** One begun before; a new one without it. */
   id: string | null;
+  show: IdeaTab;
   /** The project that is open behind this page, if one is. */
   project: string | null;
   onOpened: (scan: ScanPayload) => void;
@@ -72,12 +85,22 @@ export function IdeaPage({
   const { busy, error, run, stop, clear } = useShaping();
   const [opening, setOpening] = useState(false);
   const page = useRef<HTMLDivElement>(null);
+  const beside = useMedia(BESIDE);
+  const [picked, setPicked] = useState(show);
+  const tab = beside && picked === "prompt" ? "overview" : picked;
 
   // The address names the idea once there is one, so a reload or a link from home finds it again.
   useEffect(() => {
     saveDraft(draft);
-    history.replaceState(null, "", draft.text.trim() ? ideaHash(draft.id) : IDEA_HASH);
-  }, [draft]);
+    history.replaceState(null, "", draft.text.trim() ? ideaHash(draft.id, picked) : IDEA_HASH);
+  }, [draft, picked]);
+
+  /** Each tab is a step back for the browser, as a project's views are. */
+  const go = useCallback((to: IdeaTab) => {
+    history.pushState(null, "", location.hash);
+    setPicked(to);
+    page.current?.scrollTo(0, 0);
+  }, []);
 
   const change = (next: Partial<IdeaDraft>) => setDraft((d) => ({ ...d, ...next }));
 
@@ -94,9 +117,55 @@ export function IdeaPage({
   };
 
   const { form } = draft;
+  const shaped = form && !writing ? form : null;
+  const tabs = useMemo((): TabItem<IdeaTab>[] => {
+    if (!shaped) return [];
+    const open = questionsToShow(shaped, draft.answers).filter(
+      (q) => !answerTo(draft.answers, q.ask).trim(),
+    ).length;
+    return [
+      { id: "overview", label: "Overview", about: "What it is, its parts and what it does" },
+      { id: "questions", label: "Questions", about: "What is still open", count: open },
+      {
+        id: "files",
+        label: "Files",
+        about: "The docs your agent will write",
+        count: pickedFiles(shaped, draft.choices).length,
+      },
+      ...(beside
+        ? []
+        : [{ id: "prompt" as const, label: "Prompt", about: "What to give your agent" }]),
+    ].map((t, i) => ({ ...t, digit: i + 1 })) as TabItem<IdeaTab>[];
+  }, [shaped, draft.answers, draft.choices, beside]);
+
+  // The number keys open the tabs, as they do in a project.
+  useEffect(() => {
+    if (!tabs.length) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (document.querySelector("dialog[open]")) return;
+      const to = tabs.find((t) => String(t.digit) === e.key);
+      if (to && to.id !== tab) go(to.id);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [tabs, tab, go]);
+
   return (
     <div className="site idea" ref={page}>
-      <SiteBar crumb={form ? draftName(draft) : "New idea"}>
+      <SiteBar
+        crumb={form ? draftName(draft) : "New idea"}
+        tabs={
+          tabs.length > 0 && (
+            <Tabs
+              label="This idea"
+              tabs={tabs}
+              current={tab}
+              onPick={(to) => to !== tab && go(to)}
+            />
+          )
+        }
+      >
         {project && (
           <a className="btn site-back" href="#/overview">
             <span>Back to {project}</span>
@@ -138,6 +207,9 @@ export function IdeaPage({
         <Shaped
           draft={draft}
           form={form}
+          tab={tab}
+          beside={beside}
+          onTab={go}
           change={change}
           error={error}
           busy={busy}
@@ -186,14 +258,13 @@ function WriteIdea({
   busy: boolean;
   onStop: () => void;
 }) {
-  const box = useRef<HTMLTextAreaElement>(null);
+  const field = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
   useEffect(() => {
-    const el = box.current;
+    const el = field.current;
     el?.focus();
     el?.setSelectionRange(el.value.length, el.value.length);
   }, []);
   const [deleting, setDeleting] = useState(false);
-  const enough = text.trim().split(/\s+/).length >= 3;
   const left = MAX_IDEA - text.length;
   return (
     <main className="idea-write">
@@ -203,91 +274,62 @@ function WriteIdea({
           of={[
             "Say it however it comes out.",
             "Forma shows what it's made of and what's still open.",
-            "Then one prompt has your coding agent write the docs.",
           ]}
         />
       </p>
-      {busy ? (
-        <div className="idea-box is-busy">
-          <Busy title="Giving your idea form" onStop={onStop}>
-            <p className="idea-quote">{text}</p>
-          </Busy>
-        </div>
-      ) : (
-        <form
-          className="idea-box"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (enough) onSubmit();
-          }}
-        >
-          <label htmlFor="idea-text" className="sr-only">
-            Your idea
-          </label>
-          <textarea
-            id="idea-text"
-            ref={box}
-            value={text}
-            maxLength={MAX_IDEA}
-            onChange={(e) => onText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && enough) {
-                e.preventDefault();
-                onSubmit();
-              }
-            }}
-            placeholder="An app for… People can… It should never…"
-          />
-          <div className="idea-box-foot">
-            <span className="muted">
-              {left < 500 ? `${left.toLocaleString()} characters left` : ""}
-            </span>
-            {onCancel && (
-              <button type="button" className="btn" onClick={onCancel}>
-                Keep it as it was
-              </button>
-            )}
-            <button type="submit" className="btn btn-ink" disabled={!enough}>
-              Give it form
+      <StartBox
+        id="idea-text"
+        label="Your idea"
+        lines
+        value={text}
+        maxLength={MAX_IDEA}
+        onChange={onText}
+        onSubmit={onSubmit}
+        placeholder="An app for… People can… It should never…"
+        field={field}
+        hint={
+          left < 500
+            ? `${left.toLocaleString()} characters left`
+            : onCancel
+              ? "Your changes and answers are kept."
+              : "A sentence or two is enough."
+        }
+        error={error}
+        action="Give it form"
+        ready={enoughWords(text)}
+        extra={
+          onCancel && (
+            <button type="button" className="btn" onClick={onCancel}>
+              Cancel
             </button>
-          </div>
-        </form>
-      )}
-      {error && (
-        <p className="open-error" role="alert">
-          {error}
-        </p>
-      )}
-      <ReaderNote />
-      {onDelete ? (
-        <p className="idea-examples">
-          <button
-            type="button"
-            className="link-btn"
-            onClick={() => (deleting ? onDelete() : setDeleting(true))}
-            onBlur={() => setDeleting(false)}
-          >
-            {deleting ? "Delete it for good" : "Delete this idea"}
-          </button>
-        </p>
-      ) : (
-        <div className="idea-examples">
-          <span className="muted">Try one</span>
-          {EXAMPLES.map((e) => (
+          )
+        }
+        busy={busy && <Busy title="Giving your idea form" note={text} onStop={onStop} />}
+      >
+        {onDelete ? (
+          <p className="start-try">
             <button
-              key={e.label}
               type="button"
-              className="idea-chip"
-              onClick={() => {
-                onText(e.text);
-                box.current?.focus();
-              }}
+              className="link-btn"
+              onClick={() => (deleting ? onDelete() : setDeleting(true))}
+              onBlur={() => setDeleting(false)}
             >
-              {e.label}
+              {deleting ? "Delete it for good" : "Delete this idea"}
             </button>
-          ))}
-        </div>
-      )}
+          </p>
+        ) : (
+          <StartTry
+            items={EXAMPLES.map((e) => ({
+              label: e.label,
+              go: () => {
+                onText(e.text);
+                field.current?.focus();
+              },
+            }))}
+          />
+        )}
+      </StartBox>
+      <ReaderNote />
     </main>
   );
 }
@@ -339,6 +381,9 @@ function ReaderNote() {
 function Shaped({
   draft,
   form: read,
+  tab,
+  beside,
+  onTab,
   change,
   error,
   busy,
@@ -350,6 +395,10 @@ function Shaped({
   draft: IdeaDraft;
   /** As Forma read it; what is shown has the user's own changes on it. */
   form: IdeaForm;
+  tab: IdeaTab;
+  /** Whether the prompt stands beside every tab. */
+  beside: boolean;
+  onTab: (tab: IdeaTab) => void;
   change: (next: Partial<IdeaDraft>) => void;
   error: string | null;
   busy: boolean;
@@ -368,108 +417,144 @@ function Shaped({
     [text, form, picked, answers],
   );
   const [questions, setQuestions] = useState(() => questionsToShow(form, answers));
+  const [round, setRound] = useState(0);
   // Set when the idea is shaped, not as someone types: the list holds still under them.
   const seen = useRef(read);
   if (seen.current !== read) {
     seen.current = read;
     setQuestions(questionsToShow(read, answers));
+    setRound(round + 1);
   }
   const open = questions.filter((q) => !answerTo(answers, q.ask).trim()).length;
   const changed = signature(text, answers) !== shapedFrom;
   const count = `${picked.length} ${picked.length === 1 ? "file" : "files"}`;
+  const rename = form.name ? "Rename it" : "Name it";
 
   return (
     <main className="idea-shaped">
-      <div className="idea-main">
-        <section className="idea-head">
-          <h1>{form.name ?? "Your idea, so far"}</h1>
-          <p className="idea-lede">{form.summary}</p>
-          <p className="idea-by">
-            <span>
+      {tab === "overview" && (
+        <div key="overview" className="idea-main">
+          <header className="ws-head" style={swatchVars("lemon")}>
+            <span className="ws-tab">idea</span>
+            <div className="ws-titlerow">
+              <h1>{form.name ?? "Your idea, so far"}</h1>
+            </div>
+            <p className="idea-summary">{form.summary}</p>
+            <dl className="ws-stats">
+              <div>
+                <dt>Parts</dt>
+                <dd>{form.parts.length}</dd>
+              </div>
+              <div>
+                <dt>Features</dt>
+                <dd>{form.features.length}</dd>
+              </div>
+              <div>
+                <dt>Questions answered</dt>
+                <dd>
+                  {questions.length - open} of {questions.length}
+                </dd>
+              </div>
+              <div>
+                <dt>Files to write</dt>
+                <dd>{picked.length}</dd>
+              </div>
+            </dl>
+            <div className="idea-acts">
+              <button
+                type="button"
+                className="btn btn-ink"
+                onClick={() => onTab(open ? "questions" : "files")}
+              >
+                {open
+                  ? `Answer ${open} ${open === 1 ? "question" : "questions"}`
+                  : "Pick the files"}
+              </button>
+              <button type="button" className="btn" onClick={onEdit}>
+                Edit the idea
+              </button>
+              <button type="button" className="btn" onClick={() => setEditing({ kind: "name" })}>
+                {rename}
+              </button>
+              {hasEdits(edits) && (
+                <button
+                  type="button"
+                  className="link-btn"
+                  onClick={() => change({ edits: NO_EDITS })}
+                >
+                  Undo your changes
+                </button>
+              )}
+            </div>
+            <p className="ws-meta">
               {form.by
                 ? `Read by ${form.by.provider} (${form.by.model}).`
                 : `Read by Forma's own rules, which go only by the words you used.${
                     form.note ? ` ${form.note}` : ""
                   }`}
-            </span>
-          </p>
-          {/* A line of its own, so one more on it moves nothing. */}
-          <p className="idea-by idea-acts">
-            <button type="button" className="link-btn" onClick={onEdit}>
-              Edit the idea
-            </button>
-            <button type="button" className="link-btn" onClick={() => setEditing({ kind: "name" })}>
-              {form.name ? "Rename it" : "Name it"}
-            </button>
-            {hasEdits(edits) && (
+            </p>
+          </header>
+
+          <section className="ws-section">
+            <div className="idea-section-head">
+              <h2>What it's made of</h2>
               <button
                 type="button"
-                className="link-btn"
-                onClick={() => change({ edits: NO_EDITS })}
+                className="btn"
+                onClick={() => setEditing({ kind: "part", key: null })}
               >
-                Undo your changes
+                Add a part
               </button>
+            </div>
+            <IdeaMap
+              parts={form.parts}
+              onChange={(name) => {
+                const part = keyed(read.parts, edits.parts).find((p) => p.item.name === name);
+                if (part) setEditing({ kind: "part", key: part.key });
+              }}
+            />
+          </section>
+
+          <section className="ws-section">
+            <div className="idea-section-head">
+              <h2>What it does</h2>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setEditing({ kind: "feature", key: null })}
+              >
+                Add a feature
+              </button>
+            </div>
+            {form.features.length > 0 ? (
+              <ul className="req-list">
+                {keyed(read.features, edits.features).map(({ key, item }) => (
+                  <li key={key} className="idea-row">
+                    <strong>{item.name}</strong>
+                    <span>{item.what}</span>
+                    <button
+                      type="button"
+                      className="link-btn"
+                      aria-label={`Change ${item.name}`}
+                      onClick={() => setEditing({ kind: "feature", key })}
+                    >
+                      Change
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted">Nothing yet. Add what people should be able to do with it.</p>
             )}
-          </p>
-        </section>
+          </section>
+        </div>
+      )}
 
-        <section>
-          <div className="idea-section-head">
-            <h2>What it's made of</h2>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setEditing({ kind: "part", key: null })}
-            >
-              Add a part
-            </button>
-          </div>
-          <IdeaMap
-            parts={form.parts}
-            onChange={(name) => {
-              const part = keyed(read.parts, edits.parts).find((p) => p.item.name === name);
-              if (part) setEditing({ kind: "part", key: part.key });
-            }}
-          />
-        </section>
-
-        <section>
-          <div className="idea-section-head">
-            <h2>What it does</h2>
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setEditing({ kind: "feature", key: null })}
-            >
-              Add a feature
-            </button>
-          </div>
-          {form.features.length > 0 ? (
-            <ul className="idea-features">
-              {keyed(read.features, edits.features).map(({ key, item }) => (
-                <li key={key}>
-                  <strong>{item.name}</strong>
-                  {item.what && <span>{item.what}</span>}
-                  <button
-                    type="button"
-                    className="link-btn"
-                    aria-label={`Change ${item.name}`}
-                    onClick={() => setEditing({ kind: "feature", key })}
-                  >
-                    Change
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="idea-note">Nothing yet. Add what people should be able to do with it.</p>
-          )}
-        </section>
-
-        {questions.length > 0 && (
-          <section>
-            <h2>What's still open</h2>
-            <p className="idea-note">
+      {tab === "questions" && (
+        <div key="questions" className="idea-main">
+          <header className="checks-head">
+            <h1>What's still open</h1>
+            <p>
               <Lines
                 of={[
                   "Answer what you can.",
@@ -477,94 +562,104 @@ function Shaped({
                 ]}
               />
             </p>
-            <ol className="idea-questions">
-              {questions.map((q) => (
-                <Question
-                  key={q.ask}
-                  {...q}
-                  answer={answerTo(answers, q.ask)}
-                  onAnswer={(a) => change({ answers: withAnswer(answers, q.ask, a) })}
-                />
-              ))}
-            </ol>
-            <div className="idea-again">
-              <button
-                type="button"
-                className="btn idea-update"
-                disabled={!changed && !busy}
-                onClick={busy ? onStop : onShape}
-              >
-                {busy ? "Stop" : "Update the idea"}
-              </button>
-              <span className="muted" role="status">
-                {busy
-                  ? "Giving your idea form again, with your answers."
-                  : changed
-                    ? "Draws the parts and files again with your answers. The prompt already has them."
-                    : "Your answers go into the prompt as you give them."}
-              </span>
-            </div>
-            {error && (
-              <p className="open-error" role="alert">
-                {error}
-              </p>
-            )}
-          </section>
-        )}
-
-        <section>
-          <h2>The files to write</h2>
-          <p className="idea-note">
-            <Lines
-              of={[
-                "The ones worth having for this idea are ticked.",
-                "Fewer files that stay true are better than many that don't.",
-              ]}
-            />
-          </p>
-          <ul className="idea-files">
-            {form.files.map((f) => (
-              <FileRow
-                key={f.path}
-                file={f}
-                picked={picked.includes(f.path)}
-                onPick={(on) => change({ choices: { ...choices, [f.path]: on } })}
+          </header>
+          {questions.length > 0 ? (
+            <>
+              <IdeaQuestions
+                key={round}
+                questions={questions}
+                answers={answers}
+                onAnswer={(ask, a) => change({ answers: withAnswer(answers, ask, a) })}
+                onDone={() => onTab("files")}
               />
-            ))}
-          </ul>
-        </section>
-      </div>
+              <div className="idea-again">
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={!changed && !busy}
+                  onClick={busy ? onStop : onShape}
+                >
+                  {busy ? "Stop" : "Update the idea"}
+                </button>
+                {error ? (
+                  <span className="start-hint is-error" role="alert">
+                    {error}
+                  </span>
+                ) : (
+                  <span className="muted" role="status">
+                    {busy
+                      ? "Giving your idea form again, with your answers."
+                      : changed
+                        ? "Draws the parts and files again with your answers. The prompt already has them."
+                        : "Your answers go into the prompt as you give them."}
+                  </span>
+                )}
+              </div>
+            </>
+          ) : (
+            <p className="muted">Nothing. Your agent has what it needs to start.</p>
+          )}
+        </div>
+      )}
 
-      <aside className="idea-prompt" aria-labelledby="idea-prompt-title">
-        <header>
-          <div>
-            <h2 id="idea-prompt-title">Prompt for your agent</h2>
+      {tab === "files" && (
+        <div key="files" className="idea-main">
+          <header className="checks-head">
+            <h1>The files to write</h1>
             <p>
-              {picked.length ? `Writes ${count}` : "Pick a file to write"}
-              {picked.length > 0 && open > 0 && `, asks ${open} first`}
+              <Lines
+                of={[
+                  "Tick the docs you want your agent to write.",
+                  "A few that stay true are better than many that don't.",
+                ]}
+              />
             </p>
-          </div>
-          <CopyButton text={prompt} disabled={!picked.length} />
-        </header>
-        <PromptText text={picked.length ? prompt : ""} />
-        <footer>
-          <p>
-            Paste it into Claude Code, Cursor or any coding agent, in an empty folder.{" "}
-            {hosted
-              ? "Once the files are there, push them to GitHub and open the repo here to see your project."
-              : "Once the files are there, open the folder here to see your project."}
-          </p>
-          <button type="button" className="link-btn" onClick={onOpen}>
-            {hosted ? "Open the repo" : "Open the folder"}
-          </button>
-        </footer>
-      </aside>
+          </header>
+          <IdeaFiles
+            files={form.files}
+            picked={picked}
+            onPick={(path, on) => change({ choices: { ...choices, [path]: on } })}
+          />
+        </div>
+      )}
 
-      {/* On a phone the prompt is far down the page; copying it never is. */}
-      <div className="idea-copybar glass">
-        <span>{picked.length ? `Prompt for ${count}` : "Pick a file to write"}</span>
-        <CopyButton text={prompt} disabled={!picked.length} />
-      </div>
+      {(beside || tab === "prompt") && (
+        <aside className="idea-prompt" aria-labelledby="idea-prompt-title">
+          <header>
+            <div>
+              <h2 id="idea-prompt-title">Prompt for your agent</h2>
+              <p>
+                {picked.length ? `Writes ${count}` : "Pick a file to write"}
+                {picked.length > 0 && open > 0 && `, asks ${open} first`}
+              </p>
+            </div>
+            <CopyButton text={prompt} disabled={!picked.length} />
+          </header>
+          <PromptText text={picked.length ? prompt : ""} />
+          <footer>
+            <p>
+              {" "}
+              <Lines
+                of={[
+                  "Paste it into your coding agent, in an empty folder.",
+                  hosted ? "Then push the files to GitHub." : "Then see the project it wrote.",
+                ]}
+              />
+            </p>
+            <button type="button" className="btn" onClick={onOpen}>
+              {hosted ? "Open the repo" : "Open the folder"}
+            </button>
+          </footer>
+        </aside>
+      )}
+
+      {/* Without room for the prompt beside the rest, copying it is still always in reach. */}
+      {!beside && tab !== "prompt" && (
+        <div className="idea-copybar glass">
+          <span>{picked.length ? `Prompt for ${count}` : "Pick a file to write"}</span>
+          <CopyButton text={prompt} disabled={!picked.length} />
+        </div>
+      )}
       <EditIdea
         editing={editing}
         form={read}
@@ -608,84 +703,6 @@ function PromptText({ text }: { text: string }) {
         </span>
       ))}
     </pre>
-  );
-}
-
-function Question({
-  ask,
-  why,
-  options,
-  answer,
-  onAnswer,
-}: {
-  ask: string;
-  why: string;
-  options: string[];
-  answer: string;
-  onAnswer: (answer: string) => void;
-}) {
-  const id = useId();
-  return (
-    <li className={cx("idea-question", answer.trim() && "is-answered")}>
-      <label htmlFor={id}>{ask}</label>
-      {why && <p>{why}</p>}
-      <div className="idea-answer">
-        {options.map((o) => (
-          <button
-            key={o}
-            type="button"
-            className="idea-chip"
-            aria-pressed={answer === o}
-            onClick={() => onAnswer(answer === o ? "" : o)}
-          >
-            {o}
-          </button>
-        ))}
-        <input
-          id={id}
-          value={options.includes(answer) ? "" : answer}
-          maxLength={MAX_ANSWER}
-          onChange={(e) => onAnswer(e.target.value)}
-          placeholder={options.length ? "Or say it yourself" : "Your answer"}
-          autoComplete="off"
-        />
-      </div>
-    </li>
-  );
-}
-
-function FileRow({
-  file,
-  picked,
-  onPick,
-}: {
-  file: IdeaFile;
-  picked: boolean;
-  onPick: (on: boolean) => void;
-}) {
-  return (
-    <li className={cx("idea-file", picked && "is-picked")}>
-      <label>
-        <input type="checkbox" checked={picked} onChange={(e) => onPick(e.target.checked)} />
-        <span className="idea-file-path">
-          <span
-            className="idea-file-dot"
-            style={{ background: swatchFill(KIND_SWATCH[file.kind]) }}
-            aria-hidden="true"
-          />
-          {file.path}
-        </span>
-        <span className="idea-file-why">{file.why}</span>
-      </label>
-      <details>
-        <summary>What it should cover</summary>
-        <ul>
-          {file.covers.map((c) => (
-            <li key={c}>{c}</li>
-          ))}
-        </ul>
-      </details>
-    </li>
   );
 }
 

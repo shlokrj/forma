@@ -51,11 +51,17 @@ export const EMPTY_ROUTE: Route = {
 };
 
 export const HOME_HASH = "#/";
+/** What an idea's page shows, beside its prompt; `prompt` is a tab only where there is no room. */
+export const IDEA_TABS = ["overview", "questions", "files", "prompt"] as const;
+export type IdeaTab = (typeof IDEA_TABS)[number];
+
 /** A new idea. `ideaHash(id)` is one begun before. */
 export const IDEA_HASH = "#/idea";
-export const ideaHash = (id: string) => `${IDEA_HASH}?id=${encodeURIComponent(id)}`;
+export const ideaHash = (id: string, tab: IdeaTab = "overview") =>
+  `${IDEA_HASH}?id=${encodeURIComponent(id)}${tab === "overview" ? "" : `&show=${tab}`}`;
 
-export type Place = { at: "home" } | { at: "idea"; id: string | null } | { at: "project" };
+export type Place =
+  { at: "home" } | { at: "idea"; id: string | null; tab: IdeaTab } | { at: "project" };
 
 /** Which of the three places a hash is in; null when it names none, as on a first visit. */
 export function placeOf(hash: string): Place | null {
@@ -64,7 +70,9 @@ export function placeOf(hash: string): Place | null {
   const idea = hash.match(/^#\/idea(?:\?(.*))?$/);
   if (idea) {
     const params = new URLSearchParams(idea[1] ?? "");
-    return { at: "idea", id: params.get("id") };
+    const show = params.get("show");
+    const tab = IDEA_TABS.find((t) => t === show) ?? "overview";
+    return { at: "idea", id: params.get("id"), tab };
   }
   return { at: "project" };
 }

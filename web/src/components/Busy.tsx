@@ -1,37 +1,42 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { LogoMark } from "./Logo";
 
-/** What is being worked on, in the place it was asked for. */
+/**
+ * What is being worked on, in the card it was asked for in. One shape for an idea and a project:
+ * what, one line about it, and Stop where the button that began it was.
+ */
 export function Busy({
   title,
-  children,
+  note,
   slow,
   onStop,
 }: {
   title: string;
-  children: ReactNode;
+  note: string;
   /** Said once it has taken a while: why it is not stuck. */
   slow?: string;
-  onStop?: () => void;
+  onStop: () => void;
 }) {
   return (
-    <div className="open-busy" role="status">
-      <span className="open-busy-mark" aria-hidden="true">
-        <LogoMark size={56} />
-      </span>
-      <p className="open-busy-title">{title}</p>
-      <div className="open-busy-note">{children}</div>
-      {onStop ? (
-        <div className="open-busy-foot">
-          <button type="button" className="btn" onClick={onStop}>
-            Stop
-          </button>
-          <Elapsed slow={slow} />
+    <>
+      <div className="busy" role="status">
+        <span className="busy-mark" aria-hidden="true">
+          <LogoMark size={44} />
+        </span>
+        <div className="busy-words">
+          <p className="busy-title" title={title}>
+            {title}
+          </p>
+          <p className="busy-note">{note}</p>
         </div>
-      ) : (
+      </div>
+      <div className="start-foot">
         <Elapsed slow={slow} />
-      )}
-    </div>
+        <button type="button" className="btn" onClick={onStop}>
+          Stop
+        </button>
+      </div>
+    </>
   );
 }
 
@@ -43,9 +48,8 @@ function Elapsed({ slow }: { slow: string | undefined }) {
     const t = window.setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000);
     return () => window.clearInterval(t);
   }, []);
-  // The line is always there, empty at first, so nothing moves when the time comes up.
   return (
-    <p className="open-busy-elapsed">
+    <p className="start-hint busy-elapsed">
       {seconds >= 3 && (
         <span>
           {seconds} seconds so far.

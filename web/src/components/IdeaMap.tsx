@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { IdeaPart } from "../api";
 import { layoutParts, PART_H, PART_W } from "../ideaLayout";
+import { ENTITY_SWATCH, SWATCHES } from "../kinds";
 import { useNarrow } from "../narrow";
 import { cx } from "./DocMapView";
 
@@ -26,12 +27,14 @@ export function IdeaMap({
   // Cards scaled down to a phone's width can't be read; the same facts as a list can.
   if (narrow) {
     return (
-      <ul className="idea-parts">
+      <ul className="req-list">
         {parts.map((p) => (
-          <li key={p.name}>
+          <li key={p.name} className="idea-row">
             <strong>{p.name}</strong>
-            <span>{p.what}</span>
-            {p.uses.length > 0 && <span className="muted">Uses {listing(p.uses)}</span>}
+            <span>
+              {p.what}
+              {p.uses.length > 0 && <span className="muted"> Uses {listing(p.uses)}.</span>}
+            </span>
             <button
               type="button"
               className="link-btn"
@@ -73,6 +76,10 @@ export function IdeaMap({
           >
             <path d="M0,0.5 L7.5,4 L0,7.5 z" fill="rgba(23,23,26,0.5)" />
           </marker>
+          <radialGradient id="idea-part-dot" cx="0.28" cy="0.22" r="1">
+            <stop offset="0" stopColor={SWATCHES[ENTITY_SWATCH.component][0]} />
+            <stop offset="1" stopColor={SWATCHES[ENTITY_SWATCH.component][1]} />
+          </radialGradient>
         </defs>
         {arrows.map((a) => (
           <path
@@ -112,8 +119,9 @@ export function IdeaMap({
           >
             <g className="idea-part-card">
               <rect width={PART_W} height={PART_H} rx={14} />
+              <circle cx={19} cy={PART_H / 2} r={5} style={{ fill: "url(#idea-part-dot)" }} />
               {lines.map((line, i) => (
-                <text key={i} x={14} y={PART_H / 2 + 5 + (i - (lines.length - 1) / 2) * 17}>
+                <text key={i} x={33} y={PART_H / 2 + 5 + (i - (lines.length - 1) / 2) * 17}>
                   {line}
                 </text>
               ))}

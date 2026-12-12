@@ -49,8 +49,10 @@ describe("route", () => {
   it("tells Forma's home, an idea and the open project apart", () => {
     expect(placeOf("")).toBeNull();
     expect(placeOf("#/")).toEqual({ at: "home" });
-    expect(placeOf("#/idea")).toEqual({ at: "idea", id: null });
-    expect(placeOf(ideaHash("a1"))).toEqual({ at: "idea", id: "a1" });
+    expect(placeOf("#/idea")).toEqual({ at: "idea", id: null, tab: "overview" });
+    expect(placeOf(ideaHash("a1"))).toEqual({ at: "idea", id: "a1", tab: "overview" });
+    expect(placeOf(ideaHash("a1", "files"))).toEqual({ at: "idea", id: "a1", tab: "files" });
+    expect(placeOf("#/idea?id=a1&show=nope")).toEqual({ at: "idea", id: "a1", tab: "overview" });
     for (const h of ["#/overview", "#/home", "#/docs?doc=a.md", "#doc=a.md"])
       expect(placeOf(h)).toEqual({ at: "project" });
   });

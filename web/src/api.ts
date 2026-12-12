@@ -100,11 +100,12 @@ export const pickFolder = () =>
     headers: { "content-type": "application/json" },
     body: "{}",
   });
-export const openProject = (input: string) =>
+export const openProject = (input: string, signal?: AbortSignal) =>
   request<ScanPayload>("/api/open", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ input }),
+    ...(signal && { signal }),
   });
 
 /** Whether a language model is connected, and which. */

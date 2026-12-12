@@ -2,7 +2,7 @@ import { useLinger } from "./Presence";
 import { useEffect, useRef, useState } from "react";
 import { fetchInfo, openProject, pickFolder, type ScanPayload } from "../api";
 import { Busy } from "./Busy";
-import { Lines } from "./Lines";
+import { StartBox, StartList, StartTry } from "./StartBox";
 
 const RECENT_KEY = "forma.recent";
 const MAX_RECENT = 6;
@@ -53,6 +53,9 @@ const plainName = (s: string) =>
     .slice(isGithub(s) ? -2 : -1)
     .join("/") || s;
 
+/** Forma's own repo, for someone with nothing of their own to open yet. */
+export const SAMPLE = "github.com/shlokrj/forma";
+
 interface FormProps {
   onOpened: (scan: ScanPayload, input: string) => void;
   autoFocus?: boolean;
@@ -71,8 +74,8 @@ export function OpenForm({ onOpened, autoFocus, start, recentMax = MAX_RECENT }:
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
-  const choose = useRef<HTMLButtonElement>(null);
-  const linkInput = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
+  const request = useRef<AbortController | null>(null);
   // A hosted Forma runs on a server: it can't see folders on your computer, so it doesn't offer them.
   const [hosted, setHosted] = useState<boolean | null>(null);
   useEffect(() => {
@@ -86,9 +89,8 @@ export function OpenForm({ onOpened, autoFocus, start, recentMax = MAX_RECENT }:
   const recent = (hosted ? allRecent.filter(isGithub) : allRecent).slice(0, recentMax);
 
   useEffect(() => {
-    if (!autoFocus || hosted === null) return;
-    (hosted ? linkInput.current : choose.current)?.focus();
-  }, [autoFocus, hosted]);
+    if (autoFocus) field.current?.focus();
+  }, [autoFocus]);
 
   const browse = async () => {
     setPicking(true);
@@ -105,16 +107,20 @@ export function OpenForm({ onOpened, autoFocus, start, recentMax = MAX_RECENT }:
 
   const submit = async (raw: string) => {
     const target = raw.trim();
-    if (!target || busy) return;
+    if (!target || request.current) return;
+    const mine = new AbortController();
+    request.current = mine;
     setBusy(target);
     setError(null);
     try {
-      const scan = await openProject(target);
+      const scan = await openProject(target, mine.signal);
       rememberProject(target);
       onOpened(scan, target);
     } catch (err) {
-      setError((err as Error).message);
+      if (!mine.signal.aborted) setError((err as Error).message);
       setBusy(null);
+    } finally {
+      request.current = null;
     }
   };
   const latest = useRef(submit);
@@ -123,109 +129,65 @@ export function OpenForm({ onOpened, autoFocus, start, recentMax = MAX_RECENT }:
     if (start) void latest.current(start);
   }, [start]);
 
-  if (busy) {
-    return (
-      <Busy
-        title={`${isGithub(busy) ? "Downloading and reading" : "Reading"} ${shortName(busy)}`}
-        {...(isGithub(busy) && {
-          slow: "Still downloading from GitHub: how long that takes depends on the connection.",
-        })}
-      >
-        <Lines
-          of={[
-            "Forma draws what the Markdown describes and checks it against the code.",
-            ...(isGithub(busy) ? ["A big repo can take a minute."] : []),
-          ]}
-        />
-      </Busy>
-    );
-  }
-
   return (
-    <form
-      className="open-form"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void submit(value);
-      }}
+    <StartBox
+      id="open-input"
+      label={hosted ? "GitHub link" : "GitHub link or folder path"}
+      value={value}
+      onChange={setValue}
+      onSubmit={() => void submit(value)}
+      placeholder="github.com/owner/repo"
+      field={field}
+      hint={
+        hosted
+          ? "A branch, folder or commit link works too."
+          : "A folder path or a commit works too."
+      }
+      error={error}
+      action="Open it"
+      ready={!!value.trim()}
+      extra={
+        hosted === false && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void browse()}
+            disabled={picking}
+            title="Opens your computer's own folder window"
+          >
+            Choose a folder
+          </button>
+        )
+      }
+      busy={
+        busy && (
+          <Busy
+            title={`Reading ${shortName(busy)}`}
+            note={
+              isGithub(busy)
+                ? "The Markdown and the code beside it. A big repo can take a minute."
+                : "The Markdown and the code beside it."
+            }
+            {...(isGithub(busy) && { slow: "Still downloading from GitHub." })}
+            onStop={() => request.current?.abort()}
+          />
+        )
+      }
     >
-      {hosted === false && (
-        <button
-          ref={choose}
-          type="button"
-          className="open-choose"
-          onClick={() => void browse()}
-          disabled={picking}
-        >
-          <svg width="22" height="22" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-            <path
-              d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.6l1.4 1.5h5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7Z"
-              stroke="currentColor"
-              strokeWidth="1.3"
-              strokeLinejoin="round"
-            />
-          </svg>
-          <span className="open-choose-text">
-            <span className="open-choose-title">
-              {picking ? "Choose a folder in the window that opened" : "Choose a folder"}
-            </span>
-            <span className="open-choose-note">
-              A project on this computer, with its docs and code
-            </span>
-          </span>
-        </button>
-      )}
-      <p className="open-or">{hosted ? "Paste a GitHub link" : "or open a GitHub repo"}</p>
-      <label htmlFor="open-input" className="sr-only">
-        GitHub link or folder path
-      </label>
-      <div className="open-row">
-        <input
-          ref={linkInput}
-          id="open-input"
-          className="open-input"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          placeholder="github.com/owner/repo"
-          autoComplete="off"
-          spellCheck={false}
+      {recent.length > 0 ? (
+        <StartList
+          title="Your projects"
+          items={recent.map((r) => ({
+            key: r,
+            name: shortName(r),
+            note: isGithub(r) ? "GitHub" : r,
+            go: () => void submit(r),
+          }))}
         />
-        <button type="submit" className="btn btn-ink open-submit" disabled={!value.trim()}>
-          Open
-        </button>
-      </div>
-      {error && (
-        <p className="open-error" role="alert">
-          {error}
-        </p>
+      ) : (
+        <StartTry items={[{ label: "Forma's own repo", go: () => void submit(SAMPLE) }]} />
       )}
-      <p className="open-hint">
-        <Lines
-          of={[
-            hosted
-              ? "A branch, a folder in it (github.com/owner/repo/tree/main/docs) or a commit works too."
-              : "A branch, a folder in it (github.com/owner/repo/tree/main/docs) or a folder path works too.",
-            "Forma reads only the Markdown and the code beside it.",
-          ]}
-        />
-      </p>
-      {recent.length > 0 && (
-        <div className="open-recent">
-          <h3>Recent</h3>
-          <ul>
-            {recent.map((r) => (
-              <li key={r}>
-                <button type="button" className="open-recent-item" onClick={() => void submit(r)}>
-                  <span className="open-recent-kind">{isGithub(r) ? "GitHub" : "Folder"}</span>
-                  <span className="open-recent-name">{shortName(r)}</span>
-                  <span className="open-recent-path">{r}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </form>
+    </StartBox>
   );
 }
 
