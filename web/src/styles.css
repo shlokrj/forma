@@ -5529,6 +5529,17 @@ body.is-resizing {
   font-variant-numeric: tabular-nums;
 }
 
+.open-busy-foot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 34px;
+  margin-top: 14px;
+}
+.open-busy-foot .open-busy-elapsed {
+  min-height: 0;
+  margin: 0;
+}
 .open-busy-elapsed span {
   animation: fade-in 400ms var(--ease) both;
 }
@@ -6240,19 +6251,20 @@ body.is-resizing {
   font-size: 13px;
   color: var(--muted);
 }
-.idea-shaping h1 {
-  margin-top: 24px;
-}
 .idea-quote {
   display: -webkit-box;
-  max-width: 36rem;
-  margin: 16px 0 24px;
+  margin: 0;
   overflow: hidden;
-  font-size: 17px;
-  line-height: 1.55;
-  color: var(--ink-2);
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
+  -webkit-line-clamp: 2;
+}
+.idea-box.is-busy {
+  min-height: 274px;
+  padding: 20px 24px;
+}
+.idea-update {
+  justify-content: center;
+  min-width: 142px;
 }
 
 /* The form of the idea, and the prompt beside it */
@@ -6779,7 +6791,7 @@ body.is-resizing {
 /* Pages of Markdown that come together into a map */
 .form-scene {
   position: relative;
-  height: 340cqh;
+  height: 240cqh;
 }
 .form-stage {
   position: sticky;
@@ -6921,8 +6933,7 @@ body.is-resizing {
   text-align: center;
   opacity: 0;
 }
-.form-words h2,
-.deck-intro {
+.form-words h2 {
   margin: 0;
   font-size: clamp(30px, 4.4vw, 60px);
   font-weight: 600;
@@ -6950,9 +6961,8 @@ body.is-resizing {
   text-align: center;
 }
 .form-hero h1 {
-  max-width: 15ch;
   margin: 0;
-  font-size: clamp(40px, min(5.9vw, 10.4cqh), 92px);
+  font-size: clamp(38px, min(5.2vw, 10.4cqh), 88px);
   font-weight: 600;
   line-height: 0.98;
   letter-spacing: -0.052em;
@@ -7110,117 +7120,92 @@ body.is-resizing {
   white-space: nowrap;
 }
 .front-panel .open-busy {
+  padding: 0;
   margin: auto 16px;
 }
 
-/* What Forma does, dealt like cards onto a field of color */
-.deck-scene {
+/* What Forma does, standing still: a field of color each, with the app coming up into it */
+.can {
   position: relative;
   z-index: 1;
-  height: 440cqh;
   margin-top: -40px;
-}
-.deck-stage {
-  position: sticky;
-  top: 0;
-  display: grid;
-  grid-template-columns: minmax(300px, 0.62fr) minmax(0, 1fr);
-  gap: 4vw;
-  align-items: center;
-  height: 100cqh;
-  padding: 92px max(40px, 4vw) 40px;
+  padding: 112px max(24px, calc((100% - 1320px) / 2)) 40px;
   border-radius: 40px 40px 0 0;
-  overflow: hidden;
-  background: linear-gradient(
-    150deg,
-    var(--light) 0%,
-    color-mix(in oklab, var(--light), var(--deep) 62%) 100%
-  );
-  transition:
-    --light 700ms var(--ease),
-    --deep 700ms var(--ease),
-    border-radius 260ms var(--ease);
+  background: var(--card);
 }
-.deck-stage.is-full {
-  border-radius: 0;
+.can section + section {
+  margin-top: 104px;
 }
-.deck-names {
+.can h2 {
+  margin: 0 0 32px;
+  font-size: clamp(32px, 4vw, 54px);
+  font-weight: 600;
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+}
+.can ul {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 20px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.deck-names li + .is-first {
-  margin-top: 22px;
+.can li {
+  display: flex;
+  flex-direction: column;
+  grid-column: span 6;
+  height: 520px;
+  padding: 32px 0 0 32px;
+  border-radius: 28px;
+  background: linear-gradient(
+    160deg,
+    var(--light) 0%,
+    color-mix(in oklab, var(--light), var(--deep) 42%) 100%
+  );
+  overflow: hidden;
 }
-.deck-names h3 {
-  margin: 0 0 4px;
-  font-size: 14px;
-  font-weight: 500;
-  color: rgba(23, 23, 26, 0.72);
+.can section:nth-child(2) li {
+  grid-column: span 5;
 }
-.deck-names button {
-  display: block;
-  padding: 2px 0;
-  border: 0;
-  background: none;
-  font-size: clamp(25px, min(3vw, 5.2cqh), 46px);
+.can section:nth-child(2) li.is-wide {
+  grid-column: span 7;
+}
+.can h3 {
+  margin: 0;
+  font-size: 26px;
   font-weight: 600;
-  line-height: 1.16;
-  letter-spacing: -0.04em;
-  color: var(--ink);
-  text-align: left;
-  opacity: 0.34;
-  transform-origin: 0 50%;
-  cursor: pointer;
-  transition:
-    opacity 320ms var(--ease),
-    transform 520ms var(--ease);
+  letter-spacing: -0.03em;
 }
-.deck-names button:hover {
-  opacity: 0.7;
+.can li > p {
+  margin: 6px 24px 28px 0;
+  font-size: 17px;
+  line-height: 25px;
 }
-.deck-names button[aria-current="true"] {
-  opacity: 1;
-  transform: translateX(10px);
-}
-/* The longest takes three lines: they are kept, so the names hold still. */
-.deck-what {
-  min-height: 81px;
-  max-width: 25rem;
-  margin: 24px 0 0;
-  font-size: 18px;
-  line-height: 27px;
-  text-wrap: pretty;
-}
-.deck-what span {
-  display: block;
-  animation: swap-in 320ms ease-out backwards;
-}
-.deck-cards {
+.can-shot {
   position: relative;
-  justify-self: center;
-  width: min(100%, calc((100cqh - 210px) * 1.667));
-  aspect-ratio: 1200 / 720;
-  perspective: 1600px;
-}
-.deck-tilt {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-}
-.deck-cards img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: clamp(12px, 1.4vw, 22px);
+  flex: 1;
+  min-height: 0;
+  border-radius: 14px 0 0;
   background: #fff;
-  object-fit: cover;
-  object-position: top;
-  box-shadow:
-    0 0 0 1px rgba(23, 23, 26, 0.06),
-    0 40px 80px -24px rgba(23, 23, 26, 0.36);
-  will-change: transform;
+  box-shadow: 0 16px 48px -8px rgba(23, 23, 26, 0.2);
+  overflow: hidden;
+  transition: transform 500ms var(--ease);
+}
+/* Large enough to read: it runs past the edges instead of shrinking to fit. */
+.can-shot img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--width);
+  max-width: none;
+}
+.can li:hover .can-shot {
+  transform: translateY(-8px);
+}
+
+.line {
+  display: block;
 }
 
 /* The mark's plates come together, and the ways in again */
@@ -7231,15 +7216,14 @@ body.is-resizing {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 92cqh;
-  margin-top: -40px;
+  min-height: 76cqh;
   padding: 80px 20px 40px;
   border-radius: 40px 40px 0 0;
   background: var(--card);
   text-align: center;
 }
 .close-mark {
-  width: min(340px, 62vw, 38cqh);
+  width: min(220px, 50vw, 28cqh);
   overflow: visible;
 }
 .close-mark .logo-mark {
@@ -7278,50 +7262,31 @@ body.is-resizing {
   background: var(--card);
 }
 
-@media (max-width: 900px) {
-  .deck-stage {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 24px;
-    align-items: start;
-    padding: 96px 20px 0;
+@media (max-width: 860px) {
+  .can {
+    padding-top: 72px;
   }
-  /* One name at a time, where they all would not fit. */
-  .deck-names {
-    display: grid;
+  .can section + section {
+    margin-top: 64px;
   }
-  .deck-names li {
-    grid-area: 1 / 1;
-    margin: 0 !important;
-    visibility: hidden;
-  }
-  .deck-names li:has([aria-current="true"]) {
-    visibility: visible;
-  }
-  .deck-names button {
-    font-size: clamp(32px, 8.6vw, 52px);
-  }
-  .deck-names button[aria-current="true"] {
-    transform: none;
-  }
-  .deck-names .is-first h3,
-  .deck-names h3 {
-    display: none;
-  }
-  .deck-what {
-    margin-top: 8px;
-    font-size: 17px;
-    line-height: 25px;
-    min-height: 75px;
-  }
-  .deck-cards {
-    align-self: start;
-    width: 100%;
+  .can li,
+  .can section:nth-child(2) li,
+  .can section:nth-child(2) li.is-wide {
+    grid-column: 1 / -1;
+    height: 440px;
+    padding: 24px 0 0 24px;
   }
 }
 @media (max-width: 560px) {
-  .deck-cards {
-    aspect-ratio: 390 / 480;
+  .can {
+    padding-inline: 16px;
+  }
+  .can-shot {
+    margin-right: 24px;
+    border-radius: 14px 14px 0 0;
+  }
+  .can-shot img {
+    width: 100%;
   }
   .form-words h2 {
     font-size: 34px;

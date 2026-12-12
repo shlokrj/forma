@@ -221,3 +221,11 @@ Template:
 - context: The first screen disappeared once a project was open. The project's own front page was called Home, with "Start from an idea" and "Open another project" among its buttons, so there was no way back to the start and nowhere that said what Forma does.
 - decision: Forma has a home page at `#/` that the logo always leads to. Under it are ideas (`#/idea`) and the open project, whose front page is now its Overview tab. The bar reads as a path: forma / the idea or the project. The project's name still opens the dialog to switch projects. Starting Forma on a folder goes straight to that project; otherwise the first page is home. Old `#/home` links still show the overview.
 - consequences: Home has to be kept true as views change, so its pictures come from the app by a command rather than by hand. A hosted Forma has one project open for everyone, so home offers "Back to …" there only to someone who opened that project in the same browser. A project of one's own per visitor would need the server to keep several open.
+
+## 023: one moment told by scrolling, the rest stands still
+
+- date: 2026-12-12
+- status: accepted
+- context: The first scroll-told home page pinned the window three times: pages becoming a map, six pictures dealt like cards, and the mark assembling. The owner liked the idea but found it too much in places. Render's page, which they pointed to, pins nothing but its bar: sections stand still and only small things in them move.
+- decision: Scrolling drives the one thing worth explaining that way, loose pages becoming a map, in fewer turns and less distance. What Forma does is a still grid of pictures that can be skimmed, and the ending is one small landing. Waiting happens where it was started, inside the box, not on a page of its own.
+- consequences: The page is about half as long and reads at a glance. A new capability is one more panel, not one more scene.

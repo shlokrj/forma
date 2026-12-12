@@ -5,7 +5,6 @@ import { MAX_ANSWER, MAX_IDEA } from "../../../src/idea/types";
 import {
   fetchAgentStatus,
   fetchInfo,
-  shapeIdea,
   type AgentStatus,
   type IdeaFile,
   type IdeaForm,
@@ -28,12 +27,14 @@ import {
 } from "../ideaDraft";
 import { KIND_SWATCH, swatchFill } from "../kinds";
 import { HOME_HASH, IDEA_HASH, ideaHash } from "../route";
+import { useShaping } from "../shaping";
 import { withTransition } from "../transition";
 import { promptChange } from "../promptDiff";
 import { cx, reduceMotion } from "./DocMapView";
 import { EditIdea, type Editing } from "./EditIdea";
 import { IdeaMap } from "./IdeaMap";
-import { LogoMark } from "./Logo";
+import { Lines } from "./Lines";
+import { Busy } from "./Busy";
 import { OpenDialog } from "./OpenProject";
 import { SiteBar, SiteFoot } from "./SiteBar";
 
@@ -55,14 +56,11 @@ export const EXAMPLES: { label: string; text: string }[] = [
 /** An idea given form: what it is made of, what is open, and a prompt that gets its docs written. */
 export function IdeaPage({
   id,
-  go,
   project,
   onOpened,
 }: {
   /** One begun before; a new one without it. */
   id: string | null;
-  /** Give it form on arrival: it was written on the home page. */
-  go: boolean;
   /** The project that is open behind this page, if one is. */
   project: string | null;
   onOpened: (scan: ScanPayload) => void;
@@ -71,10 +69,8 @@ export function IdeaPage({
     () => loadDrafts().find((d) => d.id === id) ?? newDraft(),
   );
   const [writing, setWriting] = useState(!draft.form);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { busy, error, run, stop, clear } = useShaping();
   const [opening, setOpening] = useState(false);
-  const request = useRef<AbortController | null>(null);
   const page = useRef<HTMLDivElement>(null);
 
   // The address names the idea once there is one, so a reload or a link from home finds it again.
@@ -87,37 +83,15 @@ export function IdeaPage({
 
   const shape = async () => {
     const { text, answers } = draft;
-    if (busy || !text.trim()) return;
-    const stop = new AbortController();
-    request.current = stop;
+    if (!text.trim()) return;
+    const form = await run(text, settled(answers));
+    if (!form) return;
     withTransition(() => {
-      setBusy(true);
-      setError(null);
+      change({ form, shapedFrom: signature(text, answers) });
+      setWriting(false);
+      page.current?.scrollTo(0, 0);
     });
-    try {
-      const form = await shapeIdea(text, settled(answers), stop.signal);
-      withTransition(() => {
-        change({ form, shapedFrom: signature(text, answers) });
-        setBusy(false);
-        setWriting(false);
-        page.current?.scrollTo(0, 0);
-      });
-    } catch (err) {
-      const stopped = stop.signal.aborted;
-      withTransition(() => {
-        setBusy(false);
-        if (!stopped) setError((err as Error).message);
-      });
-    }
   };
-
-  const latest = useRef(shape);
-  latest.current = shape;
-  const [arriving] = useState(go);
-  useEffect(() => {
-    if (arriving) void latest.current();
-    return () => request.current?.abort();
-  }, [arriving]);
 
   const { form } = draft;
   return (
@@ -134,14 +108,14 @@ export function IdeaPage({
           </a>
         )}
       </SiteBar>
-      {busy ? (
-        <Shaping text={draft.text} onStop={() => request.current?.abort()} />
-      ) : writing || !form ? (
+      {writing || !form ? (
         <WriteIdea
           text={draft.text}
           onText={(text) => change({ text })}
           onSubmit={() => void shape()}
           error={error}
+          busy={busy}
+          onStop={stop}
           onCancel={
             form
               ? () =>
@@ -166,10 +140,12 @@ export function IdeaPage({
           form={form}
           change={change}
           error={error}
+          busy={busy}
+          onStop={stop}
           onEdit={() =>
             withTransition(() => {
               setWriting(true);
-              setError(null);
+              clear();
               page.current?.scrollTo(0, 0);
             })
           }
@@ -198,6 +174,8 @@ function WriteIdea({
   onCancel,
   onDelete,
   error,
+  busy,
+  onStop,
 }: {
   text: string;
   onText: (text: string) => void;
@@ -205,6 +183,8 @@ function WriteIdea({
   onCancel: (() => void) | undefined;
   onDelete: (() => void) | undefined;
   error: string | null;
+  busy: boolean;
+  onStop: () => void;
 }) {
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -219,47 +199,60 @@ function WriteIdea({
     <main className="idea-write">
       <h1>What do you want to make?</h1>
       <p className="idea-lede">
-        Say it however it comes out. Forma shows what your idea is made of, asks what you haven't
-        decided, and gives you a prompt that has your coding agent write the docs to build it from.
-      </p>
-      <form
-        className="idea-box"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (enough) onSubmit();
-        }}
-      >
-        <label htmlFor="idea-text" className="sr-only">
-          Your idea
-        </label>
-        <textarea
-          id="idea-text"
-          ref={box}
-          value={text}
-          maxLength={MAX_IDEA}
-          onChange={(e) => onText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && enough) {
-              e.preventDefault();
-              onSubmit();
-            }
-          }}
-          placeholder="An app for… People can… It should never…"
+        <Lines
+          of={[
+            "Say it however it comes out.",
+            "Forma shows what it's made of and what's still open.",
+            "Then one prompt has your coding agent write the docs.",
+          ]}
         />
-        <div className="idea-box-foot">
-          <span className="muted">
-            {left < 500 ? `${left.toLocaleString()} characters left` : ""}
-          </span>
-          {onCancel && (
-            <button type="button" className="btn" onClick={onCancel}>
-              Keep it as it was
-            </button>
-          )}
-          <button type="submit" className="btn btn-ink" disabled={!enough}>
-            Give it form
-          </button>
+      </p>
+      {busy ? (
+        <div className="idea-box is-busy">
+          <Busy title="Giving your idea form" onStop={onStop}>
+            <p className="idea-quote">{text}</p>
+          </Busy>
         </div>
-      </form>
+      ) : (
+        <form
+          className="idea-box"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (enough) onSubmit();
+          }}
+        >
+          <label htmlFor="idea-text" className="sr-only">
+            Your idea
+          </label>
+          <textarea
+            id="idea-text"
+            ref={box}
+            value={text}
+            maxLength={MAX_IDEA}
+            onChange={(e) => onText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && enough) {
+                e.preventDefault();
+                onSubmit();
+              }
+            }}
+            placeholder="An app for… People can… It should never…"
+          />
+          <div className="idea-box-foot">
+            <span className="muted">
+              {left < 500 ? `${left.toLocaleString()} characters left` : ""}
+            </span>
+            {onCancel && (
+              <button type="button" className="btn" onClick={onCancel}>
+                Keep it as it was
+              </button>
+            )}
+            <button type="submit" className="btn btn-ink" disabled={!enough}>
+              Give it form
+            </button>
+          </div>
+        </form>
+      )}
       {error && (
         <p className="open-error" role="alert">
           {error}
@@ -343,28 +336,13 @@ function ReaderNote() {
   );
 }
 
-function Shaping({ text, onStop }: { text: string; onStop: () => void }) {
-  return (
-    <main className="idea-write idea-shaping" role="status">
-      <span className="open-busy-mark" aria-hidden="true">
-        <LogoMark size={56} />
-      </span>
-      <h1>Giving your idea form</h1>
-      <p className="idea-quote">{text}</p>
-      <p>
-        <button type="button" className="btn" onClick={onStop}>
-          Stop
-        </button>
-      </p>
-    </main>
-  );
-}
-
 function Shaped({
   draft,
   form: read,
   change,
   error,
+  busy,
+  onStop,
   onEdit,
   onShape,
   onOpen,
@@ -374,6 +352,8 @@ function Shaped({
   form: IdeaForm;
   change: (next: Partial<IdeaDraft>) => void;
   error: string | null;
+  busy: boolean;
+  onStop: () => void;
   onEdit: () => void;
   onShape: () => void;
   onOpen: () => void;
@@ -490,7 +470,12 @@ function Shaped({
           <section>
             <h2>What's still open</h2>
             <p className="idea-note">
-              Answer what you can. Your agent will ask about the rest before it writes.
+              <Lines
+                of={[
+                  "Answer what you can.",
+                  "Your agent will ask about the rest before it writes.",
+                ]}
+              />
             </p>
             <ol className="idea-questions">
               {questions.map((q) => (
@@ -503,13 +488,20 @@ function Shaped({
               ))}
             </ol>
             <div className="idea-again">
-              <button type="button" className="btn" disabled={!changed} onClick={onShape}>
-                Update the idea
+              <button
+                type="button"
+                className="btn idea-update"
+                disabled={!changed && !busy}
+                onClick={busy ? onStop : onShape}
+              >
+                {busy ? "Stop" : "Update the idea"}
               </button>
-              <span className="muted">
-                {changed
-                  ? "Draws the parts and files again with your answers. The prompt already has them."
-                  : "Your answers go into the prompt as you give them."}
+              <span className="muted" role="status">
+                {busy
+                  ? "Giving your idea form again, with your answers."
+                  : changed
+                    ? "Draws the parts and files again with your answers. The prompt already has them."
+                    : "Your answers go into the prompt as you give them."}
               </span>
             </div>
             {error && (
@@ -523,8 +515,12 @@ function Shaped({
         <section>
           <h2>The files to write</h2>
           <p className="idea-note">
-            The ones worth having for this idea are ticked. Fewer files that stay true are better
-            than many that don't.
+            <Lines
+              of={[
+                "The ones worth having for this idea are ticked.",
+                "Fewer files that stay true are better than many that don't.",
+              ]}
+            />
           </p>
           <ul className="idea-files">
             {form.files.map((f) => (

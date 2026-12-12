@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rest, span } from "./scroll";
+import { span } from "./scroll";
 import { connect, fitMap, NODE, SHEETS } from "./sheets";
 
 describe("scroll scenes", () => {
@@ -7,11 +7,6 @@ describe("scroll scenes", () => {
     expect([span(0.1, 0.25, 0.75), span(0.5, 0.25, 0.75), span(0.9, 0.25, 0.75)]).toEqual([
       0, 0.5, 1,
     ]);
-  });
-
-  it("rests on each step and still passes through all of them in order", () => {
-    expect([rest(0), rest(0.2), rest(1), rest(1.2), rest(5)]).toEqual([0, 0, 1, 1, 5]);
-    expect(rest(1.5)).toBe(1.5);
   });
 });
 

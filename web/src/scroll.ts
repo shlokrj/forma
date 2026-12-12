@@ -9,12 +9,6 @@ export function span(p: number, from: number, to: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** A position among steps that rests on each one, so nothing is left half way for long. */
-export function rest(at: number): number {
-  const i = Math.floor(at);
-  return i + span(at - i, 0.25, 0.75);
-}
-
 export interface Frame {
   /** How far the section has been scrolled through, 0 to 1. */
   p: number;

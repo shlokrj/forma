@@ -65,12 +65,21 @@ const IDEA = {
 };
 
 const SHOTS = [
-  { id: "idea", hash: "#/idea?id=shot", wait: 1600 },
+  // Pages with a narrow column, taken in a narrower window so it starts near the edge.
+  {
+    id: "idea",
+    hash: "#/idea?id=shot",
+    wait: 1600,
+    width: 820,
+    run: `document.querySelector(".site-back").style.display = "none"; document.querySelector(".idea-head").style.visibility = "hidden"; const p = document.querySelector(".site"); p.scrollTo(0, document.querySelector(".idea-section-head").getBoundingClientRect().top + p.scrollTop - 96)`,
+    after: 900,
+  },
   {
     id: "prompt",
+    width: 820,
     hash: "#/idea?id=shot",
     wait: 1200,
-    run: `document.querySelector(".idea-features").style.visibility = "hidden"; const p = document.querySelector(".site"); p.scrollTo(0, document.querySelector(".idea-questions").getBoundingClientRect().top + p.scrollTop - 190); [...document.querySelectorAll(".idea-chip")].find((b) => b.textContent === "Ask the person").click()`,
+    run: `document.querySelector(".site-back").style.display = "none"; document.querySelector(".idea-features").style.visibility = "hidden"; const p = document.querySelector(".site"); p.scrollTo(0, document.querySelector(".idea-questions").getBoundingClientRect().top + p.scrollTop - 190); [...document.querySelectorAll(".idea-chip")].find((b) => b.textContent === "Ask the person").click()`,
     after: 700,
   },
   { id: "architecture", hash: "#/architecture", wait: 2400 },
@@ -78,6 +87,7 @@ const SHOTS = [
   { id: "checks", hash: "#/checks", wait: 1600 },
   {
     id: "ask",
+    width: 960,
     hash: "#/ask?q=" + encodeURIComponent("What is affected if I change the API server?"),
     wait: 3500,
   },
@@ -139,8 +149,9 @@ try {
   await run(`localStorage.setItem("forma.ideas", ${JSON.stringify(JSON.stringify([IDEA]))})`);
   mkdirSync(out, { recursive: true });
   for (const { suffix, ...size } of SIZES) {
-    await send("Emulation.setDeviceMetricsOverride", size);
     for (const s of SHOTS) {
+      const width = size.mobile ? size.width : (s.width ?? size.width);
+      await send("Emulation.setDeviceMetricsOverride", { ...size, width });
       await run(`location.hash = ${JSON.stringify(s.hash)}; location.reload()`);
       await sleep(s.wait + 1000);
       if (s.run) {

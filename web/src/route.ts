@@ -53,14 +53,9 @@ export const EMPTY_ROUTE: Route = {
 export const HOME_HASH = "#/";
 /** A new idea. `ideaHash(id)` is one begun before. */
 export const IDEA_HASH = "#/idea";
-export const ideaHash = (id: string, go = false) =>
-  `${IDEA_HASH}?id=${encodeURIComponent(id)}${go ? "&go=1" : ""}`;
+export const ideaHash = (id: string) => `${IDEA_HASH}?id=${encodeURIComponent(id)}`;
 
-export type Place =
-  | { at: "home" }
-  /** `go`: give it form on arrival. */
-  | { at: "idea"; id: string | null; go: boolean }
-  | { at: "project" };
+export type Place = { at: "home" } | { at: "idea"; id: string | null } | { at: "project" };
 
 /** Which of the three places a hash is in; null when it names none, as on a first visit. */
 export function placeOf(hash: string): Place | null {
@@ -69,7 +64,7 @@ export function placeOf(hash: string): Place | null {
   const idea = hash.match(/^#\/idea(?:\?(.*))?$/);
   if (idea) {
     const params = new URLSearchParams(idea[1] ?? "");
-    return { at: "idea", id: params.get("id"), go: params.get("go") === "1" };
+    return { at: "idea", id: params.get("id") };
   }
   return { at: "project" };
 }

@@ -21,10 +21,7 @@ export function CloseScene({
       // Drawn from the bottom plate up; each lands on the one before it.
       plates?.forEach((plate, i) => {
         const t = reduceMotion() ? 1 : span(p, 0.3 + i * 0.1, 0.72 + i * 0.12);
-        plate.style.transform = `translateY(${(1 - t) * (-14 - i * 13)}px) rotate(${
-          (1 - t) * (i % 2 ? 16 : -16)
-        }deg)`;
-        plate.style.transformOrigin = "16px 16px";
+        plate.style.transform = `translateY(${(1 - t) * (-8 - i * 7)}px)`;
         plate.style.opacity = String(Math.min(1, t * 2.2));
       });
     },

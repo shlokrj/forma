@@ -33,15 +33,15 @@ export function FormScene({ children }: { children: ReactNode }) {
     last.current = f;
     const still = reduceMotion();
     // Without motion they are either pages or a map, with a fade between.
-    const p = still ? (f.p < 0.42 ? 0 : 1) : f.p;
+    const p = still ? (f.p < 0.5 ? 0 : 1) : f.p;
     const fit = fitMap(f.width, f.height, narrow);
     if (plane.current) {
-      const lie = span(p, 0.2, 0.5) - span(p, 0.62, 0.84);
-      const loose = 1 - span(p, 0.2, 0.62);
+      const lie = span(p, 0.25, 0.5) - span(p, 0.56, 0.78);
+      const loose = 1 - span(p, 0.22, 0.62);
       plane.current.style.transform = `translateY(${(1 - loose) * fit.down}px) rotateX(${
-        lie * 54 - f.y * 2.5 * (loose + 0.6)
-      }deg) rotateY(${f.x * 3.5 * (loose + 0.6)}deg) rotateZ(${lie * -26}deg)`;
-      plane.current.style.opacity = still ? String(Math.min(1, Math.abs(f.p - 0.42) / 0.1)) : "1";
+        lie * 32 - f.y * 2.5 * (loose + 0.6)
+      }deg) rotateY(${f.x * 3.5 * (loose + 0.6)}deg) rotateZ(${lie * -9}deg)`;
+      plane.current.style.opacity = still ? String(Math.min(1, Math.abs(f.p - 0.5) / 0.1)) : "1";
     }
     const landed = fit.scale;
     joins.current?.setAttribute("transform", `scale(${landed})`);
@@ -49,8 +49,8 @@ export function FormScene({ children }: { children: ReactNode }) {
     SHEETS.forEach((s, i) => {
       const el = sheets.current[i];
       if (!el) return;
-      const t = span(p, 0.18 + i * 0.018, 0.5 + i * 0.018);
-      const fold = span(p, 0.4 + i * 0.012, 0.6 + i * 0.012);
+      const t = span(p, 0.2 + i * 0.014, 0.56 + i * 0.014);
+      const fold = span(p, 0.42 + i * 0.012, 0.62 + i * 0.012);
       const out = dealt.current;
       // On a phone the words need the whole width, so the pages wait under them.
       const x0 = s.from.x * f.width * (narrow ? 0.9 : 1) * out;
@@ -60,12 +60,12 @@ export function FormScene({ children }: { children: ReactNode }) {
       const x = mix(x0 + f.x * -26 * depth, s[at][0] * landed, t);
       const y = mix(y0 + f.y * -18 * depth, s[at][1] * landed, t);
       // They swing up through the air on the way, each a little after the one before.
-      const lift = Math.sin(t * Math.PI) * (120 + i * 26);
+      const lift = Math.sin(t * Math.PI) * (40 + i * 10);
       el.style.height = `${h}px`;
       el.style.width = `${size.w}px`;
       el.style.transform = `translate3d(${x - size.w / 2}px, ${y - h / 2}px, ${
         mix(s.from.z, 0, t) + lift
-      }px) rotateY(${mix(s.from.tip, 0, t)}deg) rotateZ(${mix(s.from.turn * out, 0, t)}deg) scale(${mix(
+      }px) rotateY(${mix(narrow ? 0 : s.from.tip, 0, t)}deg) rotateZ(${mix(s.from.turn * out, 0, t)}deg) scale(${mix(
         loose * mix(0.7, 1, out),
         landed,
         t,
@@ -77,18 +77,20 @@ export function FormScene({ children }: { children: ReactNode }) {
     });
     arrows.current.forEach((a, i) => {
       if (!a) return;
-      const t = span(p, 0.62 + i * 0.025, 0.74 + i * 0.025);
+      const t = span(p, 0.66 + i * 0.018, 0.78 + i * 0.018);
+      // One not begun would still leave a speck where it starts.
+      a.style.visibility = t > 0 ? "visible" : "hidden";
       a.style.strokeDashoffset = String(1 - t);
       a.style.markerEnd = t > 0.96 ? "url(#form-arrow)" : "none";
     });
     if (hero.current) {
-      const gone = span(f.p, 0.14, 0.32);
+      const gone = span(f.p, 0.16, 0.42);
       hero.current.style.opacity = String(1 - gone);
       // Still there to be scrolled back to, but not to be tabbed into unseen.
       hero.current.style.visibility = gone === 1 ? "hidden" : "";
     }
     if (words.current) {
-      const t = span(f.p, 0.56, 0.7);
+      const t = span(f.p, 0.56, 0.72);
       words.current.style.opacity = String(t);
       words.current.style.transform = still ? "" : `translateY(${(1 - t) * 40}px)`;
     }

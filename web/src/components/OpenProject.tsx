@@ -1,7 +1,8 @@
 import { useLinger } from "./Presence";
 import { useEffect, useRef, useState } from "react";
 import { fetchInfo, openProject, pickFolder, type ScanPayload } from "../api";
-import { LogoMark } from "./Logo";
+import { Busy } from "./Busy";
+import { Lines } from "./Lines";
 
 const RECENT_KEY = "forma.recent";
 const MAX_RECENT = 6;
@@ -124,19 +125,19 @@ export function OpenForm({ onOpened, autoFocus, start, recentMax = MAX_RECENT }:
 
   if (busy) {
     return (
-      <div className="open-busy" role="status">
-        <span className="open-busy-mark" aria-hidden="true">
-          <LogoMark size={56} />
-        </span>
-        <p className="open-busy-title">
-          {isGithub(busy) ? "Downloading and reading" : "Reading"} {shortName(busy)}
-        </p>
-        <p className="open-busy-note">
-          Forma reads every Markdown file, draws what they describe and checks it against the code.
-          {isGithub(busy) && " A big repo can take a minute."}
-        </p>
-        <Elapsed github={isGithub(busy)} />
-      </div>
+      <Busy
+        title={`${isGithub(busy) ? "Downloading and reading" : "Reading"} ${shortName(busy)}`}
+        {...(isGithub(busy) && {
+          slow: "Still downloading from GitHub: how long that takes depends on the connection.",
+        })}
+      >
+        <Lines
+          of={[
+            "Forma draws what the Markdown describes and checks it against the code.",
+            ...(isGithub(busy) ? ["A big repo can take a minute."] : []),
+          ]}
+        />
+      </Busy>
     );
   }
 
@@ -199,9 +200,14 @@ export function OpenForm({ onOpened, autoFocus, start, recentMax = MAX_RECENT }:
         </p>
       )}
       <p className="open-hint">
-        {hosted
-          ? "A branch, a folder in it (github.com/owner/repo/tree/main/docs) or a single commit works too. Forma reads only the Markdown and the code beside it."
-          : "A branch or folder in one works too (github.com/owner/repo/tree/main/docs), and so does a folder path. Forma reads only the Markdown and the code beside it."}
+        <Lines
+          of={[
+            hosted
+              ? "A branch, a folder in it (github.com/owner/repo/tree/main/docs) or a commit works too."
+              : "A branch, a folder in it (github.com/owner/repo/tree/main/docs) or a folder path works too.",
+            "Forma reads only the Markdown and the code beside it.",
+          ]}
+        />
       </p>
       {recent.length > 0 && (
         <div className="open-recent">
@@ -264,28 +270,5 @@ export function OpenDialog({
         </div>
       )}
     </dialog>
-  );
-}
-
-/** Seconds since opening began, from 3 s on, and why a long wait is not a stuck one. */
-function Elapsed({ github }: { github: boolean }) {
-  const [seconds, setSeconds] = useState(0);
-  useEffect(() => {
-    const start = Date.now();
-    const t = window.setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000);
-    return () => window.clearInterval(t);
-  }, []);
-  // The line is always there, empty at first, so nothing moves when the time comes up.
-  return (
-    <p className="open-busy-elapsed">
-      {seconds >= 3 && (
-        <span>
-          {seconds} seconds so far.
-          {github &&
-            seconds >= 15 &&
-            " Still downloading from GitHub: how long that takes depends on the connection."}
-        </span>
-      )}
-    </p>
   );
 }

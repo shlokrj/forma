@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { MAX_IDEA } from "../../../src/idea/types";
 import { fetchInfo, type ScanPayload } from "../api";
-import { draftName, loadDrafts, newDraft, saveDraft } from "../ideaDraft";
+import { draftName, loadDrafts, newDraft, saveDraft, signature } from "../ideaDraft";
 import { ideaHash } from "../route";
+import { useShaping } from "../shaping";
 import { cx, reduceMotion } from "./DocMapView";
 import { CloseScene } from "./CloseScene";
-import { DeckScene } from "./DeckScene";
 import { FormScene } from "./FormScene";
 import { EXAMPLES } from "./IdeaPage";
 import { OpenForm, recentProjects, shortName } from "./OpenProject";
+import { Lines } from "./Lines";
+import { Showcase } from "./Showcase";
+import { Busy } from "./Busy";
 import { SiteBar, SiteFoot } from "./SiteBar";
 import { sourceName } from "./TopBar";
 
@@ -61,9 +64,16 @@ export function HomePage({
       </SiteBar>
       <main className="front">
         <FormScene>
-          <h1>From an idea to a project you understand</h1>
+          <h1>
+            <Lines of={["From an idea", "to a project you understand"]} />
+          </h1>
           <p className="front-lede">
-            Write down what you want to make, or open a repo. Forma shows you the shape of it.
+            <Lines
+              of={[
+                "Write down what you want to make, or open a repo.",
+                "Forma shows you the shape of it.",
+              ]}
+            />
           </p>
           <div className="front-start">
             <div className="front-doors" role="group" aria-label="Where to start">
@@ -90,7 +100,7 @@ export function HomePage({
             </div>
           </div>
         </FormScene>
-        <DeckScene />
+        <Showcase />
         <CloseScene
           onIdea={() => begin("idea")}
           onProject={() => begin("project")}
@@ -123,25 +133,34 @@ function useCurrent(scan: ScanPayload | null): string | null {
   return hosted && !mine ? null : name;
 }
 
-/** Write an idea here and it is given form on the next page. */
+/** Write an idea here and it is given form in the same box, then opened. */
 function IdeaDoor() {
   const [text, setText] = useState("");
   const [ideas] = useState(() => loadDrafts().slice(0, 2));
   const box = useRef<HTMLTextAreaElement>(null);
   const enough = text.trim().split(/\s+/).length >= 3;
-  const start = () => {
+  const { busy, error, run, stop } = useShaping();
+  const start = async () => {
     if (!enough) return;
-    const draft = newDraft(text);
+    const form = await run(text, []);
+    if (!form) return;
+    const draft = { ...newDraft(text), form, shapedFrom: signature(text, []) };
     saveDraft(draft);
-    location.hash = ideaHash(draft.id, true);
+    location.hash = ideaHash(draft.id);
   };
+  if (busy)
+    return (
+      <Busy title="Giving your idea form" onStop={stop}>
+        <p className="idea-quote">{text}</p>
+      </Busy>
+    );
   return (
     <>
       <form
         className="idea-box"
         onSubmit={(e) => {
           e.preventDefault();
-          start();
+          void start();
         }}
       >
         <label htmlFor="front-idea" className="sr-only">
@@ -156,7 +175,7 @@ function IdeaDoor() {
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
-              start();
+              void start();
             }
           }}
           placeholder="An app for… People can… It should never…"
@@ -167,6 +186,11 @@ function IdeaDoor() {
           </button>
         </div>
       </form>
+      {error && (
+        <p className="open-error" role="alert">
+          {error}
+        </p>
+      )}
       {ideas.length > 0 ? (
         <div className="open-recent">
           <h3>Your ideas</h3>
