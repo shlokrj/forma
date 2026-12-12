@@ -68,6 +68,19 @@ Generic intro, not a feature.
     expect(x.candidates[0]).toMatchObject({ type: "feature", name: "Search", confidence: 0.5 });
   });
 
+  it("reads the headings under a Features heading as the features", () => {
+    const x = extract(
+      "docs/spec.md",
+      "spec",
+      "# Spec\n\n## Features\n\n### Swap turns\n\n- [ ] Both people are told\n\n### Reminders\n\nWords.\n",
+    );
+    expect(summary(x)).toEqual([
+      "feature: Swap turns (unknown)",
+      "requirement: Both people are told <- Swap turns (open)",
+      "feature: Reminders (unknown)",
+    ]);
+  });
+
   it("treats a spec with only generic sections as one feature", () => {
     const x = extract(
       "specs/sso.md",
@@ -306,6 +319,15 @@ describe("extractDoc: decisions", () => {
       attrs: { number: "0003", status: "accepted" },
     });
     expect(x.docEntity).toBe(x.candidates[0]!.key);
+  });
+
+  it("reads the first entry of a new decision log", () => {
+    const x = extract(
+      "docs/decisions.md",
+      "adr",
+      "# Decisions\n\n## 001: Use SQLite\n\n- status: accepted\n",
+    );
+    expect(summary(x)).toEqual(["decision: Use SQLite (unknown)"]);
   });
 
   it("reads each entry of a decision log", () => {

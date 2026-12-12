@@ -258,6 +258,10 @@ export const plain = (heading: string) =>
 const PITCH_HEADING =
   /^(the )?(problem|problem statement|one[- ]liner|elevator pitch|pitch|vision|mission|why|why now|why this|audience|target (users|audience|experience)|who (it is|it's|this is|is it) for|(core |guiding |design )?principles|values|positioning|differentiators|what makes (it|us|this) different|what (we are|we're) building|what it is|north star|the experience|non-goals)$/;
 
+/** A heading over the features, each with a heading of its own under it: "Features", "Key features". */
+const FEATURE_CONTAINER =
+  /^(the )?((core|key|main|major|product|user|planned|mvp) )?(features?( list)?|functionality|capabilities)$/;
+
 const isGeneric = (heading: string) =>
   GENERIC_HEADINGS.has(plain(heading)) || PITCH_HEADING.test(plain(heading));
 
@@ -488,7 +492,11 @@ export function extractDoc(doc: ExtractInputDoc): DocExtraction {
   }
 
   if (!folder && kind === "spec") {
-    const featureSections = contentSections(doc).filter((s) => !isGeneric(s.heading));
+    const featureSections = contentSections(doc)
+      .flatMap((s) =>
+        FEATURE_CONTAINER.test(plain(s.heading)) && s.children.length ? s.children : [s],
+      )
+      .filter((s) => !isGeneric(s.heading));
     if (featureSections.length === 0 && WHOLE_PROJECT_TITLE.test(cleanName(doc.title))) {
       // A vision doc: what the project is for. Its sections are not features.
     } else if (featureSections.length === 0) {
@@ -747,7 +755,13 @@ export function extractDoc(doc: ExtractInputDoc): DocExtraction {
       return attrs;
     };
 
-    if (entries.length >= 2) {
+    // A new project's log has one entry at first; the doc's title tells it from a single ADR.
+    const isLog =
+      entries.length >= 2 ||
+      (entries.length === 1 &&
+        entries[0]!.heading !== doc.title &&
+        /^((architecture|design) )?(decisions?( (log|records?))?|adrs?)$/.test(plain(doc.title)));
+    if (isLog) {
       for (const s of entries) {
         const [, num, rest] = cleanName(s.heading).match(DECISION_ENTRY)!;
         add({

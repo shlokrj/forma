@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-12
 
+- The headings under a spec's "Features" heading are its features; they were read as one feature called "Features". A decision log with only its first entry is read as a log, not as one decision called "Decisions".
 - New direction: Forma also starts from an idea. Describe what you want to make, see its form, and get a prompt that has your agent write the docs. Vision, positioning and roadmap updated (phase 7; bidirectional sync is now phase 8), with a Claude Code plugin and a VS Code extension as later ways in.
 
 ### 2026-12-11
