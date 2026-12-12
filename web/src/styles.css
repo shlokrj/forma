@@ -2350,14 +2350,36 @@ code {
 
 /* Small screens: the panel becomes a bottom sheet */
 
+/* Notes about the project ("Updated", "Reading the docs: 4 of 30") hang under the bar's right
+   end, out of its row, so the bar never changes width when one comes or goes. */
 .topbar-live {
-  flex: none;
-  max-width: 280px;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 12px;
+  z-index: 1;
+  max-width: min(420px, calc(100% - 24px));
+  padding: 6px 12px;
   overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: var(--pill);
+  background: var(--card);
+  box-shadow: 0 4px 16px rgba(23, 23, 26, 0.08);
   font-size: 12.5px;
+  line-height: 16px;
   color: var(--muted);
   white-space: nowrap;
   text-overflow: ellipsis;
+  pointer-events: auto;
+  animation: live-in 240ms var(--ease) both;
+}
+.topbar-live:empty {
+  display: none;
+}
+@keyframes live-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 .topbar-live:not(:empty)::before {
   content: "";
@@ -2728,8 +2750,7 @@ code {
   .topbar-search input {
     padding-right: 10px;
   }
-  .topbar-matches,
-  .topbar-live {
+  .topbar-matches {
     display: none;
   }
   .topbar-search:has(.topbar-steps) input {
