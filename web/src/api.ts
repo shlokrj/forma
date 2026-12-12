@@ -1,9 +1,12 @@
 import type {
   AgentEvent,
+  AgentStatus,
   AskResult,
   DocPayload,
   EarlierPayload,
   FilePayload,
+  IdeaAnswer,
+  IdeaForm,
   InfoPayload,
   QuestionsPayload,
   ReadingStatus,
@@ -13,15 +16,19 @@ import type {
 
 export type {
   AgentEvent,
+  AgentStatus,
   AskResult,
   DocPayload,
   EarlierPayload,
   FilePayload,
+  IdeaAnswer,
+  IdeaForm,
   QuestionsPayload,
   ReadingStatus,
   ScanEvent,
   ScanPayload,
 };
+export type { IdeaFile, IdeaPart, IdeaQuestion } from "../../src/idea/types";
 export type { Answer, AnswerGroup, AnswerItem, Query, Target } from "../../src/query/types";
 export type { Evidence, Finding, VerifyStatus } from "../../src/verify/types";
 export type { DocKind } from "../../src/classify/classify";
@@ -98,6 +105,18 @@ export const openProject = (input: string) =>
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ input }),
+  });
+
+/** Whether a language model is connected, and which. */
+export const fetchAgentStatus = () => request<AgentStatus>("/api/agent");
+
+/** Give an idea form. Needs no open project, and the server keeps nothing. */
+export const shapeIdea = (text: string, answers: IdeaAnswer[], signal: AbortSignal) =>
+  request<IdeaForm>("/api/idea", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ text, answers }),
+    signal,
   });
 
 /** Ask the agent; `onEvent` hears each step and then the answer, as they come. */

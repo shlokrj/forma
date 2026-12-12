@@ -46,6 +46,12 @@ describe("shapeByRules", () => {
     ]);
   });
 
+  it("says enough in the summary", () => {
+    expect(
+      shapeByRules("A web app for birds. They upload a recording from a walk. More.").summary,
+    ).toBe("A web app for birds. They upload a recording from a walk.");
+  });
+
   it("reads a bulleted list as the features", () => {
     const f = featuresIn(
       "A recipe box.\n\n- **Import**: paste a link\n- Meal plan\n- Shopping list",
@@ -70,6 +76,14 @@ describe("shapeByRules", () => {
       expect(names.size).toBe(parts.length);
       for (const p of parts) for (const u of p.uses) expect(names, `${text}: ${u}`).toContain(u);
     }
+  });
+
+  it("keeps a tool with no server small, and its limits out of its features", () => {
+    const form = shapeByRules(
+      "A command line tool that sorts photos. It can undo what it did, and it never deletes anything. No server.",
+    );
+    expect(form.parts.map((p) => p.name)).not.toContain("File storage");
+    expect(form.features.map((f) => f.name)).toEqual(["Undo what it did"]);
   });
 
   it("suggests files the idea calls for, and only those", () => {

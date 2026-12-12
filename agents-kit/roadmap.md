@@ -81,7 +81,7 @@ Forma also starts before there is a repo: describe an idea, see its form, and ge
 - [x] Shape an idea: what it does, its parts and how they connect, what is undecided; by a model when one is connected, by rules otherwise
 - [x] Suggest the Markdown files it needs, each with what it should cover
 - [x] One prompt for the user's agent that follows the files picked and the questions answered
-- [ ] An idea page, reached from the first screen and from an open project
+- [x] An idea page, reached from the first screen and from an open project
 - [x] The same from the terminal: `forma idea "…"`
 - [ ] Change the form by hand: rename, add or drop a feature or a part
 - [ ] The same for a project that exists: which docs it is missing, with a prompt to write them from the code

@@ -41,7 +41,8 @@ export function nameIn(text: string): string | null {
 
 function firstSentence(text: string): string {
   const line = text.trim().split(/\n+/)[0]!.trim();
-  const s = line.match(/^.{12,}?[.!?](?=\s|$)/)?.[0] ?? line;
+  // "A web app for birdwatchers." says too little alone, so the next sentence comes with it.
+  const s = line.match(/^.{48,}?[.!?](?=\s|$)/)?.[0] ?? line;
   if (s.length <= 220) return s;
   return `${s.slice(0, 220).replace(/\s+\S*$/, "")}…`;
 }
@@ -65,6 +66,8 @@ export function featuresIn(text: string): IdeaFeature[] {
     const name = clean(bullets.length ? head! : raw);
     const words = name.split(/\s+/).length;
     const key = name.toLowerCase();
+    // "and it never deletes anything" is a limit, not something to do.
+    if (!bullets.length && /^(it|they|never|not|no)\b/i.test(name)) continue;
     if (words < (bullets.length ? 1 : 2) || words > 12 || seen.has(key)) continue;
     seen.add(key);
     features.push({ name, what: bullets.length ? clean(rest.join(": ")) : "" });
@@ -132,7 +135,8 @@ function partsFor(s: ReadonlySet<Signal>): IdeaPart[] {
       what: "Sends reminders and messages on time.",
       uses: [],
     });
-  if (s.has("files"))
+  // Without a server, files stay where they are.
+  if (s.has("files") && shared)
     services.push({ name: "File storage", what: "Keeps uploaded files.", uses: [] });
   if (s.has("places"))
     services.push({ name: "Maps", what: "An outside service for maps and places.", uses: [] });

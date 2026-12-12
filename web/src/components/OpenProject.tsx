@@ -1,6 +1,7 @@
 import { useLinger } from "./Presence";
 import { useEffect, useRef, useState } from "react";
 import { fetchInfo, openProject, pickFolder, type ScanPayload } from "../api";
+import { IDEA_HASH } from "../route";
 import { withTransition } from "../transition";
 import { Credit } from "./Credit";
 import { LogoMark } from "./Logo";
@@ -230,6 +231,21 @@ export function OpenForm({ onOpened, autoFocus, onBusy }: OpenFormProps) {
   );
 }
 
+/** The way in for someone with no repo yet. */
+function StartFromIdea() {
+  return (
+    <a className="open-idea" href={IDEA_HASH}>
+      <span className="open-idea-dot" aria-hidden="true" />
+      <span className="open-choose-text">
+        <span className="open-choose-title">Start from an idea</span>
+        <span className="open-choose-note">
+          No docs yet? Describe it, and get a prompt that has your agent write them
+        </span>
+      </span>
+    </a>
+  );
+}
+
 /** The first screen when Forma was started without a project. */
 export function Welcome({ onOpened }: FormProps) {
   // One logo throughout: while a project is read, the headline gives way and the mark glides
@@ -243,13 +259,14 @@ export function Welcome({ onOpened }: FormProps) {
         </span>
         {!busy && (
           <>
-            <h1 className="welcome-title">Understand any project from its docs</h1>
+            <h1 className="welcome-title">From an idea to a project you understand</h1>
             <p className="welcome-lede">
-              Point Forma at a repo. It reads the Markdown, draws the architecture, walks you
-              through it, and checks what the docs say against the code.
+              Start with an idea and get docs your coding agent can build from. Or point Forma at a
+              repo to see its architecture, and where its docs and code disagree.
             </p>
           </>
         )}
+        {!busy && <StartFromIdea />}
         <OpenForm onOpened={onOpened} autoFocus onBusy={setBusy} />
       </div>
       <footer className="welcome-foot">

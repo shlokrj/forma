@@ -4,13 +4,14 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 6: explain the project**: every item is done (the architecture tour, changes that spread step by step, the home page, layers, what to do next, opening projects from the app, tours of a feature and of the timeline, and views that keep your place). Its exit, someone new explaining the architecture after the tour, is still to be tried with a person. Phases 0–5 are done. Now: **phase 7, from an idea to docs** (decision 021). Bidirectional sync moves to phase 8.
+**Phase 6: explain the project**: every item is done (the architecture tour, changes that spread step by step, the home page, layers, what to do next, opening projects from the app, tours of a feature and of the timeline, and views that keep your place). Its exit, someone new explaining the architecture after the tour, is still to be tried with a person. Phases 0–5 are done. Now: **phase 7, from an idea to docs** (decision 021); the idea page and `forma idea` work, and changing the form by hand and finding the docs an existing project is missing are next. Bidirectional sync moves to phase 8.
 
 ## Log
 
 ### 2026-12-12
 
-- An idea takes form (`src/idea/`): what it does, its parts and what uses what, the questions left open and the Markdown files worth writing, by a connected model or by rules. One prompt for the user's agent is built from it, and `forma idea "…"` prints it, so it can be piped into an agent. The outlines it asks for are filled in and scanned by a test, so Forma can draw what comes back; that test found the two reading bugs below.
+- The idea page (`#/idea`), from the first screen, the home page and the no-docs screen: write the idea, see its parts drawn with what uses what, answer what is open and tick the files to write, with the prompt beside it. The prompt follows every click, moving to what changed and marking it. The draft stays in the browser. Checked with a stand-in model, with rules only and as a hosted site, at five widths from 390 to 1440 and with reduced motion. Still to try: a real model shaping an idea, and an agent given the prompt.
+- An idea takes form (`src/idea/`): what it does, its parts and what uses what, the questions left open and the Markdown files worth writing, by a connected model or by rules. One prompt for the user's agent is built from it, and `forma idea "…"` prints it, so it can be handed to an agent. The outlines it asks for are filled in and scanned by a test, so Forma can draw what comes back; that test found the two reading bugs below.
 - The headings under a spec's "Features" heading are its features; they were read as one feature called "Features". A decision log with only its first entry is read as a log, not as one decision called "Decisions".
 - New direction: Forma also starts from an idea. Describe what you want to make, see its form, and get a prompt that has your agent write the docs. Vision, positioning and roadmap updated (phase 7; bidirectional sync is now phase 8), with a Claude Code plugin and a VS Code extension as later ways in.
 

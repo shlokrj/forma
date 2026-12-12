@@ -30,7 +30,7 @@ examples
   forma serve github:owner/repo#v2 --port 5000
   forma ask . "What is affected if I change the database?"
   forma ask . "Which requirements aren't implemented?"
-  forma idea "A phone app for roommates to split chores" | claude
+  claude "$(forma idea 'A phone app for roommates to split chores')"
 
 options
   --json              print the full scan (or the shaped idea) as json
@@ -206,7 +206,7 @@ async function runAsk(
   }
 }
 
-/** The prompt goes to stdout on its own, so it can be piped into an agent. */
+/** The prompt goes to stdout on its own, so it can be handed to an agent. */
 async function runIdea(text: string, opts: { json: boolean }): Promise<number> {
   if (text.trim().split(/\s+/).length < 3 || text.length > MAX_IDEA) {
     process.stderr.write(

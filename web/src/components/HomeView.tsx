@@ -20,7 +20,7 @@ import {
   type Swatch,
 } from "../kinds";
 import { displayName, type ModelIndex } from "../model";
-import type { Route, View } from "../route";
+import { IDEA_HASH, type Route, type View } from "../route";
 import type { Entity } from "../api";
 import { cx } from "./DocMapView";
 import { sourceName } from "./TopBar";
@@ -89,6 +89,9 @@ export function HomeView({ scan, ix, navigate, onOpenProject, onOpened }: Props)
             <button type="button" className="link-btn" onClick={onOpenProject}>
               Open another project
             </button>
+            <a className="link-btn" href={IDEA_HASH}>
+              Start from an idea
+            </a>
           </p>
           <h1>See how {headingName(scan, name)} fits together</h1>
           <p className="home-lede">

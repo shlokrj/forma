@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchEarlierDocs, openProject, type EarlierPayload, type ScanPayload } from "../api";
+import { IDEA_HASH } from "../route";
 import { OpenForm } from "./OpenProject";
 
 type Earlier = EarlierPayload["earlier"];
@@ -85,6 +86,13 @@ export function NoDocs({
           )}
         </section>
       )}
+      <p>
+        Still at the start?{" "}
+        <a className="link-btn" href={IDEA_HASH}>
+          Describe the idea
+        </a>{" "}
+        and get a prompt that has your agent write the docs.
+      </p>
       <div className="no-docs-other">
         <h2>Open another project</h2>
         <OpenForm onOpened={(next) => onOpened(next)} />

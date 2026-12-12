@@ -1,0 +1,125 @@
+import { useEffect, useMemo, useState } from "react";
+import type { IdeaPart } from "../api";
+import { layoutParts, PART_H, PART_W } from "../ideaLayout";
+import { useNarrow } from "../narrow";
+import { cx } from "./DocMapView";
+
+const listing = (names: string[]) =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+
+/** The parts an idea needs and what uses what. Pick one to read its job. */
+export function IdeaMap({ parts }: { parts: IdeaPart[] }) {
+  const narrow = useNarrow();
+  const { nodes, arrows, w, h } = useMemo(() => layoutParts(parts), [parts]);
+  const [picked, setPicked] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  useEffect(() => setPicked(null), [parts]);
+
+  const usedBy = (name: string) => parts.filter((p) => p.uses.includes(name)).map((p) => p.name);
+
+  // Cards scaled down to a phone's width can't be read; the same facts as a list can.
+  if (narrow) {
+    return (
+      <ul className="idea-parts">
+        {parts.map((p) => (
+          <li key={p.name}>
+            <strong>{p.name}</strong>
+            <span>{p.what}</span>
+            {p.uses.length > 0 && <span className="muted">Uses {listing(p.uses)}</span>}
+          </li>
+        ))}
+      </ul>
+    );
+  }
+
+  const at = over ?? picked;
+  const shown = at ? parts.find((p) => p.name === at) : undefined;
+  const near = (name: string) =>
+    !shown || name === shown.name || shown.uses.includes(name) || usedBy(shown.name).includes(name);
+
+  return (
+    <figure className="idea-map">
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        style={{ width: w }}
+        role="group"
+        aria-label="The parts and what uses what"
+      >
+        <defs>
+          <marker
+            id="idea-arrow"
+            viewBox="0 0 8 8"
+            refX="7"
+            refY="4"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto"
+          >
+            <path d="M0,0.5 L7.5,4 L0,7.5 z" fill="rgba(23,23,26,0.5)" />
+          </marker>
+        </defs>
+        {arrows.map((a) => (
+          <path
+            key={`${a.from}>${a.to}`}
+            className={cx(
+              "idea-arrow",
+              shown && a.from !== shown.name && a.to !== shown.name && "is-dim",
+            )}
+            d={a.d}
+            pathLength={1}
+            markerEnd="url(#idea-arrow)"
+            style={{ "--col": a.col } as React.CSSProperties}
+          />
+        ))}
+        {nodes.map(({ part, x, y, col, lines }) => (
+          <g
+            key={part.name}
+            transform={`translate(${x} ${y})`}
+            className={cx(
+              "idea-part",
+              !near(part.name) && "is-dim",
+              picked === part.name && "is-picked",
+            )}
+            style={{ "--col": col } as React.CSSProperties}
+            role="button"
+            tabIndex={0}
+            aria-pressed={picked === part.name}
+            aria-label={part.name}
+            onPointerEnter={(e) => e.pointerType === "mouse" && setOver(part.name)}
+            onPointerLeave={() => setOver(null)}
+            onClick={() => setPicked((p) => (p === part.name ? null : part.name))}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              e.preventDefault();
+              setPicked((p) => (p === part.name ? null : part.name));
+            }}
+          >
+            <g className="idea-part-card">
+              <rect width={PART_W} height={PART_H} rx={14} />
+              {lines.map((line, i) => (
+                <text key={i} x={14} y={PART_H / 2 + 5 + (i - (lines.length - 1) / 2) * 17}>
+                  {line}
+                </text>
+              ))}
+            </g>
+          </g>
+        ))}
+      </svg>
+      {/* Two lines are always kept for this, so nothing under the map moves. */}
+      <figcaption aria-live="polite">
+        {shown ? (
+          <>
+            <strong>{shown.name}.</strong> {shown.what}
+            {usedBy(shown.name).length > 0 && (
+              <span className="muted"> Used by {listing(usedBy(shown.name))}.</span>
+            )}
+          </>
+        ) : (
+          <span className="muted">
+            An arrow points from a part to what it uses. Pick a part to read its job.
+          </span>
+        )}
+      </figcaption>
+    </figure>
+  );
+}

@@ -4850,6 +4850,7 @@ code {
   text-wrap: balance;
 }
 .welcome-lede {
+  text-wrap: pretty;
   max-width: 34rem;
   margin: 16px 0 32px;
   font-size: 18px;
@@ -6140,5 +6141,634 @@ body.is-resizing {
     details::details-content {
       transition: none !important;
     }
+  }
+}
+
+/* From an idea to docs: the idea in the user's words, then its form on the left and, always in
+   sight beside it, the prompt it makes. Lemon is the idea's swatch. */
+
+.open-idea {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 12px;
+  padding: 20px 24px;
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--ink);
+  text-decoration: none;
+  transition:
+    border-color 200ms var(--ease),
+    transform 200ms var(--ease),
+    box-shadow 200ms var(--ease);
+}
+.open-idea:hover {
+  border-color: var(--rule-strong);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+.open-idea .open-choose-note {
+  color: var(--muted);
+}
+.open-idea-dot {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(120% 120% at 28% 22%, #fff1c2 0%, #e0a100 100%);
+}
+
+.idea {
+  height: 100%;
+  overflow-y: auto;
+  background: var(--card);
+}
+.idea-bar {
+  position: sticky;
+  top: 12px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 56px;
+  margin: 12px 12px 0;
+  padding: 0 10px 0 14px;
+  border-radius: 20px;
+  view-transition-name: topbar;
+}
+.idea .wordmark {
+  color: inherit;
+  text-decoration: none;
+}
+.idea .wordmark-text {
+  display: inline;
+}
+.idea-bar-end {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.idea-back {
+  min-width: 0;
+}
+.idea-back > span {
+  overflow: hidden;
+  max-width: 24ch;
+  text-overflow: ellipsis;
+}
+
+.idea-write {
+  display: flex;
+  flex-direction: column;
+  width: min(720px, 100%);
+  min-height: calc(100% - 68px);
+  margin: 0 auto;
+  padding: clamp(32px, 10vh, 112px) 24px 24px;
+  animation: view-in 460ms var(--ease) backwards;
+}
+.idea h1 {
+  margin: 0;
+  font-size: clamp(34px, 4.6vw, 52px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.idea-lede {
+  max-width: 38rem;
+  margin: 16px 0 0;
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.idea-box {
+  margin-top: 32px;
+  border: 1px solid var(--rule);
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: var(--shadow-md);
+  transition:
+    border-color 150ms var(--ease),
+    box-shadow 150ms var(--ease);
+}
+.idea-box:focus-within {
+  border-color: var(--rule-strong);
+  box-shadow:
+    0 0 0 4px rgba(224, 161, 0, 0.14),
+    var(--shadow-md);
+}
+.idea-box textarea {
+  display: block;
+  width: 100%;
+  height: 208px;
+  padding: 20px 24px 8px;
+  border: 0;
+  border-radius: 24px;
+  background: none;
+  font: 400 17px/1.55 var(--sans);
+  color: inherit;
+  resize: none;
+  outline: none;
+}
+.idea-box textarea::placeholder {
+  color: var(--muted);
+}
+.idea-box-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px 12px 24px;
+  font-size: 13px;
+}
+.idea-box-foot > .muted {
+  flex: 1;
+}
+.idea-box-foot .btn {
+  height: 44px;
+  padding: 0 22px;
+  font-size: 14px;
+}
+.idea-reader {
+  min-height: 40px;
+  margin: 12px 4px 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--muted);
+}
+.idea-reader span {
+  animation: fade-in 240ms ease-out backwards;
+}
+.idea-examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 4px 0;
+  font-size: 13px;
+}
+.idea-chip {
+  min-height: 32px;
+  padding: 5px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--pill);
+  background: var(--card);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease),
+    border-color 150ms var(--ease);
+}
+.idea-chip:hover {
+  border-color: var(--rule-strong);
+  background: var(--wash);
+}
+.idea-chip[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+.idea-foot {
+  margin-top: auto;
+  padding-top: 48px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.idea-shaping h1 {
+  margin-top: 24px;
+}
+.idea-quote {
+  display: -webkit-box;
+  max-width: 36rem;
+  margin: 16px 0 24px;
+  overflow: hidden;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
+
+/* The form of the idea, and the prompt beside it */
+.idea-shaped {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  gap: 56px;
+  align-items: start;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 48px 40px 64px;
+  animation: view-in 460ms var(--ease) backwards;
+}
+.idea-main {
+  display: flex;
+  flex-direction: column;
+  gap: 56px;
+  min-width: 0;
+}
+.idea-main h2 {
+  margin: 0 0 16px;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.idea-main h2:has(+ .idea-note) {
+  margin-bottom: 4px;
+}
+.idea-note {
+  max-width: 38rem;
+  margin: 0 0 16px;
+  color: var(--muted);
+}
+.idea-by {
+  max-width: 38rem;
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.idea-map {
+  margin: 0;
+  padding: 32px 20px 20px;
+  border-radius: 28px;
+  background:
+    radial-gradient(70% 80% at 12% 10%, rgba(255, 252, 240, 0.95) 0%, rgba(255, 252, 240, 0) 70%),
+    radial-gradient(130% 130% at 100% 100%, #f0c24a 0%, #f8da85 34%, #fdeab5 64%, #fff6d9 100%);
+}
+.idea-map svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+  overflow: visible;
+}
+.idea-map figcaption {
+  min-height: 44px;
+  margin: 24px 4px 0;
+  line-height: 22px;
+  color: var(--ink);
+}
+.idea-map figcaption .muted {
+  color: #6b5a2a;
+}
+.idea-part {
+  cursor: pointer;
+  outline: none;
+  transition: opacity 200ms ease-out;
+}
+.idea-part-card {
+  animation: home-rise 560ms var(--ease) backwards;
+  animation-delay: calc(var(--col) * 130ms + 120ms);
+}
+.idea-part rect {
+  fill: #fff;
+  stroke: rgba(23, 23, 26, 0.08);
+  filter: drop-shadow(0 4px 12px rgba(120, 84, 0, 0.1));
+  transition: stroke 150ms var(--ease);
+}
+.idea-part:hover rect,
+.idea-part.is-picked rect {
+  stroke: var(--ink);
+}
+.idea-part:focus-visible rect {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.idea-part text {
+  font: 500 15px var(--sans);
+  fill: var(--ink);
+}
+.idea-arrow {
+  fill: none;
+  stroke: rgba(23, 23, 26, 0.4);
+  stroke-width: 1.5;
+  stroke-dasharray: 1;
+  animation: idea-draw 480ms var(--ease) backwards;
+  animation-delay: calc(var(--col) * 130ms + 80ms);
+  transition: opacity 200ms ease-out;
+}
+@keyframes idea-draw {
+  from {
+    opacity: 0;
+    stroke-dashoffset: 1;
+  }
+}
+.idea-part.is-dim {
+  opacity: 0.45;
+}
+.idea-arrow.is-dim {
+  opacity: 0.15;
+}
+.idea-parts {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 20px;
+  border-radius: 20px;
+  background: #fff6d9;
+  list-style: none;
+}
+.idea-parts .muted {
+  color: #6b5a2a;
+}
+.idea-parts li,
+.idea-features li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.idea-parts strong,
+.idea-features strong,
+.idea-map strong {
+  font-weight: 600;
+}
+
+.idea-features {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 20px 32px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.idea-features span {
+  color: var(--ink-2);
+}
+
+.idea-questions {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+.idea-question {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.idea-question label {
+  font-size: 16px;
+  font-weight: 600;
+}
+.idea-question p {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+.idea-answer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.idea-answer input {
+  flex: 1 1 220px;
+  min-width: 0;
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--pill);
+  background: var(--card);
+}
+.idea-answer input::placeholder {
+  color: var(--muted);
+}
+.idea-answer input:focus {
+  border-color: var(--ink);
+  outline: none;
+}
+.idea-again {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 20px;
+  font-size: 13px;
+}
+.idea-again .btn {
+  flex: none;
+  font-size: 14px;
+}
+
+.idea-files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+.idea-file {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.idea-file label {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: 2px 14px;
+  cursor: pointer;
+}
+.idea-file input {
+  grid-row: 1 / span 2;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--ink);
+  cursor: pointer;
+}
+.idea-file-path {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--mono);
+  font-size: 13.5px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.idea-file-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.idea-file-why {
+  color: var(--ink-2);
+}
+.idea-file:not(.is-picked) :is(.idea-file-path, .idea-file-why) {
+  color: var(--muted);
+}
+.idea-file details {
+  margin: 6px 0 0 34px;
+  font-size: 13px;
+}
+.idea-file summary {
+  width: fit-content;
+  color: var(--muted);
+  cursor: pointer;
+}
+.idea-file summary:hover {
+  color: var(--ink);
+}
+.idea-file details ul {
+  margin: 0;
+  padding: 8px 0 4px 18px;
+  color: var(--ink-2);
+}
+.idea-file details li {
+  padding: 2px 0;
+}
+
+/* One height whatever the prompt's length, so it never moves as it is put together. */
+.idea-prompt {
+  position: sticky;
+  top: 92px;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 132px);
+  min-height: 360px;
+  border: 1px solid var(--rule);
+  border-radius: 24px;
+  background: var(--card);
+  box-shadow: var(--shadow-md);
+  overflow: hidden;
+}
+.idea-prompt header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 18px 16px 22px;
+}
+.idea-prompt h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.idea-prompt header p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.idea-copy {
+  flex: none;
+  justify-content: center;
+  width: 136px;
+  height: 40px;
+}
+.idea-prompt pre {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 16px 22px;
+  overflow: auto;
+  border-block: 1px solid var(--rule);
+  background: var(--paper);
+  font: 400 12px/1.6 var(--mono);
+  color: var(--ink-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.idea-prompt pre {
+  position: relative;
+}
+.idea-line {
+  display: block;
+  min-height: 1.6em;
+  margin-inline: -6px;
+  padding-inline: 6px;
+  transition: background-color 900ms ease-out;
+}
+.idea-line.is-new {
+  background-color: #ffefb8;
+  transition-duration: 120ms;
+}
+.idea-prompt pre:focus-visible {
+  outline-offset: -2px;
+}
+.idea-prompt footer {
+  padding: 14px 22px 18px;
+  font-size: 13px;
+}
+.idea-prompt footer p {
+  margin: 0 0 8px;
+  color: var(--ink-2);
+}
+.idea-copybar {
+  display: none;
+}
+.idea-bar .btn:disabled,
+.idea .btn:disabled {
+  cursor: default;
+}
+
+@media (max-width: 1400px) {
+  .idea-shaped {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 40px;
+  }
+}
+@media (max-width: 1240px) {
+  .idea-shaped {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 800px;
+    padding-bottom: 104px;
+  }
+  .idea-prompt {
+    position: static;
+    height: 70vh;
+  }
+  .idea-prompt .idea-copy {
+    display: none;
+  }
+  .idea-copybar {
+    position: fixed;
+    bottom: 12px;
+    left: 50%;
+    z-index: 30;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: min(760px, calc(100% - 24px));
+    padding: 8px 8px 8px 18px;
+    border-radius: 18px;
+    font-weight: 500;
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 760px) {
+  .idea-write {
+    padding-inline: 20px;
+  }
+  .idea-box textarea {
+    height: 232px;
+    padding-inline: 18px;
+  }
+  .idea-box-foot {
+    padding-left: 18px;
+  }
+  .idea-shaped {
+    gap: 40px;
+    padding: 32px 20px 104px;
+  }
+  .idea-main {
+    gap: 40px;
+  }
+  .idea-back {
+    display: none;
+  }
+  .idea-again {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  /* Phones zoom in on a field with smaller text. */
+  .idea-answer input {
+    height: 44px;
+    font-size: 16px;
+  }
+  .idea-chip {
+    min-height: 40px;
   }
 }

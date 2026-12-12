@@ -46,6 +46,10 @@ export const EMPTY_ROUTE: Route = {
   tour: false,
 };
 
+/** The page for an idea with no project yet. It stands beside the views, not among them. */
+export const IDEA_HASH = "#/idea";
+export const isIdeaHash = (hash: string) => /^#\/idea(\?|$)/.test(hash);
+
 const isView = (v: string): v is View => (VIEWS as readonly string[]).includes(v);
 
 export function parseHash(hash: string): Route {

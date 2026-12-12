@@ -17,17 +17,18 @@ import { CodePanel } from "./components/CodePanel";
 import { cx, DocMapView, reduceMotion } from "./components/DocMapView";
 import { FeaturesView } from "./components/FeaturesView";
 import { HomeView } from "./components/HomeView";
+import { IdeaPage } from "./components/IdeaPage";
 import { NoDocs } from "./components/NoDocs";
 import { OpenDialog, Welcome } from "./components/OpenProject";
 import { withTransition } from "./transition";
 import { TimelineView } from "./components/TimelineView";
 import { ShortcutsDialog, isTyping } from "./components/Shortcuts";
-import { TAB_VIEWS, TopBar } from "./components/TopBar";
+import { sourceName, TAB_VIEWS, TopBar } from "./components/TopBar";
 import { isAlert } from "./checks";
 import { docRoute, indexModel } from "./model";
 import { placeIn } from "./place";
 import type { MatchState, SearchStep } from "./search";
-import { formatHash, parseHash, VIEW_LABELS, type Route, type View } from "./route";
+import { formatHash, isIdeaHash, parseHash, VIEW_LABELS, type Route, type View } from "./route";
 
 export function App() {
   const [scan, setScan] = useState<ScanPayload | null>(null);
@@ -47,6 +48,47 @@ export function App() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // An idea has a page of its own, whether or not a project is open.
+  const [onIdea, setOnIdea] = useState(() => isIdeaHash(location.hash));
+  const wasOnIdea = useRef(onIdea);
+  useEffect(() => {
+    const sync = () => {
+      const next = isIdeaHash(location.hash);
+      if (next === wasOnIdea.current) return;
+      wasOnIdea.current = next;
+      // The project may have changed, or been read by a model, while its page was away.
+      if (!next) {
+        clearDocCache();
+        void load();
+      }
+      withTransition(() => setOnIdea(next));
+    };
+    window.addEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
+    return () => {
+      window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
+    };
+  }, [load]);
+
+  if (onIdea) {
+    return (
+      <IdeaPage
+        project={scan ? sourceName(scan).name : null}
+        onOpened={(next) => {
+          history.replaceState(null, "", "#/home");
+          wasOnIdea.current = false;
+          clearDocCache();
+          withTransition(() => {
+            setScan(next);
+            setNoProject(false);
+            setOnIdea(false);
+          });
+        }}
+      />
+    );
+  }
 
   if (noProject && !scan) {
     return (
@@ -107,7 +149,10 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
   const ix = useMemo(() => indexModel(scan.model), [scan]);
 
   useEffect(() => {
-    const sync = () => setRoute(parseHash(location.hash));
+    const sync = () => {
+      // The idea page takes over; this one stays as it is until it has.
+      if (!isIdeaHash(location.hash)) setRoute(parseHash(location.hash));
+    };
     window.addEventListener("hashchange", sync);
     window.addEventListener("popstate", sync);
     return () => {
