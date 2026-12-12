@@ -8,6 +8,7 @@ import { SourceLink } from "./SourceLink";
 import { useMatchCursor, type MatchState, type SearchStep } from "../search";
 import { ownLine } from "./NextSteps";
 import { useListKeys } from "./Shortcuts";
+import { Lines } from "./Lines";
 
 interface Props {
   scan: ScanPayload;
@@ -168,7 +169,9 @@ function Group({
     <article className="checks">
       <header className="checks-head">
         <Heading>{group.title}</Heading>
-        <p>{group.note}</p>
+        <p>
+          <Lines of={group.note.split(/(?<=\.) (?=[A-Z])/)} />
+        </p>
       </header>
       {docs.map(([path, findings], i) => {
         const feature = findings

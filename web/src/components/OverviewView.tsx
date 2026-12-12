@@ -24,6 +24,7 @@ import type { Route, View } from "../route";
 import type { Entity } from "../api";
 import { cx } from "./DocMapView";
 import { sourceName } from "./TopBar";
+import { Lines } from "./Lines";
 
 interface Props {
   scan: ScanPayload;
@@ -157,7 +158,9 @@ export function OverviewView({ scan, ix, navigate, onOpened }: Props) {
           >
             <div key={way.view} className="home-way-body">
               <h3>{way.title}</h3>
-              <p>{way.text}</p>
+              <p>
+                <Lines of={way.text.split(/(?<=\.) (?=[A-Z])/)} />
+              </p>
               <dl className="home-figures">
                 {way.figures.map((f) => (
                   <div key={f.label}>

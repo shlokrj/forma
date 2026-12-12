@@ -167,6 +167,23 @@ export function ArchitectureView({
     if (selected) frame(selected);
   }, [selected, frame]);
 
+  // The overview keeps to the room it has, such as while a doc's panel closes beside it, until
+  // the reader moves the map or something is picked.
+  const moved = useRef(false);
+  const still = !selected && !step;
+  useEffect(() => {
+    const el = pane.current;
+    if (!el || !still) return;
+    let width = el.clientWidth;
+    const seen = new ResizeObserver(() => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      if (!moved.current) showOverview(rf, el, 0);
+    });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [still, mode, rf]);
+
   // Each stop of the tour brings its cards into view, beside the tour card.
   useEffect(() => {
     if (!step) return;
@@ -393,6 +410,9 @@ export function ArchitectureView({
         elementsSelectable={false}
         fitView
         fitViewOptions={OVERVIEW_FIT}
+        onMoveStart={(event) => {
+          if (event) moved.current = true;
+        }}
         onInit={() => {
           requestAnimationFrame(() =>
             selected ? frame(selected) : showOverview(rf, pane.current, 0),

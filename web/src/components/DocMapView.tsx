@@ -67,9 +67,9 @@ export function DocMapView({ scan, route, navigate, query, step, onMatchCount }:
       padding: { top: "112px", right: "48px", bottom: "88px", left: "48px" },
       maxZoom: 1,
     } as const;
-    // A phone shows a dozen cards readably; a big screen about sixty.
+    // A phone shows a few cards readably; a big screen about sixty.
     const narrow = window.matchMedia("(max-width: 760px)").matches;
-    if (layout.nodes.length <= (narrow ? 12 : 60)) return fit;
+    if (layout.nodes.length <= (narrow ? 3 : 60)) return fit;
     // Start where a newcomer would: the README nearest the root, else the top of the map.
     const readme = layout.nodes
       .filter((n) => n.type === "doc" && n.data.kind === "readme")
@@ -79,7 +79,11 @@ export function DocMapView({ scan, route, navigate, query, step, onMatchCount }:
       })[0];
     const top = Math.min(...layout.nodes.map((n) => n.position.y));
     const start = readme ? [readme] : layout.nodes.filter((n) => n.position.y < top + 480);
-    return { ...fit, minZoom: 0.6, nodes: start.map((n) => ({ id: n.id })) };
+    const nodes = start.map((n) => ({ id: n.id }));
+    // On a phone the first card keeps to the left, so what it links to is in sight beside it.
+    if (narrow)
+      return { padding: { ...fit.padding, left: "20px", right: "180px" }, maxZoom: 0.7, nodes };
+    return { ...fit, minZoom: 0.6, nodes };
   }, [layout.nodes]);
 
   const centerOn = useCallback(

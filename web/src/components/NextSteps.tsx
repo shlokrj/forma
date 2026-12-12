@@ -4,6 +4,7 @@ import { isAlert } from "../checks";
 import { swatchFill, type Swatch } from "../kinds";
 import { displayName, entityRoute, timeline, type ModelIndex } from "../model";
 import type { Route } from "../route";
+import { Lines } from "./Lines";
 
 interface Props {
   scan: ScanPayload;
@@ -128,8 +129,12 @@ export function NextSteps({ scan, ix, navigate }: Props) {
         <h1 id="next-title">What to do next</h1>
       </header>
       <p className="next-lede">
-        From the docs, checked against the code: what to fix, what is next on the roadmap and what
-        is not built yet.
+        <Lines
+          of={[
+            "From the docs, checked against the code.",
+            "What to fix, what is next on the roadmap and what is not built yet.",
+          ]}
+        />
       </p>
       <div className="next-grid">
         {shown.map((c) => (
