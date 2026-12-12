@@ -1,3 +1,4 @@
+import { ModelError } from "../agent/provider.js";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -342,5 +343,58 @@ describe("reading the docs with a model", () => {
       e.sources.some((s) => s.evidence === "read as a feature by test-model"),
     );
     expect(read.length).toBeGreaterThan(0);
+  });
+});
+
+describe("reading when a model is used up part way", () => {
+  it("hands the docs left to the other model, and reads none twice", async () => {
+    const by: Record<string, string[]> = { gemini: [], groq: [] };
+    let calls = 0;
+    const app = await serve({
+      input: medium,
+      webDir: null,
+      port: 0,
+      watch: false,
+      readerCache: false,
+      agent: {
+        env: { GROQ_API_KEY: "q", GEMINI_API_KEY: "g" },
+        probeLocal: false,
+        list: async (cfg) => [
+          { id: cfg.provider === "gemini" ? "gemini-3.8-flash" : "openai/gpt-oss-120b" },
+        ],
+        chat: async (cfg, messages) => {
+          const text = messages.at(-1)!.content ?? "";
+          const paths = text
+            .split(/^=== Path: /m)
+            .slice(1)
+            .map((b) => b.split("\n")[0]!);
+          // Gemini gets every doc at once and its answer is cut off; it reads the first half of
+          // them, then is out for the day.
+          if (cfg.provider === "gemini") {
+            if (by.gemini!.length) throw new ModelError("used up", 429, undefined, true);
+            if (++calls === 1) return { content: '{"docs": [', toolCalls: [] };
+          }
+          by[cfg.provider]!.push(...paths);
+          return {
+            content: JSON.stringify({ docs: paths.map((path) => ({ path, items: [] })) }),
+            toolCalls: [],
+          };
+        },
+      },
+    });
+    try {
+      let body: ScanPayload | null = null;
+      for (let i = 0; i < 50; i++) {
+        body = (await (await fetch(`${app.url}/api/scan`)).json()) as ScanPayload;
+        if (body.reading?.state === "done") break;
+        await new Promise((r) => setTimeout(r, 40));
+      }
+      expect(body!.reading).toMatchObject({ state: "done", provider: "Groq", failed: 0 });
+      expect(by.gemini).not.toHaveLength(0);
+      expect(by.groq).toHaveLength(body!.reading!.total - by.gemini!.length);
+      expect(by.groq!.some((p) => by.gemini!.includes(p))).toBe(false);
+    } finally {
+      await app.close();
+    }
   });
 });

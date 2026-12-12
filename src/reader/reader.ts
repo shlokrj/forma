@@ -16,6 +16,7 @@ import {
   type ModelConfig,
   type ToolSpec,
 } from "../agent/provider.js";
+import { lastsLong } from "../agent/pool.js";
 import type { Classification } from "../classify/classify.js";
 import { featureFolder, isTemplate } from "../model/folders.js";
 import type { ParsedDoc } from "../parse/types.js";
@@ -125,6 +126,8 @@ export interface Reader {
       readings: ReadonlyMap<string, DocReading>;
     }) => void,
     signal?: AbortSignal,
+    /** Readings another model already made, by path: these docs aren't read again. */
+    have?: ReadonlyMap<string, DocReading>,
   ): Promise<Map<string, DocReading>>;
 }
 
@@ -140,6 +143,8 @@ export function createReader(opts: {
   gate?: () => Promise<void>;
   /** How much goes in one request; by provider unless given. */
   budget?: ReturnType<typeof budgetFor>;
+  /** Called when reading stops because the model won't answer any more, with its last failure. */
+  onStop?: (err: unknown) => void;
   /** For tests: how long a rate limit waits, in ms, given the seconds asked for. */
   wait?: (seconds: number, signal?: AbortSignal) => Promise<void>;
 }): Reader {
@@ -197,12 +202,13 @@ export function createReader(opts: {
   /**
    * One request for a batch of docs, with up to three tries for a rate limit and one without
    * JSON mode. A batch whose answer can't be read (cut off, not JSON) is read again in halves.
-   * Returns each doc's reading; docs the answer left out are missing from it.
+   * Each doc's reading is kept as it comes, so a limit hit in the second half loses nothing.
    */
   const readBatch = async (
     batch: ReadableDoc[],
+    keep: (doc: ReadableDoc, reading: DocReading) => Promise<void>,
     signal?: AbortSignal,
-  ): Promise<Map<string, DocReading>> => {
+  ): Promise<void> => {
     const messages: ChatMessage[] = [
       { role: "system", content: SYSTEM },
       {
@@ -220,12 +226,11 @@ export function createReader(opts: {
           parseJson(reply.content ?? ""),
           batch.map((d) => d.path),
         );
-        const out = new Map<string, DocReading>();
         for (const doc of batch) {
           const a = answers.get(doc.path);
-          if (a) out.set(doc.path, { ...checkReading(a, doc, doc.content!), model: config.model });
+          if (a) await keep(doc, { ...checkReading(a, doc, doc.content!), model: config.model });
         }
-        return out;
+        return;
       } catch (err) {
         if (signal?.aborted) throw err;
         if (err instanceof ModelError && err.status === 429 && !err.daily && attempt < 3) {
@@ -241,9 +246,9 @@ export function createReader(opts: {
           // An answer that wasn't JSON, or was cut off: halves are shorter to answer.
           if (batch.length > 1) {
             const mid = Math.ceil(batch.length / 2);
-            const first = await readBatch(batch.slice(0, mid), signal);
-            const second = await readBatch(batch.slice(mid), signal);
-            return new Map([...first, ...second]);
+            await readBatch(batch.slice(0, mid), keep, signal);
+            await readBatch(batch.slice(mid), keep, signal);
+            return;
           }
           if (attempt < 1) continue;
         }
@@ -271,7 +276,7 @@ export function createReader(opts: {
     return batches;
   };
 
-  const readAll: Reader["readAll"] = async (docs, progress, signal) => {
+  const readAll: Reader["readAll"] = async (docs, progress, signal, have) => {
     const out = new Map<string, DocReading>();
     const todo: ReadableDoc[] = [];
     const worth = docs
@@ -282,7 +287,7 @@ export function createReader(opts: {
       )
       .slice(0, MAX_DOCS);
     for (const doc of worth) {
-      const hit = await cached(doc);
+      const hit = have?.get(doc.path) ?? (await cached(doc));
       if (hit) out.set(doc.path, hit);
       else todo.push(doc);
     }
@@ -296,30 +301,29 @@ export function createReader(opts: {
     const batches = batchesOf(todo);
     let next = 0;
     let stop = false;
+    const keep = async (doc: ReadableDoc, reading: DocReading) => {
+      await store(doc, reading);
+      out.set(doc.path, reading);
+      read++;
+    };
+    const left = (batch: ReadableDoc[]) => batch.filter((d) => !out.has(d.path)).length;
     const worker = async () => {
       while (!stop && !signal?.aborted && next < batches.length) {
         const batch = batches[next++]!;
         try {
-          const got = await readBatch(batch, signal);
-          for (const doc of batch) {
-            const reading = got.get(doc.path);
-            if (!reading) {
-              failed++;
-              continue;
-            }
-            await store(doc, reading);
-            out.set(doc.path, reading);
-            read++;
-          }
+          await readBatch(batch, keep, signal);
+          failed += left(batch);
         } catch (err) {
           if (signal?.aborted) return;
-          failed += batch.length;
+          failed += left(batch);
           lastError = err instanceof Error ? err.message : String(err);
           // A refused key, a day's quota gone or a provider that is down fails every request
           // the same way: stop rather than spend what is left.
-          if (err instanceof ModelError && (err.status === 401 || err.status === 403 || err.daily))
+          const over = lastsLong(err) || (failed >= 5 && read === fromCache);
+          if (over && !stop) {
             stop = true;
-          if (failed >= 5 && read === fromCache) stop = true;
+            opts.onStop?.(err);
+          }
         }
         progress({
           read,

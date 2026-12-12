@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { cx } from "./DocMapView";
 import { useNarrow } from "../narrow";
 import type { ScanPayload } from "../api";
 import type { View } from "../route";
@@ -25,6 +26,8 @@ interface Props {
   liveNote: string | null;
   /** The note is about work still going on (a model reading the docs). */
   liveWorking?: boolean;
+  /** The note is something to know about (only part of the docs were read). */
+  liveWarn?: boolean;
   liveTitle?: string | undefined;
   /** How much of the docs a model has read, 0–1, while it reads. */
   progress?: number | null;
@@ -119,6 +122,7 @@ export function TopBar({
   matches,
   liveNote,
   liveWorking = false,
+  liveWarn = false,
   liveTitle,
   progress = null,
 }: Props) {
@@ -217,7 +221,9 @@ export function TopBar({
         <span className="topbar-stats" title={liveNote ? liveTitle : undefined}>
           {liveNote ? (
             // Notes take the place of the counts, so the bar never changes size for them.
-            <span className={liveWorking ? "topbar-note is-working" : "topbar-note"}>
+            <span
+              className={cx("topbar-note", liveWorking && "is-working", liveWarn && "is-partial")}
+            >
               {liveNote}
             </span>
           ) : scan.source.type === "github" && scan.source.pinned ? (

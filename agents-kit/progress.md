@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- Every connected model is used: docs are read with Gemini first, questions answered with Groq first, and each takes over when the other is used up for the day. A batch cut short keeps what it had read. The bar says when only part of the docs were read (live, Chass had stopped at 1 of 28 with no word).
 - Layers entrance: plates fall into place from the bottom one up, their names and tiles coming up as they land; picking a layer mid-fall carries on from where the plates are.
 - Ask: citations are read in the forms models drift to (full-width brackets, "L" ranges, daggers, several lines of one file), shown as tags that open the line, with the full stop kept on its sentence.
 - Layers view reworked: plates are drawn flat so a plate no longer changes colour when it settles; each plate names itself on its front edge (no badge over the tiles); only the plate being read shows its items; items lift on hover with a card saying what they are and ringing what they connect to; component layers get plain names (The main parts, What they use, Further down, What it all rests on) and the buttons read Back / Next.

@@ -7,13 +7,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runAgent, type ChatFn, type Turn } from "../agent/agent.js";
 import { localAnswer } from "../agent/local.js";
-import {
-  listModels,
-  pickModel,
-  resolveConfig,
-  type ConfigSource,
-  type ModelConfig,
-} from "../agent/provider.js";
+import { createPool, type ReadyModel } from "../agent/pool.js";
+import type { ConfigSource, listModels } from "../agent/provider.js";
 import { ask, contextOf, suggest, type AskResult, type QueryContext } from "../query/index.js";
 import { remodel, scan, type ScanOptions, type ScanResult, type ScannedDoc } from "../scan.js";
 import { createReader, type Reader } from "../reader/reader.js";
@@ -107,6 +102,8 @@ export interface ServeOptions {
     env?: Record<string, string | undefined>;
     /** Look for Ollama on this computer. Default true. */
     probeLocal?: boolean;
+    /** For tests: the models a provider offers. */
+    list?: typeof listModels;
     chat?: ChatFn;
   };
   /** Read the docs with the agent's model when there is one (decision 019). Default true. */
@@ -260,41 +257,14 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
   // files to anyone, so only GitHub links can be opened.
   const shared = !isLoopback(options.host ?? "127.0.0.1");
 
-  // The agent's model: resolved on first use, again after setup. Model lists are asked for once.
+  // The models connected, resolved on first use. Questions and reading each have their order.
   const agentOpts = options.agent ?? {};
-  let resolved: Promise<{
-    config: (ModelConfig & { model: string }) | null;
-    source?: ConfigSource;
-    error?: string;
-  }> | null = null;
-
-  const withModel = async (cfg: ModelConfig): Promise<ModelConfig & { model: string }> => {
-    if (cfg.model) return { ...cfg, model: cfg.model };
-    const models = await listModels(cfg);
-    const model = pickModel(cfg.provider, models);
-    if (!model) throw new Error(`${cfg.label} offers no model that can answer questions.`);
-    return { ...cfg, model };
-  };
-
-  const agentModel = () =>
-    (resolved ??= (async () => {
-      const found = await resolveConfig({
-        env: agentOpts.env ?? process.env,
-        probeLocal: agentOpts.probeLocal ?? true,
-      });
-      if (!found) return { config: null };
-      try {
-        return { config: await withModel(found.config), source: found.source };
-      } catch (err) {
-        // Try again next time: the provider may be back, or the key fixed.
-        resolved = null;
-        return {
-          config: null,
-          source: found.source,
-          error: err instanceof Error ? err.message : String(err),
-        };
-      }
-    })());
+  const pool = createPool({
+    env: agentOpts.env ?? process.env,
+    probeLocal: agentOpts.probeLocal ?? true,
+    ...(agentOpts.list ? { list: agentOpts.list } : {}),
+  });
+  const agentModel = () => pool.pick("ask");
 
   const agentStatus = async (): Promise<AgentStatus> => {
     const m = await agentModel();
@@ -311,24 +281,27 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
   const readingOff =
     options.read === false ||
     /^(0|off|false|no)$/i.test((agentOpts.env ?? process.env).FORMA_READ ?? "");
-  let reader: { key: string; reader: Reader } | null = null;
+  const readers = new Map<string, Reader>();
+  const readerFor = (config: ReadyModel): Reader => {
+    const key = `${config.provider}|${config.baseUrl}|${config.model}`;
+    let r = readers.get(key);
+    if (!r) {
+      r = createReader({
+        config,
+        env: agentOpts.env ?? process.env,
+        gate: askGate,
+        onStop: (err) => pool.spend(config, err),
+        ...(agentOpts.chat ? { chat: agentOpts.chat } : {}),
+        ...(options.readerCache === false ? { persist: false } : {}),
+      });
+      readers.set(key, r);
+    }
+    return r;
+  };
   const getReader = async (): Promise<Reader | null> => {
     if (readingOff) return null;
-    const m = await agentModel();
-    if (!m.config) return null;
-    const key = `${m.config.provider}|${m.config.baseUrl}|${m.config.model}`;
-    if (reader?.key !== key)
-      reader = {
-        key,
-        reader: createReader({
-          config: m.config,
-          env: agentOpts.env ?? process.env,
-          gate: askGate,
-          ...(agentOpts.chat ? { chat: agentOpts.chat } : {}),
-          ...(options.readerCache === false ? { persist: false } : {}),
-        }),
-      };
-    return reader.reader;
+    const { config } = await pool.pick("read");
+    return config ? readerFor(config) : null;
   };
   /** Questions being answered by the model now; the reading waits for them. */
   let asking = 0;
@@ -337,8 +310,17 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
     asking === 0 ? Promise.resolve() : new Promise<void>((go) => askDone.push(go));
 
   scanOptions.readings = async () => {
-    const r = await getReader();
-    return r ? (doc) => r.cached(doc) : null;
+    if (readingOff) return null;
+    // A doc any of the models has read counts, whichever reads next.
+    const all = (await pool.all()).map(readerFor);
+    if (!all.length) return null;
+    return async (doc) => {
+      for (const r of all) {
+        const hit = await r.cached(doc);
+        if (hit) return hit;
+      }
+      return null;
+    };
   };
 
   let input: string | null = options.input ?? null;
@@ -379,7 +361,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
     readingStatus = null;
     const base = current;
     if (!base) return;
-    const r = await getReader().catch(() => null);
+    let r = await getReader().catch(() => null);
     if (!r || current !== base) return;
     const job = { base, latest: base, abort: new AbortController() };
     reading = job;
@@ -406,20 +388,39 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
     let applied = usedByScan;
     let lastApply = Date.now();
     try {
-      const readings = await r.readAll(
-        base.docs,
-        ({ readings: soFar, ...p }) => {
-          Object.assign(status, p);
-          send("reading", status);
-          // While a long read runs, show what is read so far every half minute.
-          if (soFar.size > applied && Date.now() - lastApply > 30_000) {
-            applied = soFar.size;
-            lastApply = Date.now();
-            apply(soFar);
-          }
-        },
-        job.abort.signal,
-      );
+      const have = new Map<string, DocReading>();
+      const lookup = await scanOptions.readings!();
+      for (const doc of base.docs) {
+        if (doc.content === undefined) continue;
+        const hit = await lookup?.({ ...doc, content: doc.content });
+        if (hit) have.set(doc.path, hit);
+      }
+      const progress: Parameters<Reader["readAll"]>[1] = ({ readings: soFar, ...p }) => {
+        delete status.error;
+        Object.assign(status, p);
+        send("reading", status);
+        // While a long read runs, show what is read so far every half minute.
+        if (soFar.size > applied && Date.now() - lastApply > 30_000) {
+          applied = soFar.size;
+          lastApply = Date.now();
+          apply(soFar);
+        }
+      };
+      // A model that is used up part way hands the docs left to the next one.
+      const tried = new Set<Reader>();
+      let readings: Map<string, DocReading>;
+      for (;;) {
+        tried.add(r);
+        readings = await r.readAll(base.docs, progress, job.abort.signal, have);
+        if (job.abort.signal.aborted) return;
+        if (!status.failed) break;
+        const next = await getReader();
+        if (!next || tried.has(next)) break;
+        for (const [path, reading] of readings) have.set(path, reading);
+        r = next;
+        status.provider = r.config.label;
+        status.model = r.config.model;
+      }
       if (job.abort.signal.aborted) return;
       status.state = status.read === 0 && status.failed > 0 ? "failed" : "done";
       if (readings.size !== applied || applied !== usedByScan) apply(readings);
@@ -666,6 +667,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         const stop = new AbortController();
         res.on("close", () => stop.abort());
         const tools = { scan: current!, cx: queryContext() };
+        const asked = new Set(model.config ? [model.config.provider] : []);
         const events = model.config
           ? runAgent({
               question,
@@ -674,6 +676,13 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
               config: model.config,
               ...(options.agent?.chat ? { chat: options.agent.chat } : {}),
               signal: stop.signal,
+              next: async (config, err) => {
+                pool.spend(config, err);
+                const { config: other } = await pool.pick("ask");
+                if (!other || asked.has(other.provider)) return null;
+                asked.add(other.provider);
+                return other;
+              },
             })
           : localAnswer(tools, question);
         // While a model answers, the docs' reading waits: both share the provider's limits.

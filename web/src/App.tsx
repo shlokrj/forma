@@ -278,7 +278,10 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
           liveNote ??
           (reading?.state === "reading" && reading.read + reading.failed < reading.total
             ? `Reading docs, ${reading.read} of ${reading.total}`
-            : null)
+            : // It stopped early: what is on the map is only part of the docs, so that stays said.
+              reading && reading.state !== "reading" && reading.error && reading.failed > 0
+              ? `Only ${reading.read} of ${reading.total} docs read`
+              : null)
         }
         liveWorking={!liveNote && reading?.state === "reading"}
         progress={
@@ -286,11 +289,14 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
             ? Math.min(1, (reading.read + reading.failed) / reading.total)
             : null
         }
+        liveWarn={!liveNote && reading?.state !== "reading"}
         liveTitle={
           reading
             ? reading.state === "failed"
               ? `${reading.provider} (${reading.model}) couldn’t read the docs: ${reading.error ?? "no answer"}. Forma’s rules read them instead.`
-              : `${reading.provider} (${reading.model}) reads the docs to find features, components and milestones in any format.`
+              : reading.state === "done" && reading.error && reading.failed > 0
+                ? `${reading.error} Forma’s rules read the other ${reading.failed} docs. Scan again later to read the rest.`
+                : `${reading.provider} (${reading.model}) reads the docs to find features, components and milestones in any format.`
             : undefined
         }
       />

@@ -11,6 +11,7 @@ import {
   type ModelConfig,
   type ToolSpec,
 } from "./provider.js";
+import { lastsLong } from "./pool.js";
 import { overview, runTool, stepLabel, TOOL_SPECS, type ToolContext } from "./tools.js";
 
 /** What the page hears while the agent works. */
@@ -56,14 +57,20 @@ export async function* runAgent(opts: {
   config: ModelConfig & { model: string };
   chat?: ChatFn;
   signal?: AbortSignal;
+  /** Another model to answer with when this one is used up for the day or refuses its key. */
+  next?: (
+    config: ModelConfig,
+    err: ModelError,
+  ) => Promise<(ModelConfig & { model: string }) | null>;
   /** How a rate limit is waited out; tests make it instant. */
   wait?: (seconds: number, signal?: AbortSignal) => Promise<void>;
 }): AsyncGenerator<AgentEvent> {
   const chat = opts.chat ?? defaultChat;
-  const { config, signal } = opts;
+  const { signal } = opts;
+  let config = opts.config;
   yield { type: "start", provider: config.label, model: config.model };
 
-  const messages: ChatMessage[] = [
+  let messages: ChatMessage[] = [
     { role: "system", content: `${SYSTEM}\n\n${overview(opts.tools.scan)}` },
   ];
   for (const t of (opts.history ?? []).slice(-3)) {
@@ -71,6 +78,7 @@ export async function* runAgent(opts: {
     messages.push({ role: "assistant", content: t.answer });
   }
   messages.push({ role: "user", content: opts.question });
+  const asked = [...messages];
 
   try {
     for (let step = 0; step <= MAX_STEPS; step++) {
@@ -82,7 +90,7 @@ export async function* runAgent(opts: {
           content: "Answer now with what you have found, citing the lines.",
         });
       }
-      let reply: ChatReply;
+      let reply: ChatReply | null = null;
       for (let tries = 0; ; tries++) {
         try {
           reply = await chat(config, messages, last ? null : TOOL_SPECS, signal);
@@ -99,8 +107,23 @@ export async function* runAgent(opts: {
             await (opts.wait ?? sleep)(seconds, signal);
             continue;
           }
-          throw err;
+          const next = lastsLong(err) ? await opts.next?.(config, err) : null;
+          if (!next) throw err;
+          yield {
+            type: "step",
+            tool: "switch",
+            label: `${config.label} ${err instanceof ModelError && err.daily ? "is used up for today" : "refused its key"}, asking ${next.label} instead`,
+          };
+          config = next;
+          yield { type: "start", provider: config.label, model: config.model };
+          break;
         }
+      }
+      if (!reply) {
+        // The other model starts afresh: providers don't accept each other's tool calls.
+        messages = [...asked];
+        step = -1;
+        continue;
       }
       if (!reply.toolCalls.length) {
         const text = reply.content?.trim();

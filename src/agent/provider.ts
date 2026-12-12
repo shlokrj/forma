@@ -53,20 +53,33 @@ export interface ModelConfig {
 /** Where the configuration came from. */
 export type ConfigSource = "env" | "local";
 
+export interface FoundConfig {
+  config: ModelConfig;
+  source: ConfigSource;
+}
+
+/** The first of `resolveConfigs`. */
+export async function resolveConfig(
+  opts: Parameters<typeof resolveConfigs>[0],
+): Promise<FoundConfig | null> {
+  return (await resolveConfigs(opts))[0] ?? null;
+}
+
 /**
- * The model to use, first found: the environment
- * (`FORMA_LLM_BASE_URL`, `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`), then Ollama if it
- * is running. `FORMA_MODEL` picks the model.
+ * The models that can be used, in order: the environment's
+ * (`FORMA_LLM_BASE_URL` alone, or each of `GROQ_API_KEY`, `GEMINI_API_KEY` and
+ * `OPENROUTER_API_KEY`), or without any of them Ollama if it is running. `FORMA_MODEL` picks the
+ * first one's model; the others don't have a model of that name.
  */
-export async function resolveConfig(opts: {
+export async function resolveConfigs(opts: {
   env: Record<string, string | undefined>;
   /** Look for Ollama on this computer. */
   probeLocal?: boolean;
-}): Promise<{ config: ModelConfig; source: ConfigSource } | null> {
+}): Promise<FoundConfig[]> {
   const { env } = opts;
   const model = env.FORMA_MODEL ? { model: env.FORMA_MODEL } : {};
   if (env.FORMA_LLM_BASE_URL) {
-    return {
+    const custom: FoundConfig = {
       config: {
         provider: "custom",
         label: "Custom",
@@ -76,20 +89,21 @@ export async function resolveConfig(opts: {
       },
       source: "env",
     };
+    return [custom];
   }
   const keyed: [Exclude<ProviderId, "custom" | "ollama">, string | undefined][] = [
     ["groq", env.GROQ_API_KEY],
     ["gemini", env.GEMINI_API_KEY ?? env.GOOGLE_API_KEY],
     ["openrouter", env.OPENROUTER_API_KEY],
   ];
+  const found: FoundConfig[] = [];
   for (const [id, key] of keyed) {
     if (!key) continue;
-    const info = PROVIDERS[id];
-    return {
-      config: { provider: id, label: info.label, baseUrl: info.baseUrl, apiKey: key, ...model },
-      source: "env",
-    };
+    const { label, baseUrl } = PROVIDERS[id];
+    const config = { provider: id, label, baseUrl, apiKey: key, ...(found.length ? {} : model) };
+    found.push({ config, source: "env" });
   }
+  if (found.length) return found;
   if (opts.probeLocal !== false) {
     const info = PROVIDERS.ollama;
     const models = await listModels(
@@ -97,13 +111,16 @@ export async function resolveConfig(opts: {
       600,
     ).catch(() => null);
     if (models?.length) {
-      return {
-        config: { provider: "ollama", label: info.label, baseUrl: info.baseUrl, ...model },
-        source: "local",
+      const config: ModelConfig = {
+        provider: "ollama",
+        label: info.label,
+        baseUrl: info.baseUrl,
+        ...model,
       };
+      return [{ config, source: "local" }];
     }
   }
-  return null;
+  return [];
 }
 
 /** A model the provider offers, with what it says about it. */
@@ -225,8 +242,13 @@ async function modelError(cfg: ModelConfig, res: Response): Promise<ModelError> 
     const after = Number.isFinite(said) && said > 0 ? Math.ceil(said) : undefined;
     // A daily quota: "PerDay" in Gemini's quota id, "per day" or "RPD" elsewhere.
     if (/per ?day|perday|daily|\brpd\b|requests per day/i.test(text)) {
+      // Groq's day is the last 24 hours, so room comes back bit by bit, and it says when.
+      const back =
+        cfg.provider === "groq" && after
+          ? `There is room again in about ${after < 5400 ? `${Math.max(1, Math.round(after / 60))} min` : `${Math.round(after / 3600)} hours`}`
+          : "They come back tomorrow";
       return new ModelError(
-        `${cfg.label}'s free requests for today are used up. They come back tomorrow; adding billing or another provider's key lifts the limit.`,
+        `${cfg.label}'s free requests for today are used up. ${back}; adding billing or another provider's key lifts the limit.`,
         429,
         after,
         true,

@@ -141,6 +141,26 @@ describe("runAgent", () => {
     expect(waits).toEqual([12]);
   });
 
+  it("answers with another model when one is used up for the day", async () => {
+    const seen: { provider: string; roles: string[] }[] = [];
+    const chat: ChatFn = async (cfg, messages) => {
+      seen.push({ provider: cfg.label, roles: messages.map((m) => m.role) });
+      if (cfg.label === "Other") return { content: "Done.", toolCalls: [] };
+      if (seen.length > 1) throw new ModelError("used up", 429, undefined, true);
+      const call = { name: "search", arguments: '{"query":"session"}' };
+      return { content: null, toolCalls: [{ id: "1", type: "function", function: call }] };
+    };
+    const other = { ...config, label: "Other", model: "m2" };
+    const events: AgentEvent[] = [];
+    const next = async () => other;
+    for await (const e of runAgent({ question: "q", tools: tc, config, chat, next }))
+      events.push(e);
+    // It starts from the question: the first model's tool calls mean nothing to the second.
+    expect(seen.at(-1)).toEqual({ provider: "Other", roles: ["system", "user"] });
+    expect(events).toContainEqual({ type: "start", provider: "Other", model: "m2" });
+    expect(events.at(-1)).toEqual({ type: "answer", text: "Done." });
+  });
+
   it("turns provider failures into a message", async () => {
     const chat: ChatFn = async () => {
       throw new Error("boom");

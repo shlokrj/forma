@@ -2367,6 +2367,9 @@ code {
   border-radius: 50%;
   background: var(--ok);
 }
+.topbar-note.is-partial::before {
+  background: var(--partial);
+}
 .topbar-note.is-working::before {
   background: var(--accent);
   animation: reading-pulse 1.6s var(--ease) infinite;
