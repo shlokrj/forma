@@ -1,0 +1,323 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ModelError } from "../agent/provider.js";
+import type { ReadyModel } from "../agent/pool.js";
+import { scan, type ScanResult } from "../scan.js";
+import { buildPrompt } from "./brief.js";
+import { FILES } from "./files.js";
+import { checkForm } from "./prompt.js";
+import { featuresIn, nameIn, shapeByRules } from "./rules.js";
+import { shapeIdea } from "./shape.js";
+import { findSignals, ruledOut } from "./signals.js";
+
+const CHORES =
+  "A phone app called Fairshare for roommates to split chores. People can add a chore, swap turns with someone and see who is behind. It reminds whoever is next.";
+
+const picks = (form: { files: { path: string; picked: boolean }[] }) =>
+  form.files.filter((f) => f.picked).map((f) => f.path);
+
+describe("what an idea names", () => {
+  it("finds where it runs and what it deals with", () => {
+    const s = findSignals(CHORES);
+    for (const x of ["mobile", "accounts", "notify", "data"] as const) expect(s).toContain(x);
+    for (const x of ["web", "payments", "ai", "cli"] as const) expect(s).not.toContain(x);
+  });
+
+  it("leaves out what is named only to rule it out", () => {
+    const text = "A web app to log my runs, with no accounts and without any payments.";
+    expect(findSignals(text)).not.toContain("accounts");
+    expect(findSignals(text)).not.toContain("payments");
+    expect(ruledOut(text)).toContain("accounts");
+    expect(findSignals("Not a website, a command line tool")).toContain("cli");
+  });
+});
+
+describe("shapeByRules", () => {
+  it("takes the name and the features from the user's words", () => {
+    expect(nameIn(CHORES)).toBe("Fairshare");
+    expect(nameIn('a game named "Tiny Gardens" about moss')).toBe("Tiny Gardens");
+    expect(nameIn("a thing called whatever you like")).toBeNull();
+    expect(featuresIn(CHORES).map((f) => f.name)).toEqual([
+      "Add a chore",
+      "Swap turns with someone",
+      "See who is behind",
+    ]);
+  });
+
+  it("reads a bulleted list as the features", () => {
+    const f = featuresIn(
+      "A recipe box.\n\n- **Import**: paste a link\n- Meal plan\n- Shopping list",
+    );
+    expect(f).toEqual([
+      { name: "Import", what: "Paste a link" },
+      { name: "Meal plan", what: "" },
+      { name: "Shopping list", what: "" },
+    ]);
+  });
+
+  it("connects only parts that are there", () => {
+    for (const text of [
+      CHORES,
+      "a python library for dates",
+      "a cli",
+      "a puzzle game",
+      "hello there world",
+    ]) {
+      const { parts } = shapeByRules(text);
+      const names = new Set(parts.map((p) => p.name));
+      expect(names.size).toBe(parts.length);
+      for (const p of parts) for (const u of p.uses) expect(names, `${text}: ${u}`).toContain(u);
+    }
+  });
+
+  it("suggests files the idea calls for, and only those", () => {
+    const app = picks(shapeByRules(CHORES));
+    for (const p of ["docs/spec.md", "AGENTS.md", "docs/design-system.md", "docs/data-model.md"])
+      expect(app).toContain(p);
+    const cli = picks(
+      shapeByRules("A command line tool that renames screenshots by what is in them"),
+    );
+    expect(cli).toContain("docs/commands.md");
+    expect(cli).not.toContain("docs/design-system.md");
+    expect(cli).not.toContain("docs/security.md");
+  });
+
+  it("asks what is open, and stops asking once it is answered", () => {
+    const text = "Something to keep track of the books I lend";
+    const before = shapeByRules(text);
+    const asks = before.questions.map((q) => q.ask);
+    expect(asks).toContain("Where will people use it?");
+    expect(asks).toContain("Do people need an account?");
+    const after = shapeByRules(text, [
+      { ask: "Where will people use it?", answer: "On a phone" },
+      { ask: "Do people need an account?", answer: "Yes, with an email" },
+    ]);
+    expect(after.parts.map((p) => p.name)).toEqual(
+      expect.arrayContaining(["Phone app", "Sign-in"]),
+    );
+    expect(after.questions.map((q) => q.ask)).not.toContain("Where will people use it?");
+    expect(after.questions.map((q) => q.ask)).not.toContain("Do people need an account?");
+  });
+});
+
+describe("buildPrompt", () => {
+  const form = shapeByRules(CHORES);
+
+  it("asks for the picked files and no others", () => {
+    const text = buildPrompt({ idea: CHORES, form, picked: ["docs/spec.md", "AGENTS.md"] });
+    expect(text).toContain("### `docs/spec.md`");
+    expect(text).toContain("### `AGENTS.md`");
+    expect(text).not.toContain("docs/roadmap.md");
+    expect(text).toContain("write the 2 docs");
+    expect(text).toContain("CLAUDE.md");
+  });
+
+  it("moves a question from open to decided once answered", () => {
+    const { ask } = form.questions[0]!;
+    const open = buildPrompt({ idea: CHORES, form, picked: ["docs/spec.md"] });
+    expect(open.split("## Ask me first")[1]).toContain(ask);
+    const text = buildPrompt({
+      idea: CHORES,
+      form,
+      picked: ["docs/spec.md"],
+      answers: [{ ask, answer: "Reminders" }],
+    });
+    expect(text.split("## What I've decided")[1]!.split("##")[0]).toContain(`${ask} Reminders`);
+    expect(text.split("## Ask me first")[1]).not.toContain(ask);
+  });
+
+  it("keeps the idea quoted, whatever is in it", () => {
+    const idea = "First line\n\n## A heading\n```\ncode";
+    const text = buildPrompt({ idea, form, picked: ["docs/spec.md"] });
+    expect(text).toContain("> First line\n>\n> ## A heading\n> ```\n> code");
+  });
+
+  it("wraps outlines so a diagram inside doesn't end them", () => {
+    const text = buildPrompt({ idea: CHORES, form, picked: ["docs/architecture.md"] });
+    expect(text.match(/^````(markdown)?$/gm)).toHaveLength(2);
+    expect(text).toContain("write the doc listed");
+  });
+});
+
+describe("the outlines", () => {
+  let root: string;
+  let result: ScanResult;
+  /** What an agent would fill the braces with. */
+  const FILL: [RegExp, string][] = [
+    [/\{Feature name\}/g, "Swap turns"],
+    [/\{Part\}/g, "Phone app"],
+    [/\{Another part\}/g, "Server"],
+    [/\{Button\}/g, "Chore card"],
+    [/\{token\}/g, "ink"],
+    [/\{#1a1a1a\}/g, "#1a1a1a"],
+    [/\{2026-01-31\}/g, "2026-01-31"],
+    [/\{What was chosen\}/g, "Use SQLite"],
+    [/\{Name\}/g, "One household"],
+    [/\{Next name\}/g, "Reminders"],
+    [/\{Something you can see working or not\}/g, "Both people are told about a swap"],
+    [/\{[^{}]+\}/g, "Words about this project."],
+  ];
+
+  beforeAll(async () => {
+    root = await mkdtemp(path.join(tmpdir(), "forma-idea-"));
+    await mkdir(path.join(root, "docs"));
+    for (const f of FILES) {
+      const body = f.shape
+        ? FILL.reduce((t, [re, to]) => t.replace(re, to), f.shape)
+        : `# ${path.basename(f.path, ".md")}\n\nWords about this project.\n`;
+      await writeFile(path.join(root, f.path), body + "\n");
+    }
+    result = await scan(root);
+  });
+  afterAll(() => rm(root, { recursive: true, force: true }));
+
+  const has = (type: string, name: RegExp) =>
+    result.model.entities.some((e) => e.type === type && name.test(e.name));
+
+  it("are read as the kinds of doc they are meant to be", () => {
+    for (const f of FILES.filter((x) => x.shape || x.kind !== "other"))
+      expect(result.docs.find((d) => d.path === f.path)?.classification.kind, f.path).toBe(f.kind);
+  });
+
+  it("are drawn: features, parts and their arrows, milestones, decisions", () => {
+    expect(has("feature", /swap turns/i)).toBe(true);
+    expect(has("requirement", /told about a swap/i)).toBe(true);
+    expect(has("component", /phone app/i)).toBe(true);
+    expect(has("component", /server/i)).toBe(true);
+    expect(has("milestone", /one household/i)).toBe(true);
+    expect(has("task", /words about/i)).toBe(true);
+    expect(has("ui-component", /chore card/i)).toBe(true);
+    expect(has("decision", /sqlite/i)).toBe(true);
+    const id = (n: RegExp) => result.model.entities.find((e) => n.test(e.name))!.id;
+    expect(result.model.relations).toContainEqual(
+      expect.objectContaining({
+        source: id(/phone app/i),
+        target: id(/^server/i),
+        type: "depends_on",
+      }),
+    );
+  });
+});
+
+describe("checkForm", () => {
+  const good = {
+    name: "Fairshare",
+    summary: "Splits chores fairly between roommates.",
+    features: [{ name: "Swap turns", what: "Trade a chore." }],
+    parts: [
+      { name: "Phone app", what: "What people use.", uses: ["server", "Phone app", "Ghost"] },
+      { name: "Server", what: "Keeps turns fair.", uses: [] },
+    ],
+    questions: [{ ask: "One household or many?", why: "It changes the data.", options: ["One"] }],
+    files: [
+      { path: "docs/spec.md", why: "The turn rules.", covers: ["How a chore passes on"] },
+      { path: "docs/fairness.md", why: "How turns are counted.", covers: ["Skipped turns"] },
+      { path: "../../etc/passwd.md", why: "x", covers: [] },
+      { path: "/abs.md", why: "x", covers: [] },
+      { path: "docs/run.sh", why: "x", covers: [] },
+    ],
+  };
+
+  it("keeps real connections and safe paths", () => {
+    const form = checkForm(good, CHORES, []);
+    expect(form.parts[0]!.uses).toEqual(["Server"]);
+    const paths = form.files.map((f) => f.path);
+    expect(paths).toContain("docs/fairness.md");
+    expect(paths.some((p) => /passwd|abs|run/.test(p))).toBe(false);
+  });
+
+  it("uses the model's points and Forma's outline", () => {
+    const spec = checkForm(good, CHORES, []).files.find((f) => f.path === "docs/spec.md")!;
+    expect(spec.covers).toEqual(["How a chore passes on"]);
+    expect(spec.shape).toContain("- [ ]");
+  });
+
+  it("refuses an answer with nothing in it", () => {
+    expect(() => checkForm({ summary: "x" }, CHORES, [])).toThrow();
+    expect(() => checkForm("no", CHORES, [])).toThrow();
+  });
+});
+
+describe("shapeIdea", () => {
+  const model = (m: string): ReadyModel => ({
+    provider: "custom",
+    label: "Test",
+    baseUrl: "x",
+    model: m,
+  });
+  const answer = JSON.stringify({
+    summary: "Splits chores.",
+    features: [{ name: "Swap", what: "Trade." }],
+    parts: [{ name: "App", what: "It." }],
+  });
+  const pool = (...models: string[]) => {
+    const spent = new Set<string>();
+    return {
+      spent,
+      pick: async () => {
+        const m = models.find((x) => !spent.has(x)) ?? models[0];
+        return { config: m ? model(m) : null };
+      },
+      spend: (c: ReadyModel) => void spent.add(c.model),
+    };
+  };
+  const wait = async () => {};
+
+  it("uses the model, and says which", async () => {
+    const form = await shapeIdea({
+      text: CHORES,
+      pool: pool("a"),
+      chat: async () => ({ content: answer, toolCalls: [] }),
+    });
+    expect(form.by).toEqual({ provider: "Test", model: "a" });
+    expect(form.note).toBeUndefined();
+  });
+
+  it("uses rules with no model, with nothing to explain", async () => {
+    const form = await shapeIdea({ text: CHORES, pool: pool() });
+    expect(form.by).toBeNull();
+    expect(form.note).toBeUndefined();
+  });
+
+  it("hands over when a model is used up", async () => {
+    const form = await shapeIdea({
+      text: CHORES,
+      pool: pool("a", "b"),
+      chat: async (c) => {
+        if (c.model === "a") throw new ModelError("Used up.", 429, undefined, true);
+        return { content: answer, toolCalls: [] };
+      },
+    });
+    expect(form.by?.model).toBe("b");
+  });
+
+  it("falls back to rules, saying why, when none can answer", async () => {
+    let asked = 0;
+    const form = await shapeIdea({
+      text: CHORES,
+      wait,
+      pool: pool("a"),
+      chat: async () => (asked++, { content: "sorry", toolCalls: [] }),
+    });
+    expect(asked).toBe(2);
+    expect(form.by).toBeNull();
+    expect(form.note).toMatch(/couldn't be read/);
+    expect(form.features.length).toBeGreaterThan(0);
+  });
+
+  it("waits out a short limit once", async () => {
+    let asked = 0;
+    const form = await shapeIdea({
+      text: CHORES,
+      wait,
+      pool: pool("a"),
+      chat: async () => {
+        if (asked++ === 0) throw new ModelError("Slow down.", 429, 3);
+        return { content: answer, toolCalls: [] };
+      },
+    });
+    expect(form.by?.model).toBe("a");
+  });
+});

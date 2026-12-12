@@ -14,6 +14,7 @@
 | Reading by a model     | `src/reader/` (prompt, checks, cache), `src/model/reading.ts` (to candidates)   |
 | Code index             | `src/code/` (symbols, routes and config values per language)                    |
 | Verification           | `src/verify/` (stated values, file mentions, work against code)                 |
+| Ideas                  | `src/idea/` (an idea to its form, and the prompt for an agent)                  |
 | cli and server         | `src/cli.ts`, `src/format.ts`, `src/server/server.ts`                           |
 | Views                  | `web/src/` (doc map, features, architecture, timeline), served by `forma serve` |
 
@@ -33,6 +34,27 @@ flowchart LR
   I -- edits --> J[Write-back]
   J --> A
 ```
+
+## From an idea to docs
+
+Before there is a repo, `src/idea/` works on its own (decision 021). Nothing here touches the project model; the files an agent writes come back through ingestion like any others.
+
+```mermaid
+flowchart LR
+  I[Idea in the user's words] --> S[Shaping<br/>model or rules]
+  S --> F[Form of the idea]
+  F -- files picked, questions answered --> P[Prompt]
+  P --> A[User's coding agent]
+  A --> M[Markdown files]
+  M --> N[Ingestion]
+```
+
+- `shape.ts` asks the model Ask would use, passes to the next when one is used up, and falls back to rules, with the reason in `note`.
+- `prompt.ts` holds the instructions and checks the answer: connections only between parts that are there, plain `.md` paths inside the project, limits on every list.
+- `rules.ts` and `signals.ts` shape with no model, from what the idea names outright. What it names to rule out ("no accounts") doesn't count.
+- `files.ts` lists the files Forma suggests, when, and the outline each should keep to. `idea.test.ts` fills in the outlines and scans them, so a change to the extractor that stops reading one fails.
+- `brief.ts` builds the prompt from the form, the picks and the answers. It is pure, so the page rebuilds it on every click.
+- `POST /api/idea` needs no open project and keeps nothing. `forma idea "…"` prints the prompt to stdout.
 
 ## Components
 

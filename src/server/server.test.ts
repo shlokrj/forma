@@ -11,6 +11,7 @@ import {
   type AskResult,
   type DocPayload,
   type FilePayload,
+  type IdeaForm,
   type QuestionsPayload,
   type RunningServer,
   type ScanPayload,
@@ -148,7 +149,13 @@ describe("opening a project from the app", () => {
   const small = path.join(path.dirname(medium), "small");
 
   beforeAll(async () => {
-    app = await serve({ webDir: null, port: 0, watch: false, pickFolder: async () => small });
+    app = await serve({
+      webDir: null,
+      port: 0,
+      watch: false,
+      pickFolder: async () => small,
+      agent: { env: {}, probeLocal: false },
+    });
   });
 
   it("opens the system's folder dialog for the page, and only for it", async () => {
@@ -172,6 +179,23 @@ describe("opening a project from the app", () => {
       headers: { "content-type": "application/json", ...headers },
       body: JSON.stringify({ input }),
     });
+
+  it("shapes an idea with no project open", async () => {
+    const post = (body: unknown, headers: Record<string, string> = {}) =>
+      fetch(app.url + "/api/idea", {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify(body),
+      });
+    const res = await post({ text: "A phone app for roommates to split chores" });
+    expect(res.status).toBe(200);
+    const form = (await res.json()) as IdeaForm;
+    expect(form.by).toBeNull();
+    expect(form.files.some((f) => f.path === "docs/spec.md" && f.picked)).toBe(true);
+    expect((await post({ text: "chores" })).status).toBe(400);
+    expect((await post({ text: "a ".repeat(3000) })).status).toBe(413);
+    expect((await post({ text: "a b c" }, { origin: "https://evil.example" })).status).toBe(403);
+  });
 
   it("starts without a project and says so", async () => {
     const res = await fetch(`${app.url}/api/scan`);

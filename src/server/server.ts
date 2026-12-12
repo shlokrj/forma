@@ -9,6 +9,14 @@ import { runAgent, type ChatFn, type Turn } from "../agent/agent.js";
 import { localAnswer } from "../agent/local.js";
 import { createPool, modelKey, type ReadyModel } from "../agent/pool.js";
 import type { ConfigSource, listModels } from "../agent/provider.js";
+import { shapeIdea } from "../idea/shape.js";
+import {
+  MAX_ANSWER,
+  MAX_ANSWERS,
+  MAX_IDEA,
+  type IdeaAnswer,
+  type IdeaForm,
+} from "../idea/types.js";
 import { ask, contextOf, suggest, type AskResult, type QueryContext } from "../query/index.js";
 import { remodel, scan, type ScanOptions, type ScanResult, type ScannedDoc } from "../scan.js";
 import { createReader, type Reader } from "../reader/reader.js";
@@ -58,7 +66,7 @@ export interface QuestionsPayload {
   questions: string[];
 }
 
-export type { AskResult };
+export type { AskResult, IdeaAnswer, IdeaForm };
 export type { AgentEvent } from "../agent/agent.js";
 
 /** GET /api/agent: whether a language model answers Ask, or Forma's own reader. */
@@ -606,6 +614,55 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
           return sendJson(res, 200, withReading(await open(next)));
         } catch (err) {
           return sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+        }
+      }
+      // An idea needs no project: nothing is open yet when someone is only starting (decision 021).
+      if (pathname === "/api/idea" && req.method === "POST") {
+        if (!fromThisApp(req, res)) return;
+        let text = "";
+        let answers: IdeaAnswer[] = [];
+        try {
+          const body = (await readJson(req, 64 * 1024)) as { text?: unknown; answers?: unknown };
+          text = typeof body.text === "string" ? body.text.trim() : "";
+          if (Array.isArray(body.answers)) {
+            answers = body.answers
+              .filter(
+                (a): a is IdeaAnswer => typeof a?.ask === "string" && typeof a?.answer === "string",
+              )
+              .slice(0, MAX_ANSWERS)
+              .map((a) => ({
+                ask: a.ask.slice(0, MAX_ANSWER),
+                answer: a.answer.slice(0, MAX_ANSWER),
+              }));
+          }
+        } catch {
+          return sendJson(res, 400, { error: 'Send the idea as JSON: {"text": "…"}.' });
+        }
+        if (text.split(/\s+/).length < 3) {
+          return sendJson(res, 400, { error: "Say a little more: a sentence is enough." });
+        }
+        if (text.length > MAX_IDEA) {
+          return sendJson(res, 413, {
+            error: `An idea can be up to ${MAX_IDEA.toLocaleString("en")} characters.`,
+          });
+        }
+        const stop = new AbortController();
+        res.on("close", () => stop.abort());
+        asking++;
+        try {
+          const form = await shapeIdea({
+            text,
+            answers,
+            pool,
+            signal: stop.signal,
+            ...(agentOpts.chat ? { chat: agentOpts.chat } : {}),
+          });
+          return sendJson(res, 200, form satisfies IdeaForm);
+        } catch (err) {
+          if (stop.signal.aborted) return;
+          throw err;
+        } finally {
+          if (--asking === 0) for (const go of askDone.splice(0)) go();
         }
       }
       if (pathname.startsWith("/api/") && pathname !== "/api/events" && !current) {

@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-12
 
+- An idea takes form (`src/idea/`): what it does, its parts and what uses what, the questions left open and the Markdown files worth writing, by a connected model or by rules. One prompt for the user's agent is built from it, and `forma idea "…"` prints it, so it can be piped into an agent. The outlines it asks for are filled in and scanned by a test, so Forma can draw what comes back; that test found the two reading bugs below.
 - The headings under a spec's "Features" heading are its features; they were read as one feature called "Features". A decision log with only its first entry is read as a log, not as one decision called "Decisions".
 - New direction: Forma also starts from an idea. Describe what you want to make, see its form, and get a prompt that has your agent write the docs. Vision, positioning and roadmap updated (phase 7; bidirectional sync is now phase 8), with a Claude Code plugin and a VS Code extension as later ways in.
 

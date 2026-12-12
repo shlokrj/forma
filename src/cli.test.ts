@@ -98,6 +98,24 @@ describe("cli", () => {
     expect((await capture(["ask"])).code).toBe(2);
   });
 
+  it("prints a prompt for an idea, with nothing else on stdout", async () => {
+    // A model that can't be reached, so the test never calls a real one.
+    vi.stubEnv("FORMA_LLM_BASE_URL", "http://127.0.0.1:9");
+    vi.stubEnv("FORMA_MODEL", "none");
+    try {
+      const { code, stdout, stderr } = await capture(["idea", "A phone app to split chores"]);
+      expect(code).toBe(0);
+      expect(stdout).toMatch(/^I'm starting a new project/);
+      expect(stdout).toContain("> A phone app to split chores");
+      expect(stdout).toContain("### `docs/spec.md`");
+      expect(stderr).toContain("shaped by forma's own rules");
+      expect((await capture(["idea", "chores"])).code).toBe(2);
+      expect((await capture(["idea"])).code).toBe(2);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("handles help, version and bad input", async () => {
     expect((await capture(["--help"])).stdout).toContain("usage");
     expect((await capture(["-v"])).stdout).toBe("0.0.0\n");

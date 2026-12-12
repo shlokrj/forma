@@ -8,6 +8,8 @@ import { ask, contextOf, suggest } from "./query/index.js";
 import { docGraphToMermaid } from "./graph/docgraph.js";
 import { scan } from "./scan.js";
 import { serve } from "./server/server.js";
+import { buildPrompt, MAX_IDEA, shapeIdea } from "./idea/index.js";
+import { createPool } from "./agent/pool.js";
 import { VERSION } from "./index.js";
 
 const HELP = `forma: visualize the markdown docs of a repo
@@ -16,6 +18,7 @@ usage
   forma <path | github-url> [options]        print a summary of every doc
   forma serve [path | github-url] [options]  open the web app (pick a project there if none given)
   forma ask <path | github-url> "<question>"  answer a question from the docs and code
+  forma idea "<your idea>"                   print a prompt that has your agent write the docs
 
 examples
   forma .
@@ -27,9 +30,10 @@ examples
   forma serve github:owner/repo#v2 --port 5000
   forma ask . "What is affected if I change the database?"
   forma ask . "Which requirements aren't implemented?"
+  forma idea "A phone app for roommates to split chores" | claude
 
 options
-  --json              print the full scan as json
+  --json              print the full scan (or the shaped idea) as json
   --mermaid           print the doc map as a mermaid flowchart
   --depth <n>         deepest heading level in outlines (default 3)
   --exclude <glob>    gitignore-style pattern to skip (repeatable)
@@ -123,6 +127,14 @@ export async function main(argv: string[]): Promise<number> {
     });
   }
 
+  if (positionals[0] === "idea") {
+    if (positionals.length !== 2) {
+      process.stderr.write(`forma: idea expects your idea in quotes\n\n${HELP}`);
+      return 2;
+    }
+    return runIdea(positionals[1]!, { json: values.json });
+  }
+
   if (positionals.length !== 1) {
     process.stderr.write(`forma: expected exactly one path or github url\n\n${HELP}`);
     return 2;
@@ -192,6 +204,27 @@ async function runAsk(
     process.stderr.write(`forma: ${(err as Error).message}\n`);
     return 1;
   }
+}
+
+/** The prompt goes to stdout on its own, so it can be piped into an agent. */
+async function runIdea(text: string, opts: { json: boolean }): Promise<number> {
+  if (text.trim().split(/\s+/).length < 3 || text.length > MAX_IDEA) {
+    process.stderr.write(
+      `forma: describe the idea in a sentence or more, up to ${MAX_IDEA} characters\n`,
+    );
+    return 2;
+  }
+  const form = await shapeIdea({ text, pool: createPool({ env: process.env }) });
+  process.stderr.write(
+    form.by
+      ? `forma: shaped by ${form.by.provider} (${form.by.model})\n`
+      : `forma: shaped by forma's own rules${form.note ? `. ${form.note}` : ""}\n`,
+  );
+  const picked = form.files.filter((f) => f.picked).map((f) => f.path);
+  process.stdout.write(
+    opts.json ? JSON.stringify(form, null, 2) + "\n" : buildPrompt({ idea: text, form, picked }),
+  );
+  return 0;
 }
 
 function openInBrowser(url: string) {
