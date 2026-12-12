@@ -12,10 +12,12 @@ import {
 } from "../api";
 import {
   answerTo,
-  EMPTY_DRAFT,
-  loadDraft,
+  draftName,
+  loadDrafts,
+  newDraft,
   pickedFiles,
   questionsToShow,
+  removeDraft,
   saveDraft,
   settled,
   shapedText,
@@ -24,15 +26,16 @@ import {
   type IdeaDraft,
 } from "../ideaDraft";
 import { KIND_SWATCH, swatchFill } from "../kinds";
+import { HOME_HASH, IDEA_HASH, ideaHash } from "../route";
 import { withTransition } from "../transition";
-import { Credit } from "./Credit";
 import { promptChange } from "../promptDiff";
 import { cx, reduceMotion } from "./DocMapView";
 import { IdeaMap } from "./IdeaMap";
 import { LogoMark } from "./Logo";
-import { OpenDialog, rememberProject } from "./OpenProject";
+import { OpenDialog } from "./OpenProject";
+import { SiteBar, SiteFoot } from "./SiteBar";
 
-const EXAMPLES: { label: string; text: string }[] = [
+export const EXAMPLES: { label: string; text: string }[] = [
   {
     label: "Chores for roommates",
     text: "A phone app for roommates to split chores. People can add a chore, swap turns with someone and see who is behind. It reminds whoever is next.",
@@ -49,14 +52,22 @@ const EXAMPLES: { label: string; text: string }[] = [
 
 /** An idea given form: what it is made of, what is open, and a prompt that gets its docs written. */
 export function IdeaPage({
+  id,
+  go,
   project,
   onOpened,
 }: {
+  /** One begun before; a new one without it. */
+  id: string | null;
+  /** Give it form on arrival: it was written on the home page. */
+  go: boolean;
   /** The project that is open behind this page, if one is. */
   project: string | null;
   onOpened: (scan: ScanPayload) => void;
 }) {
-  const [draft, setDraft] = useState<IdeaDraft>(loadDraft);
+  const [draft, setDraft] = useState<IdeaDraft>(
+    () => loadDrafts().find((d) => d.id === id) ?? newDraft(),
+  );
   const [writing, setWriting] = useState(!draft.form);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,8 +75,11 @@ export function IdeaPage({
   const request = useRef<AbortController | null>(null);
   const page = useRef<HTMLDivElement>(null);
 
-  useEffect(() => saveDraft(draft), [draft]);
-  useEffect(() => () => request.current?.abort(), []);
+  // The address names the idea once there is one, so a reload or a link from home finds it again.
+  useEffect(() => {
+    saveDraft(draft);
+    history.replaceState(null, "", draft.text.trim() ? ideaHash(draft.id) : IDEA_HASH);
+  }, [draft]);
 
   const change = (next: Partial<IdeaDraft>) => setDraft((d) => ({ ...d, ...next }));
 
@@ -95,25 +109,29 @@ export function IdeaPage({
     }
   };
 
+  const latest = useRef(shape);
+  latest.current = shape;
+  const [arriving] = useState(go);
+  useEffect(() => {
+    if (arriving) void latest.current();
+    return () => request.current?.abort();
+  }, [arriving]);
+
   const { form } = draft;
   return (
-    <div className="idea" ref={page}>
-      <header className="idea-bar glass">
-        <a className="wordmark" href="#/home" aria-label="forma, home">
-          <LogoMark />
-          <span className="wordmark-text">forma</span>
-        </a>
-        <span className="idea-bar-end">
-          {project && (
-            <a className="btn idea-back" href="#/home">
-              <span>Back to {project}</span>
-            </a>
-          )}
-          <button type="button" className="btn" onClick={() => setOpening(true)}>
-            Open a project
-          </button>
-        </span>
-      </header>
+    <div className="site idea" ref={page}>
+      <SiteBar crumb={form ? draftName(draft) : "New idea"}>
+        {project && (
+          <a className="btn site-back" href="#/overview">
+            <span>Back to {project}</span>
+          </a>
+        )}
+        {form && (
+          <a className="btn" href={IDEA_HASH}>
+            New idea
+          </a>
+        )}
+      </SiteBar>
       {busy ? (
         <Shaping text={draft.text} onStop={() => request.current?.abort()} />
       ) : writing || !form ? (
@@ -131,11 +149,11 @@ export function IdeaPage({
                   })
               : undefined
           }
-          onNew={
+          onDelete={
             form
               ? () => {
-                  setDraft(EMPTY_DRAFT);
-                  setError(null);
+                  removeDraft(draft.id);
+                  location.hash = HOME_HASH;
                 }
               : undefined
           }
@@ -157,11 +175,11 @@ export function IdeaPage({
           onOpen={() => setOpening(true)}
         />
       )}
+      <SiteFoot />
       <OpenDialog
         open={opening}
         onClose={() => setOpening(false)}
-        onOpened={(scan, input) => {
-          rememberProject(input);
+        onOpened={(scan) => {
           setOpening(false);
           onOpened(scan);
         }}
@@ -176,14 +194,14 @@ function WriteIdea({
   onText,
   onSubmit,
   onCancel,
-  onNew,
+  onDelete,
   error,
 }: {
   text: string;
   onText: (text: string) => void;
   onSubmit: () => void;
   onCancel: (() => void) | undefined;
-  onNew: (() => void) | undefined;
+  onDelete: (() => void) | undefined;
   error: string | null;
 }) {
   const box = useRef<HTMLTextAreaElement>(null);
@@ -192,6 +210,7 @@ function WriteIdea({
     el?.focus();
     el?.setSelectionRange(el.value.length, el.value.length);
   }, []);
+  const [deleting, setDeleting] = useState(false);
   const enough = text.trim().split(/\s+/).length >= 3;
   const left = MAX_IDEA - text.length;
   return (
@@ -245,10 +264,15 @@ function WriteIdea({
         </p>
       )}
       <ReaderNote />
-      {onNew && text ? (
+      {onDelete ? (
         <p className="idea-examples">
-          <button type="button" className="link-btn" onClick={onNew}>
-            Start a new idea
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => (deleting ? onDelete() : setDeleting(true))}
+            onBlur={() => setDeleting(false)}
+          >
+            {deleting ? "Delete it for good" : "Delete this idea"}
           </button>
         </p>
       ) : (
@@ -269,9 +293,6 @@ function WriteIdea({
           ))}
         </div>
       )}
-      <footer className="idea-foot">
-        <Credit />
-      </footer>
     </main>
   );
 }

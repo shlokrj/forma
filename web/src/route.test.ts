@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EMPTY_ROUTE, formatHash, parseHash } from "./route";
+import { EMPTY_ROUTE, formatHash, ideaHash, parseHash, placeOf } from "./route";
 
 describe("route", () => {
   it("round-trips every field", () => {
@@ -29,9 +29,10 @@ describe("route", () => {
     });
   });
 
-  it("falls back to the home page for anything unknown", () => {
+  it("falls back to the overview for anything unknown, and for links from when it was called home", () => {
     expect(parseHash("")).toEqual(EMPTY_ROUTE);
     expect(parseHash("#/nope")).toEqual(EMPTY_ROUTE);
+    expect(parseHash("#/home")).toEqual(EMPTY_ROUTE);
     expect(parseHash("#/timeline?line=abc")).toEqual({ ...EMPTY_ROUTE, view: "timeline" });
   });
 
@@ -42,6 +43,15 @@ describe("route", () => {
   });
 
   it("drops a line without a doc", () => {
-    expect(formatHash({ ...EMPTY_ROUTE, line: 3 })).toBe("#/home");
+    expect(formatHash({ ...EMPTY_ROUTE, line: 3 })).toBe("#/overview");
+  });
+
+  it("tells Forma's home, an idea and the open project apart", () => {
+    expect(placeOf("")).toBeNull();
+    expect(placeOf("#/")).toEqual({ at: "home" });
+    expect(placeOf("#/idea")).toEqual({ at: "idea", id: null, go: false });
+    expect(placeOf(ideaHash("a1", true))).toEqual({ at: "idea", id: "a1", go: true });
+    for (const h of ["#/overview", "#/home", "#/docs?doc=a.md", "#doc=a.md"])
+      expect(placeOf(h)).toEqual({ at: "project" });
   });
 });

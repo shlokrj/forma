@@ -1,9 +1,6 @@
 import { useLinger } from "./Presence";
 import { useEffect, useRef, useState } from "react";
 import { fetchInfo, openProject, pickFolder, type ScanPayload } from "../api";
-import { IDEA_HASH } from "../route";
-import { withTransition } from "../transition";
-import { Credit } from "./Credit";
 import { LogoMark } from "./Logo";
 
 const RECENT_KEY = "forma.recent";
@@ -27,7 +24,7 @@ export function rememberProject(input: string) {
   }
 }
 
-const isGithub = (s: string) => /^(https?:\/\/)?(www\.)?github\.com\/|^github:/.test(s);
+export const isGithub = (s: string) => /^(https?:\/\/)?(www\.)?github\.com\/|^github:/.test(s);
 
 /**
  * A short label for a path or repo: the folder's name, or "owner/repo", with "at commit 1a2b3c4"
@@ -61,15 +58,14 @@ interface FormProps {
 }
 
 interface OpenFormProps extends FormProps {
-  /**
-   * Set on the first screen, which keeps its own logo: the form then shows no mark of its own
-   * while reading, tells the screen when reading starts and stops, and glides between the two.
-   */
-  onBusy?: (busy: boolean) => void;
+  /** A project to open at once, as if it had been typed in. */
+  start?: string | null;
+  /** How many recent projects to list. */
+  recentMax?: number;
 }
 
 /** A GitHub link or a folder path, the recent ones, and what happens while it is read. */
-export function OpenForm({ onOpened, autoFocus, onBusy }: OpenFormProps) {
+export function OpenForm({ onOpened, autoFocus, start, recentMax = MAX_RECENT }: OpenFormProps) {
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -86,7 +82,7 @@ export function OpenForm({ onOpened, autoFocus, onBusy }: OpenFormProps) {
     };
   }, []);
   const [allRecent] = useState(recentProjects);
-  const recent = hosted ? allRecent.filter(isGithub) : allRecent;
+  const recent = (hosted ? allRecent.filter(isGithub) : allRecent).slice(0, recentMax);
 
   useEffect(() => {
     if (!autoFocus || hosted === null) return;
@@ -109,33 +105,29 @@ export function OpenForm({ onOpened, autoFocus, onBusy }: OpenFormProps) {
   const submit = async (raw: string) => {
     const target = raw.trim();
     if (!target || busy) return;
-    const change = onBusy ? withTransition : (fn: () => void) => fn();
-    change(() => {
-      setBusy(target);
-      setError(null);
-      onBusy?.(true);
-    });
+    setBusy(target);
+    setError(null);
     try {
       const scan = await openProject(target);
       rememberProject(target);
       onOpened(scan, target);
     } catch (err) {
-      change(() => {
-        setError((err as Error).message);
-        setBusy(null);
-        onBusy?.(false);
-      });
+      setError((err as Error).message);
+      setBusy(null);
     }
   };
+  const latest = useRef(submit);
+  latest.current = submit;
+  useEffect(() => {
+    if (start) void latest.current(start);
+  }, [start]);
 
   if (busy) {
     return (
       <div className="open-busy" role="status">
-        {!onBusy && (
-          <span className="open-busy-mark" aria-hidden="true">
-            <LogoMark size={56} />
-          </span>
-        )}
+        <span className="open-busy-mark" aria-hidden="true">
+          <LogoMark size={56} />
+        </span>
         <p className="open-busy-title">
           {isGithub(busy) ? "Downloading and reading" : "Reading"} {shortName(busy)}
         </p>
@@ -228,51 +220,6 @@ export function OpenForm({ onOpened, autoFocus, onBusy }: OpenFormProps) {
         </div>
       )}
     </form>
-  );
-}
-
-/** The way in for someone with no repo yet. */
-function StartFromIdea() {
-  return (
-    <a className="open-idea" href={IDEA_HASH}>
-      <span className="open-idea-dot" aria-hidden="true" />
-      <span className="open-choose-text">
-        <span className="open-choose-title">Start from an idea</span>
-        <span className="open-choose-note">
-          No docs yet? Describe it, and get a prompt that has your agent write them
-        </span>
-      </span>
-    </a>
-  );
-}
-
-/** The first screen when Forma was started without a project. */
-export function Welcome({ onOpened }: FormProps) {
-  // One logo throughout: while a project is read, the headline gives way and the mark glides
-  // down to sit above what is being read, its plates lifting; once read, it flies to the bar.
-  const [busy, setBusy] = useState(false);
-  return (
-    <main className={busy ? "welcome is-busy" : "welcome"}>
-      <div className="welcome-col">
-        <span className="welcome-mark" aria-hidden="true">
-          <LogoMark size={64} />
-        </span>
-        {!busy && (
-          <>
-            <h1 className="welcome-title">From an idea to a project you understand</h1>
-            <p className="welcome-lede">
-              Start with an idea and get docs your coding agent can build from. Or point Forma at a
-              repo to see its architecture, and where its docs and code disagree.
-            </p>
-          </>
-        )}
-        {!busy && <StartFromIdea />}
-        <OpenForm onOpened={onOpened} autoFocus onBusy={setBusy} />
-      </div>
-      <footer className="welcome-foot">
-        <Credit />
-      </footer>
-    </main>
   );
 }
 

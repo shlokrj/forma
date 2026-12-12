@@ -1,9 +1,13 @@
 import type { EntityType } from "./api";
 
-/** App location, kept in the URL hash so links and the back button work. */
+/**
+ * App location, kept in the URL hash so links and the back button work. Three places, one inside
+ * the other: Forma's home (`#/`), from which you go to an idea (`#/idea`) or to the open project
+ * and its views (`#/overview`, `#/docs`, …).
+ */
 
 export const VIEWS = [
-  "home",
+  "overview",
   "docs",
   "features",
   "architecture",
@@ -14,7 +18,7 @@ export const VIEWS = [
 export type View = (typeof VIEWS)[number];
 
 export const VIEW_LABELS: Record<View, string> = {
-  home: "Home",
+  overview: "Overview",
   docs: "Docs",
   features: "Features",
   architecture: "Architecture",
@@ -38,7 +42,7 @@ export interface Route {
 }
 
 export const EMPTY_ROUTE: Route = {
-  view: "home",
+  view: "overview",
   doc: null,
   line: null,
   entity: null,
@@ -46,9 +50,29 @@ export const EMPTY_ROUTE: Route = {
   tour: false,
 };
 
-/** The page for an idea with no project yet. It stands beside the views, not among them. */
+export const HOME_HASH = "#/";
+/** A new idea. `ideaHash(id)` is one begun before. */
 export const IDEA_HASH = "#/idea";
-export const isIdeaHash = (hash: string) => /^#\/idea(\?|$)/.test(hash);
+export const ideaHash = (id: string, go = false) =>
+  `${IDEA_HASH}?id=${encodeURIComponent(id)}${go ? "&go=1" : ""}`;
+
+export type Place =
+  | { at: "home" }
+  /** `go`: give it form on arrival. */
+  | { at: "idea"; id: string | null; go: boolean }
+  | { at: "project" };
+
+/** Which of the three places a hash is in; null when it names none, as on a first visit. */
+export function placeOf(hash: string): Place | null {
+  if (hash === "" || hash === "#") return null;
+  if (hash === HOME_HASH) return { at: "home" };
+  const idea = hash.match(/^#\/idea(?:\?(.*))?$/);
+  if (idea) {
+    const params = new URLSearchParams(idea[1] ?? "");
+    return { at: "idea", id: params.get("id"), go: params.get("go") === "1" };
+  }
+  return { at: "project" };
+}
 
 const isView = (v: string): v is View => (VIEWS as readonly string[]).includes(v);
 
@@ -60,7 +84,7 @@ export function parseHash(hash: string): Route {
 
   const m = h.match(/^\/([a-z]+)(?:\?(.*))?$/);
   if (!m) return { ...EMPTY_ROUTE };
-  const view = isView(m[1]!) ? m[1]! : "home";
+  const view = isView(m[1]!) ? m[1]! : "overview";
   const params = new URLSearchParams(m[2] ?? "");
   const line = Number(params.get("line"));
   return {

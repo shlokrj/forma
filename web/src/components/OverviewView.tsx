@@ -20,7 +20,7 @@ import {
   type Swatch,
 } from "../kinds";
 import { displayName, type ModelIndex } from "../model";
-import { IDEA_HASH, type Route, type View } from "../route";
+import type { Route, View } from "../route";
 import type { Entity } from "../api";
 import { cx } from "./DocMapView";
 import { sourceName } from "./TopBar";
@@ -29,8 +29,6 @@ interface Props {
   scan: ScanPayload;
   ix: ModelIndex;
   navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
-  /** Open another folder or GitHub repo. */
-  onOpenProject: () => void;
   /** A project was opened from here (the repo at an earlier commit). */
   onOpened: (scan: ScanPayload) => void;
 }
@@ -49,8 +47,8 @@ const headingName = (scan: ScanPayload, name: string) =>
 const listing = (parts: string[]) =>
   parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 
-/** The start page: what the docs describe, drawn small, and the ways to read it. */
-export function HomeView({ scan, ix, navigate, onOpenProject, onOpened }: Props) {
+/** The project's first page: what the docs describe, drawn small, and the ways to read it. */
+export function OverviewView({ scan, ix, navigate, onOpened }: Props) {
   const { name, detail } = sourceName(scan);
   const facts = useMemo(() => projectFacts(scan, ix), [scan, ix]);
   const ways = useMemo(() => waysToRead(scan, facts), [scan, facts]);
@@ -82,17 +80,6 @@ export function HomeView({ scan, ix, navigate, onOpenProject, onOpened }: Props)
     <div className="home">
       <section className="home-hero">
         <div className="home-intro">
-          <p className="home-source-row">
-            <span className="home-source" title={detail}>
-              {name}
-            </span>
-            <button type="button" className="link-btn" onClick={onOpenProject}>
-              Open another project
-            </button>
-            <a className="link-btn" href={IDEA_HASH}>
-              Start from an idea
-            </a>
-          </p>
           <h1>See how {headingName(scan, name)} fits together</h1>
           <p className="home-lede">
             {plural(scan.docs.length, "doc")} describe{scan.docs.length === 1 ? "s" : ""}{" "}

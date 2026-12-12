@@ -9,7 +9,10 @@ export const SHORTCUTS: { title: string; keys: { keys: string[][]; does: string 
   {
     title: "Moving around",
     keys: [
-      { keys: [["1"], ["6"]], does: "Docs, Features, Architecture, Timeline, Checks, Ask" },
+      {
+        keys: [["1"], ["7"]],
+        does: "Overview, Docs, Features, Architecture, Timeline, Checks, Ask",
+      },
       { keys: [["j"], ["k"]], does: "Next or previous item in a list of features or checks" },
       { keys: [["←"], ["→"]], does: "Back or on in a tour" },
       { keys: [["Esc"]], does: "Close what is open beside the page, or end a tour" },

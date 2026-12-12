@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entity } from "../api";
-import { layoutFocus } from "./HomeView";
+import { layoutFocus } from "./OverviewView";
 
 const parts = (n: number) =>
   Array.from({ length: n }, (_, i) => ({

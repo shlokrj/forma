@@ -4,7 +4,7 @@ import { useNarrow } from "../narrow";
 import type { ScanPayload } from "../api";
 import type { View } from "../route";
 import type { MatchState } from "../search";
-import { LogoMark } from "./Logo";
+import { Wordmark } from "./SiteBar";
 
 interface Props {
   scan: ScanPayload;
@@ -53,6 +53,7 @@ export function sourceName(scan: ScanPayload): { name: string; detail: string } 
 
 /** The views in the order of their tabs, which is also the order of the number keys. */
 export const TAB_VIEWS: readonly View[] = [
+  "overview",
   "docs",
   "features",
   "architecture",
@@ -63,12 +64,18 @@ export const TAB_VIEWS: readonly View[] = [
 
 /** Each view's tab, and what its search box finds. The ask view has its own question box. */
 const TABS: {
-  view: Exclude<View, "home">;
+  view: View;
   label: string;
   /** What the view is for, shown on hover. */
   about: string;
   placeholder: string | null;
 }[] = [
+  {
+    view: "overview",
+    label: "Overview",
+    about: "The project at a glance, and where to start reading",
+    placeholder: null,
+  },
   {
     view: "docs",
     label: "Docs",
@@ -127,9 +134,9 @@ export function TopBar({
   progress = null,
 }: Props) {
   const searchRef = useRef<HTMLInputElement>(null);
-  // On a phone the box is too narrow for "Find a task or note"; it says "Search".
+  // On a phone only the glass shows until the box is used, and then it takes the name's place.
   const narrow = useNarrow();
-  const hasSearch = view !== "home" && TABS.find((t) => t.view === view)?.placeholder != null;
+  const hasSearch = TABS.find((t) => t.view === view)?.placeholder != null;
 
   // Find conventions: / or Cmd/Ctrl+F puts the cursor in the search box (a second Cmd+F, from
   // inside it, is the browser's own find), and Cmd/Ctrl+G or Shift+Cmd/Ctrl+G steps through.
@@ -189,16 +196,10 @@ export function TopBar({
   ).length;
   return (
     <header className="topbar">
-      <button
-        type="button"
-        className="wordmark"
-        aria-label="forma, home"
-        aria-current={view === "home" ? "page" : undefined}
-        onClick={() => onView("home")}
-      >
-        <LogoMark />
-        <span className="wordmark-text">forma</span>
-      </button>
+      <Wordmark />
+      <span className="crumb-slash" aria-hidden="true">
+        /
+      </span>
       <button
         type="button"
         className="topbar-source"
@@ -235,8 +236,10 @@ export function TopBar({
             </>
           ) : (
             <>
-              {scan.docs.length} {scan.docs.length === 1 ? "doc" : "docs"}, {docEdges}{" "}
-              {docEdges === 1 ? "connection" : "connections"}
+              {scan.docs.length} {scan.docs.length === 1 ? "doc" : "docs"}
+              <span className="topbar-links">
+                , {docEdges} {docEdges === 1 ? "connection" : "connections"}
+              </span>
             </>
           )}
         </span>
@@ -274,7 +277,7 @@ export function TopBar({
           </button>
         ))}
       </nav>
-      {view === "home" || TABS.find((t) => t.view === view)?.placeholder === null ? (
+      {!hasSearch ? (
         <span className="topbar-search" aria-hidden="true" />
       ) : (
         <form
@@ -293,7 +296,7 @@ export function TopBar({
             ref={searchRef}
             type="search"
             placeholder={
-              narrow ? "Search" : (TABS.find((t) => t.view === view)?.placeholder ?? "Search")
+              narrow ? " " : (TABS.find((t) => t.view === view)?.placeholder ?? "Search")
             }
             value={query}
             onChange={(e) => onQuery(e.target.value)}
@@ -373,23 +376,6 @@ export function TopBar({
           aria-hidden="true"
         />
       )}
-      <button
-        type="button"
-        className="btn topbar-open"
-        onClick={onSwitch}
-        title="Open another project"
-      >
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path
-            d="M2 4.5A1.5 1.5 0 0 1 3.5 3h2.6l1.4 1.5h5A1.5 1.5 0 0 1 14 6v5.5a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 11.5v-7Z"
-            stroke="currentColor"
-            strokeWidth="1.4"
-            strokeLinejoin="round"
-          />
-          <path d="M8 7v4M6 9h4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-        </svg>
-        <span>Open project</span>
-      </button>
       <button
         type="button"
         className={rescanning ? "btn icon-btn topbar-rescan is-busy" : "btn icon-btn topbar-rescan"}

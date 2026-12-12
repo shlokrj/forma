@@ -92,7 +92,7 @@ export const fetchEarlierDocs = () => request<EarlierPayload>("/api/earlier-docs
 /** Whether this Forma is a hosted site, which opens GitHub links only. Asked once. */
 let info: Promise<InfoPayload> | null = null;
 export const fetchInfo = () =>
-  (info ??= request<InfoPayload>("/api/info").catch(() => ({ hosted: false })));
+  (info ??= request<InfoPayload>("/api/info").catch(() => ({ hosted: false, given: false })));
 /** The system's folder dialog, opened by the server. Null when nothing was chosen. */
 export const pickFolder = () =>
   request<{ path: string | null }>("/api/pick-folder", {

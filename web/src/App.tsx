@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   ApiError,
+  fetchInfo,
   fetchScan,
   rescan,
   type ReadingStatus,
@@ -16,10 +17,11 @@ import { ChecksView } from "./components/ChecksView";
 import { CodePanel } from "./components/CodePanel";
 import { cx, DocMapView, reduceMotion } from "./components/DocMapView";
 import { FeaturesView } from "./components/FeaturesView";
-import { HomeView } from "./components/HomeView";
+import { HomePage } from "./components/HomePage";
 import { IdeaPage } from "./components/IdeaPage";
 import { NoDocs } from "./components/NoDocs";
-import { OpenDialog, Welcome } from "./components/OpenProject";
+import { OverviewView } from "./components/OverviewView";
+import { OpenDialog } from "./components/OpenProject";
 import { withTransition } from "./transition";
 import { TimelineView } from "./components/TimelineView";
 import { ShortcutsDialog, isTyping } from "./components/Shortcuts";
@@ -28,86 +30,110 @@ import { isAlert } from "./checks";
 import { docRoute, indexModel } from "./model";
 import { placeIn } from "./place";
 import type { MatchState, SearchStep } from "./search";
-import { formatHash, isIdeaHash, parseHash, VIEW_LABELS, type Route, type View } from "./route";
+import {
+  formatHash,
+  HOME_HASH,
+  parseHash,
+  placeOf,
+  VIEW_LABELS,
+  type Route,
+  type View,
+} from "./route";
 
 export function App() {
   const [scan, setScan] = useState<ScanPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [noProject, setNoProject] = useState(false);
+  // Where the address says we are. `visit` counts arrivals, so "New idea" from an idea is a new
+  // page and not the same one again.
+  const [{ place, visit }, setPlace] = useState(() => ({
+    place: placeOf(location.hash),
+    visit: 0,
+  }));
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      setScan(await fetchScan());
+      const next = await fetchScan();
+      setScan(next);
+      setNoProject(false);
+      return true;
     } catch (err) {
       if (err instanceof ApiError && err.code === "no-project") setNoProject(true);
       else setError((err as Error).message);
+      return false;
     }
   }, []);
 
+  const go = useCallback((hash: string, change?: () => void, kind?: string) => {
+    if (location.hash !== hash) history.pushState(null, "", hash);
+    withTransition(() => {
+      change?.();
+      setPlace((p) => ({ place: placeOf(hash), visit: p.visit + 1 }));
+    }, kind);
+  }, []);
+
+  // A first visit names no place: straight to the project Forma was started with, else home.
   useEffect(() => {
-    void load();
+    void Promise.all([load(), fetchInfo()]).then(([open, info]) => {
+      if (placeOf(location.hash)) return;
+      const hash = open && info.given ? "#/overview" : HOME_HASH;
+      history.replaceState(null, "", hash);
+      setPlace({ place: placeOf(hash), visit: 0 });
+    });
   }, [load]);
 
-  // An idea has a page of its own, whether or not a project is open.
-  const [onIdea, setOnIdea] = useState(() => isIdeaHash(location.hash));
-  const wasOnIdea = useRef(onIdea);
+  const at = useRef(place?.at);
+  at.current = place?.at;
   useEffect(() => {
     const sync = () => {
-      const next = isIdeaHash(location.hash);
-      if (next === wasOnIdea.current) return;
-      wasOnIdea.current = next;
+      const next = placeOf(location.hash) ?? { at: "home" as const };
+      // Moving between a project's views is the project's own business.
+      if (next.at === "project" && at.current === "project") return;
+      at.current = next.at;
       // The project may have changed, or been read by a model, while its page was away.
-      if (!next) {
+      if (next.at !== "idea") {
         clearDocCache();
         void load();
       }
-      withTransition(() => setOnIdea(next));
+      withTransition(() => setPlace((p) => ({ place: next, visit: p.visit + 1 })));
     };
     window.addEventListener("hashchange", sync);
-    window.addEventListener("popstate", sync);
-    return () => {
-      window.removeEventListener("hashchange", sync);
-      window.removeEventListener("popstate", sync);
-    };
+    return () => window.removeEventListener("hashchange", sync);
   }, [load]);
 
-  if (onIdea) {
+  const onOpened = (next: ScanPayload) => {
+    clearDocCache();
+    go(
+      "#/overview",
+      () => {
+        setScan(next);
+        setNoProject(false);
+        setError(null);
+      },
+      "arrive",
+    );
+  };
+
+  if (place?.at === "idea") {
     return (
       <IdeaPage
+        key={visit}
+        id={place.id}
+        go={place.go}
         project={scan ? sourceName(scan).name : null}
-        onOpened={(next) => {
-          history.replaceState(null, "", "#/home");
-          wasOnIdea.current = false;
-          clearDocCache();
-          withTransition(() => {
-            setScan(next);
-            setNoProject(false);
-            setOnIdea(false);
-          });
-        }}
+        onOpened={onOpened}
       />
     );
   }
-
-  if (noProject && !scan) {
-    return (
-      <Welcome
-        onOpened={(next) => {
-          history.replaceState(null, "", "#/home");
-          withTransition(() => {
-            setScan(next);
-            setNoProject(false);
-          }, "arrive");
-        }}
-      />
-    );
+  if (place?.at === "home" || (place && noProject && !scan)) {
+    return <HomePage scan={scan} onOpened={onOpened} />;
   }
 
   if (error) {
     return (
       <main className="state">
-        <h1>Couldn't load the doc map</h1>
+        <h1>Couldn't load the project</h1>
         <p>{error}</p>
         <button type="button" className="btn" onClick={() => void load()}>
           Try again
@@ -115,24 +141,14 @@ export function App() {
       </main>
     );
   }
-  if (!scan) {
+  if (!scan || !place) {
     return (
       <main className="state">
-        <p className="muted">Reading docs…</p>
+        <p className="muted state-slow">Reading docs…</p>
       </main>
     );
   }
-  if (scan.docs.length === 0) {
-    return (
-      <NoDocs
-        scan={scan}
-        onOpened={(next) => {
-          history.replaceState(null, "", "#/home");
-          setScan(next);
-        }}
-      />
-    );
-  }
+  if (scan.docs.length === 0) return <NoDocs scan={scan} onOpened={onOpened} />;
   return <Shell scan={scan} onScan={setScan} />;
 }
 
@@ -150,8 +166,8 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
 
   useEffect(() => {
     const sync = () => {
-      // The idea page takes over; this one stays as it is until it has.
-      if (!isIdeaHash(location.hash)) setRoute(parseHash(location.hash));
+      // Another page takes over; this one stays as it is until it has.
+      if (placeOf(location.hash)?.at === "project") setRoute(parseHash(location.hash));
     };
     window.addEventListener("hashchange", sync);
     window.addEventListener("popstate", sync);
@@ -287,7 +303,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
     [ix, navigate],
   );
 
-  // 1 to 6 switch views, in the order of the tabs; ? lists every key.
+  // 1 to 7 switch views, in the order of the tabs; ? lists every key.
   const [showKeys, setShowKeys] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -362,7 +378,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
           setQuery("");
           onScan(next);
           navigate(
-            { view: "home", entity: null, doc: null, line: null, q: null, tour: false },
+            { view: "overview", entity: null, doc: null, line: null, q: null, tour: false },
             { replace: true },
           );
         }}
@@ -375,12 +391,11 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         )}
       </Presence>
       <div className="workspace">
-        {route.view === "home" ? (
-          <HomeView
+        {route.view === "overview" ? (
+          <OverviewView
             scan={scan}
             ix={ix}
             navigate={navigate}
-            onOpenProject={() => setSwitching(true)}
             onOpened={(next) => {
               clearDocCache();
               setQuery("");

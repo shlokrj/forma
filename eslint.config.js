@@ -13,4 +13,15 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: ["**/*.mjs"],
+    languageOptions: {
+      globals: Object.fromEntries(
+        ["process", "setTimeout", "fetch", "WebSocket", "Buffer", "console"].map((g) => [
+          g,
+          "readonly",
+        ]),
+      ),
+    },
+  },
 );

@@ -42,6 +42,8 @@ export type { ReadingStatus };
 export interface InfoPayload {
   /** Reached over the network (a hosted site): it opens GitHub links only, not folders. */
   hosted: boolean;
+  /** Started with a project (`forma serve ./repo`), so a first visit goes straight to it. */
+  given: boolean;
 }
 
 /** GET /api/earlier-docs: for a repo with no docs now, the last commit that had them. */
@@ -134,6 +136,7 @@ const MIME: Record<string, string> = {
   ".json": "application/json; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
+  ".webp": "image/webp",
   ".ico": "image/x-icon",
   ".woff2": "font/woff2",
   ".map": "application/json; charset=utf-8",
@@ -589,7 +592,10 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         }
       }
       if (pathname === "/api/info" && req.method === "GET") {
-        return sendJson(res, 200, { hosted: shared } satisfies InfoPayload);
+        return sendJson(res, 200, {
+          hosted: shared,
+          given: options.input !== undefined,
+        } satisfies InfoPayload);
       }
       if (pathname === "/api/open" && req.method === "POST") {
         if (!fromThisApp(req, res)) return;

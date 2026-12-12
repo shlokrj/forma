@@ -6,6 +6,7 @@
     "build": "tsc -p tsconfig.build.json && vite build --config web/vite.config.ts",
     "build:cli": "tsc -p tsconfig.build.json",
     "build:web": "vite build --config web/vite.config.ts",
+    "shots": "node web/shots.mjs",
     "dev": "tsx src/cli.ts",
     "dev:web": "vite --config web/vite.config.ts",
     "typecheck": "tsc --noEmit && tsc -p web --noEmit",

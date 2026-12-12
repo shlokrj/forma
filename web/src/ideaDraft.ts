@@ -2,6 +2,7 @@ import type { IdeaAnswer, IdeaForm } from "./api";
 
 /** An idea as it is being worked on. Kept in this browser only, so a reload loses nothing. */
 export interface IdeaDraft {
+  id: string;
   text: string;
   form: IdeaForm | null;
   answers: IdeaAnswer[];
@@ -11,40 +12,74 @@ export interface IdeaDraft {
   shapedFrom: string;
 }
 
-export const EMPTY_DRAFT: IdeaDraft = {
-  text: "",
+export const newDraft = (text = ""): IdeaDraft => ({
+  id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+  text,
   form: null,
   answers: [],
   choices: {},
   shapedFrom: "",
-};
+});
 
-const KEY = "forma.idea";
+const KEY = "forma.ideas";
+/** Where the one idea was kept before there could be several. */
+const OLD_KEY = "forma.idea";
+const MAX_IDEAS = 12;
 
-export function loadDraft(): IdeaDraft {
+/** What was stored as a draft, or null if it can't be one. */
+export function readDraft(raw: unknown): IdeaDraft | null {
+  const d = raw as Partial<IdeaDraft> | null;
+  if (!d || typeof d !== "object" || typeof d.text !== "string" || !d.text.trim()) return null;
+  const form = d.form && Array.isArray(d.form.files) && Array.isArray(d.form.parts) ? d.form : null;
+  return {
+    id: typeof d.id === "string" ? d.id : newDraft().id,
+    text: d.text,
+    form,
+    answers: Array.isArray(d.answers) ? d.answers : [],
+    choices: d.choices && typeof d.choices === "object" ? d.choices : {},
+    shapedFrom: typeof d.shapedFrom === "string" ? d.shapedFrom : "",
+  };
+}
+
+/** Every idea kept, the one worked on last first. */
+export function loadDrafts(): IdeaDraft[] {
   try {
-    const d = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<IdeaDraft> | null;
-    if (!d || typeof d.text !== "string") return EMPTY_DRAFT;
-    const form =
-      d.form && Array.isArray(d.form.files) && Array.isArray(d.form.parts) ? d.form : null;
-    return {
-      text: d.text,
-      form,
-      answers: Array.isArray(d.answers) ? d.answers : [],
-      choices: d.choices && typeof d.choices === "object" ? d.choices : {},
-      shapedFrom: typeof d.shapedFrom === "string" ? d.shapedFrom : "",
-    };
+    const list = JSON.parse(localStorage.getItem(KEY) ?? "null") as unknown;
+    if (Array.isArray(list)) return list.map(readDraft).filter((d) => d !== null);
+    const old = readDraft(JSON.parse(localStorage.getItem(OLD_KEY) ?? "null"));
+    if (!old) return [];
+    localStorage.setItem(KEY, JSON.stringify([old]));
+    localStorage.removeItem(OLD_KEY);
+    return [old];
   } catch {
-    return EMPTY_DRAFT;
+    return [];
   }
 }
 
-export function saveDraft(draft: IdeaDraft) {
+function store(drafts: IdeaDraft[]) {
   try {
-    localStorage.setItem(KEY, JSON.stringify(draft));
+    localStorage.setItem(KEY, JSON.stringify(drafts.slice(0, MAX_IDEAS)));
   } catch {
     // Private windows may refuse storage; the page still works until it is closed.
   }
+}
+
+/** Keeps an idea, ahead of the others. One with nothing written is not kept. */
+export function saveDraft(draft: IdeaDraft) {
+  const others = loadDrafts().filter((d) => d.id !== draft.id);
+  store(draft.text.trim() ? [draft, ...others] : others);
+}
+
+export const removeDraft = (id: string) => store(loadDrafts().filter((d) => d.id !== id));
+
+/** What to call an idea in a list: its name, or how it starts. */
+export function draftName(draft: IdeaDraft): string {
+  if (draft.form?.name) return draft.form.name;
+  const start = draft.text
+    .trim()
+    .split(/[.!?\n]/)[0]!
+    .trim();
+  return start.length > 60 ? `${start.slice(0, 60).replace(/\s+\S*$/, "")}…` : start;
 }
 
 export const settled = (answers: readonly IdeaAnswer[]) => answers.filter((a) => a.answer.trim());

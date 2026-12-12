@@ -344,7 +344,7 @@ const DOC_VIEWS: Partial<Record<DocKind, View>> = {
 
 /** Within a view, which entity types make the best starting point. */
 const LEAD_TYPES: Record<View, EntityType[]> = {
-  home: [],
+  overview: [],
   docs: [],
   features: ["feature", "requirement"],
   timeline: ["milestone", "event", "task"],

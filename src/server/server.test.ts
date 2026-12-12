@@ -301,7 +301,10 @@ describe("a server others can reach", () => {
   });
 
   it("tells the page it is hosted, so the page offers GitHub links only", async () => {
-    expect(await (await fetch(`${shared.url}/api/info`)).json()).toEqual({ hosted: true });
+    expect(await (await fetch(`${shared.url}/api/info`)).json()).toEqual({
+      hosted: true,
+      given: true,
+    });
   });
 
   it("won't open folders on the machine it runs on", async () => {

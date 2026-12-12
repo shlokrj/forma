@@ -2713,7 +2713,9 @@ code {
     padding: 8px 12px 0;
   }
   .topbar-source {
-    display: none;
+    flex: 0 1 auto;
+    max-width: 128px;
+    padding: 4px 6px;
   }
   .tabs {
     order: 1;
@@ -3894,8 +3896,15 @@ code {
     gap: 8px;
     padding-inline: 20px;
   }
+  .home-foot {
+    justify-items: center;
+    text-align: center;
+  }
+  .home-foot > span:first-child {
+    max-width: 100%;
+  }
   .home-foot-end {
-    justify-self: start;
+    justify-self: center;
   }
   .home-map {
     min-height: 360px;
@@ -4063,6 +4072,18 @@ code {
     margin: 0;
     border-top: 0;
     border-radius: 14px;
+  }
+  /* The glass alone until it is used; then the box has the row, and the name steps aside. */
+  .topbar .topbar-search {
+    min-width: 40px;
+  }
+  .topbar .topbar-search input {
+    padding-left: 34px;
+    background-position: 12px center;
+  }
+  .topbar:has(.topbar-search input:is(:focus, :not(:placeholder-shown)))
+    :is(.topbar-source, .crumb-slash) {
+    display: none;
   }
 }
 
@@ -4788,7 +4809,7 @@ code {
   }
 }
 
-/* Opening a project: the welcome screen, the dialog from the bar, and the wait while a repo is
+/* Opening a project: the form, the dialog from the bar, and the wait while a repo is
    read, shown by the logo's plates lifting apart one after another. */
 
 .topbar-source {
@@ -4812,50 +4833,6 @@ code {
 .topbar-name svg {
   flex: none;
   color: var(--muted);
-}
-
-.welcome {
-  display: grid;
-  place-items: center;
-  min-height: 100%;
-  padding: 48px 24px;
-  background:
-    radial-gradient(60% 50% at 80% 0%, rgba(255, 214, 184, 0.5), transparent 70%),
-    radial-gradient(50% 50% at 0% 100%, rgba(216, 240, 255, 0.6), transparent 70%), var(--card);
-}
-.welcome-col {
-  width: min(640px, 100%);
-}
-.welcome-col > * {
-  animation: view-in 700ms var(--ease) backwards;
-}
-.welcome-col > :nth-child(2) {
-  animation-delay: 80ms;
-}
-.welcome-col > :nth-child(3) {
-  animation-delay: 160ms;
-}
-.welcome-col > :nth-child(4) {
-  animation-delay: 240ms;
-}
-.welcome-mark {
-  display: inline-flex;
-}
-.welcome h1 {
-  margin: 24px 0 0;
-  font-size: clamp(40px, 6vw, 64px);
-  font-weight: 600;
-  line-height: 1.02;
-  letter-spacing: -0.045em;
-  text-wrap: balance;
-}
-.welcome-lede {
-  text-wrap: pretty;
-  max-width: 34rem;
-  margin: 16px 0 32px;
-  font-size: 18px;
-  line-height: 1.5;
-  color: var(--ink-2);
 }
 
 .open-row {
@@ -5033,7 +5010,6 @@ code {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .welcome-col > *,
   .open-busy {
     animation: none;
   }
@@ -5212,37 +5188,6 @@ code {
   }
   .agent-steps li.is-now::before {
     animation: none;
-  }
-}
-
-.home-source-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  margin: 0 0 24px;
-  font-size: 13px;
-}
-.home-source-row .home-source {
-  margin: 0;
-}
-.topbar-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.topbar-open svg {
-  flex: none;
-  color: var(--ink-2);
-}
-/* "Open project" folds to its folder icon when the bar has no room for the words. */
-@media (max-width: 1280px) {
-  .topbar-open span {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
   }
 }
 
@@ -5626,54 +5571,10 @@ body.is-resizing {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
-.welcome {
-  position: relative;
-}
-.welcome-foot {
-  position: absolute;
-  right: 24px;
-  bottom: 20px;
-  left: 24px;
-  display: flex;
-  justify-content: center;
-}
 
-/*
- * One logo from start to finish. On the first screen the headline steps aside while a project
- * is read and the mark glides down to sit above what is being read, its plates lifting; once
- * read, the mark flies into the bar.
- */
-.welcome-mark,
+/* One logo from start to finish: the mark keeps its place in the bar from page to page. */
 .wordmark .logo-mark {
   view-transition-name: forma-mark;
-}
-.welcome-title {
-  view-transition-name: welcome-title;
-}
-.welcome-lede {
-  view-transition-name: welcome-lede;
-}
-.welcome.is-busy .welcome-mark path {
-  transform-box: fill-box;
-  animation: plate-lift 1100ms var(--ease) infinite alternate;
-}
-.welcome.is-busy .welcome-mark path:nth-of-type(2) {
-  animation-delay: 140ms;
-}
-.welcome.is-busy .welcome-mark path:nth-of-type(3) {
-  animation-delay: 280ms;
-}
-.welcome.is-busy .open-busy {
-  padding: 0;
-}
-.welcome.is-busy .open-busy-title {
-  margin-top: 24px;
-  font-size: 28px;
-  line-height: 1.15;
-}
-.welcome.is-busy .open-busy-note {
-  margin-top: 8px;
-  font-size: 16px;
 }
 ::view-transition-group(forma-mark) {
   animation-duration: 640ms;
@@ -5708,42 +5609,14 @@ body.is-resizing {
     opacity: 0;
   }
 }
-/* While reading, the seconds counter hangs below the text, so the text above it stays put. */
-.welcome.is-busy .open-busy {
-  position: relative;
+/* Room for the count is only kept once there is one, so the box can say what it finds. */
+.topbar-search input::placeholder {
+  text-overflow: ellipsis;
 }
-.welcome.is-busy .open-busy-elapsed {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
+.topbar-search:not(:has(.topbar-matches)) input {
+  padding-right: 12px;
 }
-::view-transition-old(welcome-title),
-::view-transition-old(welcome-lede) {
-  animation: welcome-leave 320ms var(--ease) both;
-}
-::view-transition-old(welcome-lede) {
-  animation-delay: 40ms;
-}
-::view-transition-new(welcome-title),
-::view-transition-new(welcome-lede) {
-  animation: view-in 480ms var(--ease) 120ms both;
-}
-@keyframes welcome-leave {
-  to {
-    opacity: 0;
-    transform: translateY(-12px);
-    filter: blur(4px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .welcome.is-busy .welcome-mark path {
-    animation-duration: 2400ms;
-  }
-}
-
 /* When the bar is full, the project name and the search box give way; the buttons never do. */
-.topbar-open,
 .topbar-rescan {
   flex: none;
 }
@@ -5762,6 +5635,14 @@ body.is-resizing {
   }
 }
 /* Between a phone and a wide window, the bar tightens: closer items, narrower tabs, the mark alone. */
+@media (min-width: 1101px) and (max-width: 1280px) {
+  .topbar {
+    gap: 14px;
+  }
+  .topbar .tab {
+    padding: 0 10px;
+  }
+}
 @media (min-width: 761px) and (max-width: 1100px) {
   .topbar {
     gap: 12px;
@@ -5773,16 +5654,45 @@ body.is-resizing {
     display: none;
   }
 }
-/* Narrower still, the project's name leaves the bar: the home page and "Open project" show it. */
+/* Narrower still, the name is cut shorter; it is also how another project is opened. */
 @media (min-width: 761px) and (max-width: 960px) {
   .topbar {
     gap: 8px;
   }
   .topbar-source {
-    display: none;
+    flex-basis: 110px;
+    padding-inline: 6px;
+  }
+  .topbar .tab {
+    padding: 0 8px;
   }
   .topbar-search {
-    min-width: 120px;
+    min-width: 96px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .topbar-links {
+    display: none;
+  }
+}
+/* Just wider than a phone there is room for the glass alone, until it is used. */
+@media (min-width: 761px) and (max-width: 960px) {
+  .topbar .crumb-slash {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (max-width: 880px) {
+  .topbar .tab {
+    padding: 0 6px;
+  }
+  .topbar .topbar-search {
+    min-width: 40px;
+  }
+  .topbar-search input::placeholder {
+    color: transparent;
+  }
+  .topbar:has(.topbar-search input:is(:focus, :not(:placeholder-shown))) .topbar-source {
+    display: none;
   }
 }
 
@@ -6147,50 +6057,23 @@ body.is-resizing {
 /* From an idea to docs: the idea in the user's words, then its form on the left and, always in
    sight beside it, the prompt it makes. Lemon is the idea's swatch. */
 
-.open-idea {
+.site {
   display: flex;
-  align-items: center;
-  gap: 18px;
-  margin-bottom: 12px;
-  padding: 20px 24px;
-  border: 1px solid var(--rule);
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.8);
-  color: var(--ink);
-  text-decoration: none;
-  transition:
-    border-color 200ms var(--ease),
-    transform 200ms var(--ease),
-    box-shadow 200ms var(--ease);
-}
-.open-idea:hover {
-  border-color: var(--rule-strong);
-  box-shadow: var(--shadow-md);
-  transform: translateY(-1px);
-}
-.open-idea .open-choose-note {
-  color: var(--muted);
-}
-.open-idea-dot {
-  flex: none;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: radial-gradient(120% 120% at 28% 22%, #fff1c2 0%, #e0a100 100%);
-}
-
-.idea {
+  flex-direction: column;
   height: 100%;
   overflow-y: auto;
   background: var(--card);
 }
-.idea-bar {
+.site > main {
+  flex: 1 0 auto;
+}
+.site-bar {
   position: sticky;
   top: 12px;
   z-index: 40;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  flex: none;
   gap: 12px;
   height: 56px;
   margin: 12px 12px 0;
@@ -6198,22 +6081,40 @@ body.is-resizing {
   border-radius: 20px;
   view-transition-name: topbar;
 }
-.idea .wordmark {
+.wordmark {
   color: inherit;
   text-decoration: none;
 }
-.idea .wordmark-text {
+.site .wordmark-text {
   display: inline;
 }
-.idea-bar-end {
+.crumb-slash {
+  flex: none;
+  margin-right: -10px;
+  color: var(--rule-strong);
+  font-size: 18px;
+}
+.site .crumb-slash {
+  margin: 0;
+}
+.site-crumb {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.site-bar-end {
+  flex: none;
   display: flex;
+  margin-left: auto;
   gap: 8px;
   min-width: 0;
 }
-.idea-back {
+.site-back {
   min-width: 0;
 }
-.idea-back > span {
+.site-back > span {
   overflow: hidden;
   max-width: 24ch;
   text-overflow: ellipsis;
@@ -6223,7 +6124,6 @@ body.is-resizing {
   display: flex;
   flex-direction: column;
   width: min(720px, 100%);
-  min-height: calc(100% - 68px);
   margin: 0 auto;
   padding: clamp(32px, 10vh, 112px) 24px 24px;
   animation: view-in 460ms var(--ease) backwards;
@@ -6332,9 +6232,11 @@ body.is-resizing {
   background: var(--ink);
   color: #fff;
 }
-.idea-foot {
-  margin-top: auto;
-  padding-top: 48px;
+.site-foot {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  padding: 24px;
   font-size: 13px;
   color: var(--muted);
 }
@@ -6697,8 +6599,7 @@ body.is-resizing {
 .idea-copybar {
   display: none;
 }
-.idea-bar .btn:disabled,
-.idea .btn:disabled {
+.site .btn:disabled {
   cursor: default;
 }
 
@@ -6755,7 +6656,7 @@ body.is-resizing {
   .idea-main {
     gap: 40px;
   }
-  .idea-back {
+  .site-back {
     display: none;
   }
   .idea-again {
@@ -6771,4 +6672,298 @@ body.is-resizing {
   .idea-chip {
     min-height: 40px;
   }
+}
+
+/* Forma's home: what it is in a line, the two ways in side by side, then what each gets you. */
+.front {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: clamp(32px, 7vh, 72px) 40px 48px;
+}
+.front-top {
+  animation: view-in 600ms var(--ease) backwards;
+}
+.front h1 {
+  max-width: 20ch;
+  margin: 0;
+  font-size: clamp(38px, 5vw, 64px);
+  font-weight: 600;
+  line-height: 1.03;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+.front-top p {
+  max-width: 40rem;
+  margin: 18px 0 0;
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.front-doors {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-top: 40px;
+  animation: view-in 600ms var(--ease) 90ms backwards;
+}
+.front-door {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 420px;
+  padding: 28px;
+  border-radius: 28px;
+  background:
+    radial-gradient(90% 80% at 0% 0%, rgba(255, 249, 244, 0.95) 0%, rgba(255, 249, 244, 0) 80%),
+    radial-gradient(120% 130% at 100% 100%, #f9c8a8 0%, #fddcc2 40%, #ffeee0 100%);
+}
+.front-door.is-idea {
+  background:
+    radial-gradient(90% 80% at 0% 0%, rgba(255, 253, 245, 0.95) 0%, rgba(255, 253, 245, 0) 80%),
+    radial-gradient(120% 130% at 100% 100%, #f7d67c 0%, #fce7a9 40%, #fff6d9 100%);
+}
+.front-door h2 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.front-door-lede {
+  margin: 4px 0 20px;
+  color: var(--ink-2);
+}
+.front-door .idea-box {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  margin: 0;
+  border-color: transparent;
+}
+.front-door .idea-box textarea {
+  flex: 1;
+  height: auto;
+  min-height: 132px;
+  font-size: 16px;
+}
+.front-door .idea-box-foot {
+  justify-content: flex-end;
+}
+.front-door .open-choose {
+  padding: 16px 20px;
+}
+.front-door :is(.open-hint, .open-or, .open-recent h3, .open-recent-path, .open-recent-kind),
+.front-door .idea-examples .muted {
+  color: #6a5642;
+}
+.front-door .open-or::after {
+  background: rgba(23, 23, 26, 0.1);
+}
+.front-door .open-or:first-child {
+  margin-top: 0;
+}
+.front-door .open-row {
+  border-color: transparent;
+}
+.front-door .open-recent {
+  margin-top: 20px;
+}
+.front-door .open-recent h3 {
+  margin-bottom: 4px;
+}
+.front-door .open-recent-item {
+  margin-inline: -4px;
+  padding: 8px;
+}
+.front-door .open-recent-item:hover {
+  background: rgba(255, 255, 255, 0.6);
+}
+.front-idea {
+  display: block;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.front-door .open-busy {
+  margin: auto 0;
+}
+
+.front-can {
+  margin-top: 88px;
+}
+.front-can > h2 {
+  margin: 0 0 28px;
+  font-size: 32px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+.front-can-grid {
+  display: grid;
+  grid-template-columns: 264px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 24px 40px;
+}
+.front-can-list h3 {
+  margin: 0 0 6px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.front-can-list > div + div {
+  margin-top: 24px;
+}
+.front-can-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--ink-2);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease),
+    color 150ms var(--ease);
+}
+.front-can-item > span {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.front-can-item:hover {
+  color: var(--ink);
+}
+.front-can-item[aria-pressed="true"] {
+  background: var(--wash);
+  color: var(--ink);
+}
+.front-sample {
+  margin: 0 0 0 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.front-can-panel {
+  grid-area: 1 / 2 / span 2;
+  min-width: 0;
+  padding: 28px 28px 0;
+  border-radius: 28px;
+  overflow: hidden;
+  background: linear-gradient(
+    160deg,
+    var(--light) 0%,
+    color-mix(in oklab, var(--light), var(--deep) 45%) 100%
+  );
+  transition:
+    --light 400ms var(--ease),
+    --deep 400ms var(--ease);
+}
+/* Two lines are kept, so the picture stays where it is from one to the next. */
+.front-can-panel > p {
+  min-height: 54px;
+  max-width: 38rem;
+  margin: 0 0 20px;
+  font-size: 18px;
+  line-height: 27px;
+  text-wrap: pretty;
+  animation: swap-in 260ms ease-out backwards;
+}
+.front-shots {
+  position: relative;
+  aspect-ratio: 1200 / 660;
+  border-radius: 14px 14px 0 0;
+  background: #fff;
+  overflow: hidden;
+  box-shadow: 0 16px 48px rgba(23, 23, 26, 0.14);
+}
+.front-shots img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: auto;
+  opacity: 0;
+  transition: opacity 260ms ease-out;
+}
+.front-shots img.is-shown {
+  opacity: 1;
+}
+@media (max-width: 900px) {
+  .front {
+    padding-inline: 20px;
+  }
+  .front-doors {
+    gap: 12px;
+  }
+  .front-door {
+    padding: 22px 18px;
+  }
+  .front-can {
+    margin-top: 56px;
+  }
+  /* The choices wrap into rows above the picture, so picking one changes something in view. */
+  .front-can-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    gap: 20px;
+  }
+  .front-can-panel {
+    grid-area: auto;
+    padding: 22px 18px 0;
+  }
+  .front-can-list > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .front-can-list > div + div {
+    margin-top: 16px;
+  }
+  .front-can-list h3 {
+    width: 100%;
+    margin: 0;
+  }
+  .front-can-item {
+    width: auto;
+    gap: 8px;
+    padding: 0 14px 0 12px;
+    background: var(--wash);
+    border-radius: 999px;
+    font-size: 14px;
+  }
+  .front-can-item[aria-pressed="true"] {
+    background: var(--ink);
+    color: #fff;
+  }
+  .front-sample {
+    margin: 0;
+  }
+}
+@media (max-width: 760px) {
+  .front-doors {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .front-door {
+    min-height: 0;
+  }
+}
+@media (max-width: 560px) {
+  .front-can-panel > p {
+    min-height: 108px;
+  }
+  .front-shots {
+    aspect-ratio: 390 / 460;
+  }
+}
+/* Reading is usually done before this would be read; only a slow one says so. */
+.state-slow {
+  animation: fade-in 200ms ease-out 400ms both;
 }
