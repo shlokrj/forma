@@ -695,6 +695,14 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         try {
           for await (const event of events) {
             if (stop.signal.aborted) break;
+            // No model could answer: Forma's own reader does, from the docs' words.
+            if (event.type === "error" && model.config) {
+              const label = `${event.message} Answering from the docs' own words instead`;
+              res.write(JSON.stringify({ type: "step", tool: "switch", label }) + "\n");
+              for await (const own of localAnswer(tools, question))
+                res.write(JSON.stringify(own) + "\n");
+              break;
+            }
             res.write(JSON.stringify(event) + "\n");
           }
         } finally {

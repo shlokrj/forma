@@ -429,6 +429,19 @@ describe("reading when a model is used up part way", () => {
         state: "failed",
         error: "gemini-3.8-flash: Not found. openai/gpt-oss-120b: Used up.",
       });
+      // Ask still answers, with Forma's own reader.
+      const res = await fetch(`${app.url}/api/agent/ask`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ question: "What is the spec?" }),
+      });
+      const events = (await res.text())
+        .trim()
+        .split("\n")
+        .map((l) => JSON.parse(l) as { type: string; provider?: string });
+      expect(events.some((e) => e.type === "error")).toBe(false);
+      expect(events.filter((e) => e.type === "start").at(-1)?.provider).toBe("Forma");
+      expect(events.at(-1)?.type).toBe("answer");
     } finally {
       await app.close();
     }
