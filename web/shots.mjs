@@ -70,11 +70,10 @@ const SHOTS = [
     id: "prompt",
     hash: "#/idea?id=shot",
     wait: 1200,
-    run: `const p = document.querySelector(".site"); p.scrollTo(0, document.querySelector(".idea-questions").getBoundingClientRect().top + p.scrollTop - 190); [...document.querySelectorAll(".idea-chip")].find((b) => b.textContent === "Ask the person").click()`,
+    run: `document.querySelector(".idea-features").style.visibility = "hidden"; const p = document.querySelector(".site"); p.scrollTo(0, document.querySelector(".idea-questions").getBoundingClientRect().top + p.scrollTop - 190); [...document.querySelectorAll(".idea-chip")].find((b) => b.textContent === "Ask the person").click()`,
     after: 700,
   },
   { id: "architecture", hash: "#/architecture", wait: 2400 },
-  { id: "features", hash: "#/features", wait: 1600 },
   { id: "timeline", hash: "#/timeline", wait: 1600 },
   { id: "checks", hash: "#/checks", wait: 1600 },
   {
@@ -82,7 +81,6 @@ const SHOTS = [
     hash: "#/ask?q=" + encodeURIComponent("What is affected if I change the API server?"),
     wait: 3500,
   },
-  { id: "docs", hash: "#/docs", wait: 2400 },
 ];
 
 const sleep = (ms) => new Promise((go) => setTimeout(go, ms));
@@ -160,5 +158,5 @@ try {
   chrome.kill();
   server.kill();
   await sleep(300);
-  rmSync(temp, { recursive: true, force: true });
+  rmSync(temp, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
