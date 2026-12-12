@@ -74,7 +74,21 @@ Make a project's architecture clear at a glance and easy to follow for someone n
 
 **Exit:** someone new to a repo can explain its architecture after taking the tour.
 
-## Phase 7: bidirectional sync
+## Phase 7: from an idea to docs
+
+Forma also starts before there is a repo: describe an idea, see its form, and get a prompt that has a coding agent write the docs (decision 021).
+
+- [ ] Shape an idea: what it does, its parts and how they connect, what is undecided; by a model when one is connected, by rules otherwise
+- [ ] Suggest the Markdown files it needs, each with what it should cover
+- [ ] One prompt for the user's agent that follows the files picked and the questions answered
+- [ ] An idea page, reached from the first screen and from an open project
+- [ ] The same from the terminal: `forma idea "…"`
+- [ ] Change the form by hand: rename, add or drop a feature or a part
+- [ ] The same for a project that exists: which docs it is missing, with a prompt to write them from the code
+
+**Exit:** someone with only an idea gets docs from their own agent that Forma can draw when the folder is opened.
+
+## Phase 8: bidirectional sync
 
 - [ ] Edits in views become minimal Markdown patches
 - [ ] Diff preview and approval before writing
@@ -83,6 +97,7 @@ Make a project's architecture clear at a glance and easy to follow for someone n
 ## Later / maybe
 
 - GitHub App with PR comments ("this PR contradicts spec.md")
-- VS Code extension
+- Claude Code plugin: shape an idea and ask about a project from inside the agent
+- VS Code extension: the maps and checks beside the files
 - Team sharing and hosted workspaces
 - Support for non-Markdown sources (Notion, Linear, Google Docs)

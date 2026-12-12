@@ -4,9 +4,13 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 6: explain the project**: every item is done (the architecture tour, changes that spread step by step, the home page, layers, what to do next, opening projects from the app, tours of a feature and of the timeline, and views that keep your place). Its exit, someone new explaining the architecture after the tour, is still to be tried with a person. Phases 0–5 are done. Next: phase 7, bidirectional sync.
+**Phase 6: explain the project**: every item is done (the architecture tour, changes that spread step by step, the home page, layers, what to do next, opening projects from the app, tours of a feature and of the timeline, and views that keep your place). Its exit, someone new explaining the architecture after the tour, is still to be tried with a person. Phases 0–5 are done. Now: **phase 7, from an idea to docs** (decision 021). Bidirectional sync moves to phase 8.
 
 ## Log
+
+### 2026-12-12
+
+- New direction: Forma also starts from an idea. Describe what you want to make, see its form, and get a prompt that has your agent write the docs. Vision, positioning and roadmap updated (phase 7; bidirectional sync is now phase 8), with a Claude Code plugin and a VS Code extension as later ways in.
 
 ### 2026-12-11
 
