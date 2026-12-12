@@ -309,13 +309,17 @@ function Elapsed({ github }: { github: boolean }) {
     const t = window.setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000);
     return () => window.clearInterval(t);
   }, []);
-  if (seconds < 3) return null;
+  // The line is always there, empty at first, so nothing moves when the time comes up.
   return (
     <p className="open-busy-elapsed">
-      {seconds} seconds so far.
-      {github &&
-        seconds >= 15 &&
-        " Still downloading from GitHub: how long that takes depends on the connection."}
+      {seconds >= 3 && (
+        <span>
+          {seconds} seconds so far.
+          {github &&
+            seconds >= 15 &&
+            " Still downloading from GitHub: how long that takes depends on the connection."}
+        </span>
+      )}
     </p>
   );
 }

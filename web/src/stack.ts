@@ -127,7 +127,7 @@ export function projectStack(ix: ModelIndex): StackLayer[] {
     layers.push({
       id: `level-${lv}`,
       title: levelTitle(i, levels.length),
-      text: [`${list(here.map(displayName))}.`, lead, ...sentences.slice(0, 3), end]
+      text: [`${list(here.map(displayName))}.`, lead, ...sentences.slice(0, 1), end]
         .filter(Boolean)
         .join(" "),
       swatch: "sky",

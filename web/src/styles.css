@@ -4185,14 +4185,14 @@ code {
     opacity 600ms var(--ease);
 }
 .stack-scene.has-active .stack-layer {
-  opacity: 0.4;
+  opacity: 0.5;
 }
 .stack-scene.has-active .stack-layer.is-active {
   opacity: 1;
   transform: translateZ(calc(var(--z) * var(--gap) + 36px));
 }
 .stack-scene.has-active .stack-layer:not(.is-active):hover {
-  opacity: 0.62;
+  opacity: 0.75;
 }
 /* Moving through: the plates above the one being read lift away so it can be seen. */
 .stack-scene.has-active .stack-layer.is-above {
@@ -4209,7 +4209,7 @@ code {
 .stack-layer-label {
   position: absolute;
   left: 22px;
-  bottom: 12px;
+  bottom: 8px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -4242,10 +4242,32 @@ code {
   align-content: start;
   gap: 8px 10px;
 }
-/* On a plate that isn't being read, only the tiles the lit one reaches (or the pointed-at one
-   connects to) show. */
-.stack-layer:not(.is-lit) .stack-tile:not(.is-reached) {
+/* A plate that isn't being read shows a row along its front edge, the part the plate above
+   leaves in view; the one being read shows its whole grid instead. */
+.stack-front {
+  position: absolute;
+  right: 20px;
+  bottom: 35px;
+  left: 20px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 52px;
+  grid-auto-rows: 28px;
+  gap: 8px;
+}
+.stack-front .stack-tile {
+  gap: 8px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 12.5px;
+}
+.stack-layer:not(.is-lit) .stack-tiles,
+.stack-layer.is-lit .stack-front {
+  opacity: 0;
   visibility: hidden;
+}
+/* A plate that has lifted away is out of reach: only the plate itself can be picked. */
+.stack-layer.is-above :is(.stack-tiles, .stack-front) {
+  pointer-events: none;
 }
 .stack-tile {
   display: flex;
@@ -4282,7 +4304,6 @@ code {
     0 10px 22px -8px rgba(238, 125, 82, 0.55);
 }
 .stack-tile.is-linked {
-  visibility: visible;
   box-shadow:
     0 0 0 2px var(--highlighter),
     0 10px 22px -8px rgba(30, 20, 50, 0.35);
@@ -4623,8 +4644,10 @@ code {
   border-radius: 20px;
   animation: view-in 500ms var(--ease) backwards;
 }
+/* One height for every layer's text, so the list under it stays put. */
 .layers-panel header {
-  min-height: 132px;
+  flex: none;
+  height: 168px;
 }
 .layers-panel h2 {
   margin: 0;
@@ -4634,6 +4657,10 @@ code {
   letter-spacing: -0.025em;
 }
 .layers-panel header p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
   margin: 8px 0 0;
   font-size: 14.5px;
   line-height: 1.5;
@@ -4734,7 +4761,7 @@ code {
     transform: translateZ(calc(var(--z) * var(--gap) + 280px));
     transition: none;
   }
-  .stack-scene.is-waiting :is(.stack-tiles, .stack-layer-label) {
+  .stack-scene.is-waiting :is(.stack-tiles, .stack-front, .stack-layer-label) {
     opacity: 0;
     transition: none;
   }
@@ -4746,13 +4773,16 @@ code {
       transform var(--fall) cubic-bezier(0.22, 1, 0.36, 1) calc(var(--z) * var(--stagger)),
       opacity 320ms ease-out calc(var(--z) * var(--stagger));
   }
-  .stack-scene.is-falling :is(.stack-tiles, .stack-layer-label) {
+  .stack-scene.is-falling :is(.stack-tiles, .stack-front, .stack-layer-label) {
     transition-delay: calc(var(--z) * var(--stagger) + 420ms);
   }
 }
 .stack-tiles,
+.stack-front,
 .stack-layer-label {
-  transition: opacity 360ms ease-out;
+  transition:
+    opacity 360ms ease-out,
+    visibility 360ms;
 }
 
 @media (max-width: 760px) {
@@ -4766,14 +4796,17 @@ code {
     padding: 16px;
   }
   .layers-panel header {
-    min-height: 0;
+    height: 98px;
+  }
+  .layers-panel header p {
+    -webkit-line-clamp: 3;
   }
   /* Below the Map/Layers switch, which sits over the stage's top. */
   .layers-stage {
     inset: calc(var(--chrome) + 48px) 0 46% 0;
   }
   .layers-stage .stack-scene {
-    scale: 0.5;
+    scale: 0.46;
   }
   .mode-switch {
     right: 12px;
@@ -5573,12 +5606,23 @@ body.is-resizing {
   color: var(--ok);
 }
 
+/* Holds the room its longest text needs, so the box stays the size it opened at. */
 .open-busy-elapsed {
-  animation: fade-in 400ms var(--ease) both;
+  min-height: 3em;
   margin: 12px 0 0;
   font-size: 13px;
+  line-height: 1.5;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
+}
+
+.open-busy-elapsed span {
+  animation: fade-in 400ms var(--ease) both;
+}
+@media (max-width: 760px) {
+  .open-busy-elapsed {
+    min-height: 4.5em;
+  }
 }
 
 /* Who made Forma: a quiet line at the foot of the first screen and of the home view. */

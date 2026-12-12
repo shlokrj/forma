@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- Layers: every plate shows items again, two and a count on its front edge, what the picked layer reaches first; the panel keeps one height so its list stays put; a picked layer stays picked while more docs are read. Opening a project: the box holds room for the time from the start.
 - Every connected model is used: docs are read with Gemini first, questions answered with Groq first, and each takes over when the other is used up for the day. A batch cut short keeps what it had read. The bar says when only part of the docs were read (live, Chass had stopped at 1 of 28 with no word).
 - Layers entrance: plates fall into place from the bottom one up, their names and tiles coming up as they land; picking a layer mid-fall carries on from where the plates are.
 - Ask: citations are read in the forms models drift to (full-width brackets, "L" ranges, daggers, several lines of one file), shown as tags that open the line, with the full stop kept on its sentence.
