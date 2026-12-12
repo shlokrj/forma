@@ -10,32 +10,76 @@ export interface AgentRun {
   provider?: string;
 }
 
-const CITE_PART = /^([\w@./-]+\.[\w]+):(\d+)(?:[-–]\d+)?$/;
+/** Hyphens and dashes, with the non-breaking one some models write. */
+const DASH = "[-\\u2010-\\u2015]";
+const RANGE = `(?:\\s*${DASH}\\s*L?\\d+)?`;
+/** One citation: "docs/a.md:3", "a.md:3-L5", "a.md#L3", and OpenAI's "a.md†L3-L5" or "4†a.md:3". */
+const CITE_PART = new RegExp(
+  `^(?:\\d+†)?([^\\s:†#][^:†#]*\\.\\w+)(?:[:†#]\\s*|:?\\s+lines?\\s+)L?(\\d+)${RANGE}$`,
+  "i",
+);
+/** A further line of the file just cited: the "12" in "a.md:3, 12". */
+const CITE_MORE = new RegExp(`^L?(\\d+)${RANGE}$`, "i");
+/** "docs/spec.md:23 says…": a reference written into a sentence. */
+const IN_TEXT =
+  '(^|[\\s(“"])((?:[\\w@.\\u2011-]+\\/)*[\\w@\\u2011-][\\w@.\\u2011-]*\\.[a-z]{1,5}):L?(\\d+)\\b' +
+  `(?:${DASH}L?\\d+\\b)?`;
+const REFS = new RegExp(`(\\S?)(?:\\[([^[\\]\\n]{3,300})\\](?!\\()|【([^【】\\n]{3,300})】)`, "g");
+
+/** Marks a bracketed citation while the answer is put together. */
+const MARK = "\uE000";
+/** Citations before a full stop: the stop goes with its sentence, and the links follow it. */
+const STOP_AFTER = new RegExp(
+  `(?<=[\\p{L}\\p{N})*\`"”%])((?:\\s*${MARK}(?:\\[[^\\]]*\\]\\(cite:[^)]*\\) ?)+)+)([.,;:]+)(?=\\s|$)`,
+  "gu",
+);
 
 /**
- * "[docs/spec.md:14]" and "[a.md:3, b.ts:9]" in the model's answer become links the page opens at
- * that line. Anything else in brackets is left as written.
+ * Citations in the model's answer become links the page opens at that line. The prompt asks for
+ * "[docs/spec.md:14]", but models drift to their own habits (full-width brackets, "L" before a
+ * line, daggers), so those are read too. Anything else in brackets is left as written.
  */
 export function linkCitations(text: string): string {
-  return bracketed(text).replace(
-    // "docs/spec.md:23 says…": file references written into a sentence link too.
-    /(^|[\s(“"])((?:[\w@.-]+\/)*[\w@-][\w@.-]*\.[a-z]{1,5}):(\d+)\b/g,
-    (_m, pre: string, file: string, line: string) =>
-      `${pre}[${file}:${line}](cite:${encodeURIComponent(file)}:${line})`,
-  );
+  let out = "";
+  let from = 0;
+  for (const m of text.matchAll(REFS)) {
+    const links = citeLinks(m[2] ?? m[3]!);
+    if (!links) continue;
+    const before = m[1]!;
+    // A citation set tight against a word or another citation gets the space it needs.
+    const after = before || (m.index === from && from > 0 ? "]" : "");
+    const gap = after && !/[(“"]/.test(after) ? " " : "";
+    out += linkInText(text.slice(from, m.index) + before) + gap + MARK + links;
+    from = m.index + m[0].length;
+  }
+  return (out + linkInText(text.slice(from))).replace(STOP_AFTER, "$2$1").replaceAll(MARK, "");
 }
 
-function bracketed(text: string): string {
-  return text.replace(/\[([^[\]\n]{3,300})\](?!\()/g, (whole, inner: string) => {
-    const parts = inner.split(/\s*[;,]\s*/).map((p) => p.replace(/^`|`$/g, ""));
-    if (!parts.every((p) => CITE_PART.test(p))) return whole;
-    return parts
-      .map((p) => {
-        const [, file, line] = p.match(CITE_PART)!;
-        return `[${file!.split("/").pop()}:${line}](cite:${encodeURIComponent(file!)}:${line})`;
-      })
-      .join(" ");
+const link = (label: string, file: string, line: string) =>
+  `[${label}:${line}](cite:${encodeURIComponent(file)}:${line})`;
+
+const plainPath = (file: string) => file.replace(/‑/g, "-").trim();
+
+function linkInText(text: string): string {
+  return text.replace(new RegExp(IN_TEXT, "g"), (_m, pre: string, file: string, line: string) => {
+    const path = plainPath(file);
+    return pre + link(path, path, line);
   });
+}
+
+/** The links for what a pair of brackets holds, or null when it isn't all citations. */
+function citeLinks(inner: string): string | null {
+  const links: string[] = [];
+  let file = "";
+  for (const raw of inner.split(/[;,]/)) {
+    const part = raw.trim().replace(/^`|`$/g, "");
+    const full = part.match(CITE_PART);
+    const line = full ? full[2] : file && part.match(CITE_MORE)?.[1];
+    if (!line) return null;
+    if (full) file = plainPath(full[1]!);
+    links.push(link(file.split("/").pop()!, file, line));
+  }
+  return links.join(" ");
 }
 
 /** The agent's work as it happens: each lookup, then the answer with its citations. */

@@ -45,7 +45,7 @@ How to work:
 
 How to answer:
 - Answer the question first, in plain words, then the detail that supports it. Keep it short: usually under 180 words, with a short list when there are several items.
-- Cite every fact with the line it comes from, in square brackets, exactly like [docs/architecture.md:42] or [src/auth/session.ts:10]. Use only paths and lines you saw in tool results.
+- Cite every fact with the line it comes from, in square brackets, exactly like [docs/architecture.md:42] or [src/auth/session.ts:10]. Plain [ ] brackets, the path, a colon and one line number: no 【 】, no ranges. Use only paths and lines you saw in tool results.
 - If the docs and the code disagree, say so and cite both. If the docs don't say, say that plainly and suggest where it would belong.
 - Use Markdown: short paragraphs, "-" lists, **bold** sparingly. No headings, no tables.`;
 

@@ -5119,9 +5119,25 @@ code {
   border-radius: 6px;
   background: var(--wash);
 }
+/* Each line the answer cites is a tag that opens it. */
 .agent-text .source-link {
-  margin: 0 2px;
-  vertical-align: 1px;
+  display: inline-block;
+  max-width: 100%;
+  margin: 0 1px;
+  padding: 1px 8px;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: var(--pill);
+  background: var(--card);
+  color: var(--ink-2);
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+.agent-text .source-link:hover {
+  background: var(--wash);
+  color: var(--ink);
+  text-decoration: none;
 }
 .agent-h {
   font-weight: 600;
