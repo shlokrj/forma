@@ -11,13 +11,13 @@ import {
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Entity, EntityType, RelationType } from "../api";
-import { architectureGraph, layoutArchitecture, type ArchNode } from "../archGraph";
+import { architectureGraph, busiestTop, layoutArchitecture, type ArchNode } from "../archGraph";
 import { ENTITY_LABELS, ENTITY_SWATCH, swatchFill } from "../kinds";
 import { entityRoute, impact, type ModelIndex } from "../model";
 import type { Route } from "../route";
 import { ArchEdge } from "./ArchEdge";
 import { cx, reduceMotion } from "./DocMapView";
-import { StackView } from "./StackView";
+import { CloseUpView } from "./CloseUpView";
 import { EntityDetails } from "./EntityDetails";
 import { EntityNode } from "./EntityNode";
 import { TourCard } from "./TourCard";
@@ -43,6 +43,10 @@ interface Props {
   step: SearchStep;
   onMatchCount: (m: MatchState | null) => void;
 }
+
+type Mode = "map" | "close";
+/** Kept while the app is open, so going to another view and back keeps it. */
+let lastMode: Mode = "map";
 
 /**
  * The first view of the map: all of it if it fits at a size the cards can be read, otherwise
@@ -74,7 +78,17 @@ function showOverview(
   const height = pane.clientHeight - 200;
   const fitsAcross = Math.min(width / b.width, height / b.height) >= zoom;
   if (fitsAcross) return void rf.fitView({ ...OVERVIEW_FIT, duration });
-  const y = 112 + Math.max(0, (height - b.height * zoom) / 2) - b.y * zoom;
+  // A map taller than the window starts where its left edge is busiest: its corner can be empty.
+  const linked = new Set(rf.getEdges().flatMap((e) => [e.source, e.target]));
+  const cards = linked.size ? nodes.filter((n) => linked.has(n.id)) : nodes;
+  const top =
+    b.height * zoom > height
+      ? busiestTop(
+          cards.map((n) => n.position),
+          { x: b.x, width: width / zoom, height: height / zoom },
+        )
+      : b.y - (height / zoom - b.height) / 2;
+  const y = 112 - top * zoom;
   void rf.setViewport({ x: 48 - b.x * zoom, y, zoom }, { duration });
 }
 
@@ -89,7 +103,11 @@ export function ArchitectureView({
   const rf = useReactFlow();
   const pane = useRef<HTMLElement>(null);
   const graph = useMemo(() => architectureGraph(ix), [ix]);
-  const [mode, setMode] = useState<"map" | "layers">("map");
+  const [mode, setModeNow] = useState<Mode>(lastMode);
+  const setMode = (m: Mode) => {
+    lastMode = m;
+    setModeNow(m);
+  };
   const [hidden, setHidden] = useState<ReadonlySet<EntityType>>(new Set());
   const [hovered, setHovered] = useState<string | null>(null);
   const layout = useMemo(() => layoutArchitecture(graph, hidden), [graph, hidden]);
@@ -300,7 +318,7 @@ export function ArchitectureView({
 
   const modeSwitch = (
     <div className="mode-switch glass" role="group" aria-label="Show the architecture as">
-      {(["map", "layers"] as const).map((m) => (
+      {(["map", "close"] as const).map((m) => (
         <button
           key={m}
           type="button"
@@ -310,22 +328,27 @@ export function ArchitectureView({
             setMode(m);
           }}
         >
-          {m === "map" ? "Map" : "Layers"}
+          {m === "map" ? "Map" : "Up close"}
         </button>
       ))}
     </div>
   );
 
-  if (mode === "layers") {
+  if (mode === "close") {
     return (
-      <main className="canvas layers-view" aria-label="Architecture as layers">
+      <main className="canvas closeup-view" aria-label="Architecture, one part up close">
         {modeSwitch}
-        <StackView
+        <CloseUpView
           ix={ix}
-          onOpen={(id) => {
+          selected={graph.entities.some((e) => e.id === route.entity) ? route.entity : null}
+          query={query}
+          onSelect={(id) => navigate({ entity: id })}
+          onSource={(doc, line) => navigate({ doc, line })}
+          onMap={(id) => {
             setMode("map");
-            navigate({ entity: id });
+            navigate({ entity: id }, { replace: true });
           }}
+          onFeature={(id) => navigate({ view: "features", entity: id })}
         />
       </main>
     );

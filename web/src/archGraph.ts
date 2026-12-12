@@ -117,3 +117,17 @@ function entityNode(entity: Entity, x: number, y: number): ArchFlowNode {
     draggable: false,
   };
 }
+
+/** The top of the window, against the map's left edge, that has the most cards in it. */
+export function busiestTop(
+  cards: { x: number; y: number }[],
+  window: { x: number; width: number; height: number },
+): number {
+  const near = cards.filter((c) => c.x + ARCH_W <= window.x + window.width);
+  let best = { top: 0, count: 0 };
+  for (const { y: top } of [...near].sort((a, b) => a.y - b.y)) {
+    const count = near.filter((c) => c.y >= top && c.y + ARCH_H <= top + window.height).length;
+    if (count > best.count) best = { top, count };
+  }
+  return best.top;
+}

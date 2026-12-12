@@ -23,7 +23,7 @@ interface Props {
 const cache = new Map<string, Promise<DocPayload>>();
 export const clearDocCache = () => cache.clear();
 
-function loadDoc(path: string) {
+export function loadDoc(path: string) {
   let p = cache.get(path);
   if (!p) {
     p = fetchDoc(path);

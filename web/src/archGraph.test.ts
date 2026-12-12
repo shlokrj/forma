@@ -2,7 +2,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { beforeAll, describe, expect, it } from "vitest";
 import { scan } from "../../src/scan";
-import { architectureGraph, layoutArchitecture, UNCONNECTED_LABEL } from "./archGraph";
+import { busiestTop, architectureGraph, layoutArchitecture, UNCONNECTED_LABEL } from "./archGraph";
 import { indexModel, type ModelIndex } from "./model";
 
 let ix: ModelIndex;
@@ -56,5 +56,17 @@ describe("layoutArchitecture", () => {
     const { nodes, edges } = layoutArchitecture(architectureGraph(ix), new Set(["decision"]));
     expect(nodes.some((n) => n.id === "decision:use-postgres")).toBe(false);
     expect(edges.some((e) => e.target === "decision:use-postgres")).toBe(false);
+  });
+});
+
+describe("busiestTop", () => {
+  it("opens a tall map on cards, not on its empty corner", () => {
+    const cards = [
+      { x: 2000, y: 0 },
+      { x: 0, y: 5000 },
+      { x: 0, y: 7000 },
+      { x: 300, y: 7100 },
+    ];
+    expect(busiestTop(cards, { x: 0, width: 1400, height: 700 })).toBe(7000);
   });
 });

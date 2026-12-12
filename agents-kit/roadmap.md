@@ -64,7 +64,7 @@ Make a project's architecture clear at a glance and easy to follow for someone n
 - [x] Guided tour of the architecture: step by step from where nothing points in, along what each part uses, with captions that quote and cite the docs
 - [x] Changes that spread step by step on the map, and arrows that show their direction
 - [x] A home page that says what the docs describe, draws the architecture small and shows where to start
-- [x] Architecture as layers: the project's layers in 3D, explained one at a time
+- [x] Architecture as layers: the project's layers in 3D, explained one at a time, since replaced by one part up close (decision 020)
 - [x] What to do next: what to fix, what to build next and what is not built, from the docs and the checks
 - [x] Open any folder or GitHub repo from the app, and switch between projects without restarting
 - [x] Ask in your own words: an agent that looks things up in the docs and code and cites the lines, on a free model

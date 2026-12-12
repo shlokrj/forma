@@ -10,6 +10,8 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- Up close replaces Layers in the Architecture view: one part, what relies on it and what it relies on, with arrows and the docs' words for each. The stack looked good but showed no connections, which is what an architecture diagram is for.
+- The map of a big project no longer opens on an empty corner: it starts where its connected cards are closest together.
 - The loading mark's plates are no longer cut off at the top as they lift.
 - Layers reworked: the first and last plates stay put and the others part around the open one, so every layer can always be clicked (the first used to rise under the top bar). Items show only on the open plate, not on the edges of closed ones; names sit beside the plates, and the panel lists everything in the open layer.
 - Ask answers with Forma's own reader when no model can, saying why, instead of stopping at an error.
