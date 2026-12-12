@@ -13,8 +13,6 @@ export interface StackLayer {
   text: string;
   swatch: Swatch;
   entities: Entity[];
-  /** Entities in other layers that this layer uses, decides or designs. */
-  reaches: string[];
 }
 
 /** Component levels below the first are merged past this many, so the stack stays readable. */
@@ -85,7 +83,6 @@ export function projectStack(ix: ModelIndex): StackLayer[] {
           : "The docs don't say yet what they are built on."),
       swatch: "apricot",
       entities: features,
-      reaches: [...relied, ...features.flatMap((f) => out(f.id, "designed_in"))],
     });
   }
 
@@ -96,14 +93,12 @@ export function projectStack(ix: ModelIndex): StackLayer[] {
       text: `${list(designs.map(displayName))}, from the design docs: the parts of the interface the features are drawn with.`,
       swatch: "rose",
       entities: designs,
-      reaches: [],
     });
   }
 
   const levels = [...new Set(level.values())].sort((a, b) => a - b);
   levels.forEach((lv, i) => {
     const here = components.filter((c) => level.get(c.id) === lv);
-    const usedHere = here.flatMap((c) => out(c.id, "depends_on"));
     const sentences = here
       .map((c) => {
         const used = out(c.id, "depends_on").filter((t) => compIds.has(t));
@@ -132,7 +127,6 @@ export function projectStack(ix: ModelIndex): StackLayer[] {
         .join(" "),
       swatch: "sky",
       entities: here,
-      reaches: [...usedHere, ...here.flatMap((c) => out(c.id, "decided_by"))],
     });
   });
 
@@ -151,7 +145,6 @@ export function projectStack(ix: ModelIndex): StackLayer[] {
         (why.length ? `: ${list(why)}.` : ", not yet linked to the parts they shape."),
       swatch: "plum",
       entities: decisions,
-      reaches: [],
     });
   }
 

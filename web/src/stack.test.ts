@@ -54,9 +54,4 @@ describe("projectStack", () => {
     );
     expect(text.decisions).toBe("1 decision underneath: Use Postgres (for Database).");
   });
-
-  it("knows what each layer reaches below it", () => {
-    const api = layers.find((l) => l.id === "level-1")!;
-    expect(api.reaches).toEqual(["component:database", "component:job-queue"]);
-  });
 });
