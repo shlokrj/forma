@@ -1,3 +1,4 @@
+import { useLinger } from "./Presence";
 import { useEffect, useRef, useState } from "react";
 import { fetchInfo, openProject, pickFolder, type ScanPayload } from "../api";
 import { withTransition } from "../transition";
@@ -271,6 +272,7 @@ export function OpenDialog({
     if (open && !d.open) d.showModal();
     if (!open && d.open) d.close();
   }, [open]);
+  const filled = useLinger(open);
   return (
     <dialog
       ref={ref}
@@ -279,7 +281,7 @@ export function OpenDialog({
       onClick={(e) => e.target === ref.current && onClose()}
       aria-labelledby="open-title"
     >
-      {open && (
+      {filled && (
         <div className="open-dialog-body">
           <header>
             <h2 id="open-title">Open a project</h2>

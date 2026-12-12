@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import type { TourStep } from "../tour";
+import { reduceMotion } from "./DocMapView";
 import { SourceLink } from "./SourceLink";
 
 interface Props {
@@ -39,7 +40,25 @@ export function TourCard({
     return () => window.removeEventListener("keydown", onKey);
   }, [index, last, onIndex, onClose]);
 
-  useEffect(() => next.current?.focus(), []);
+  useEffect(() => next.current?.focus({ preventScroll: true }), []);
+
+  // The card grows to the longest stop so far and stays that size, so Back and Next keep still.
+  const body = useRef<HTMLDivElement>(null);
+  const tallest = useRef(0);
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const before = tallest.current;
+    const now = (el.firstElementChild as HTMLElement).offsetHeight;
+    if (now <= before) return;
+    tallest.current = now;
+    el.style.height = `${now}px`;
+    if (before && !reduceMotion())
+      el.animate([{ height: `${before}px` }, { height: `${now}px` }], {
+        duration: 320,
+        easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+      });
+  }, [step.id]);
 
   return (
     <section className="tour" aria-label={label}>
@@ -64,23 +83,25 @@ export function TourCard({
         </button>
       </header>
 
-      <div key={step.id} className="tour-body" aria-live="polite">
-        <h2>{step.title}</h2>
-        <p className="tour-text">{step.text}</p>
-        {step.quote && (
-          <blockquote className="tour-quote">
-            <p>{step.quote.text}</p>
-            <SourceLink anchor={step.quote.anchor} onOpen={onSource} />
-          </blockquote>
-        )}
-        {step.cite.length > 0 && (
-          <p className="tour-cites">
-            <span>From</span>
-            {step.cite.map((a) => (
-              <SourceLink key={`${a.path}:${a.startLine}`} anchor={a} onOpen={onSource} />
-            ))}
-          </p>
-        )}
+      <div ref={body} className="tour-body" aria-live="polite">
+        <div key={step.id} className="tour-stop">
+          <h2>{step.title}</h2>
+          <p className="tour-text">{step.text}</p>
+          {step.quote && (
+            <blockquote className="tour-quote">
+              <p>{step.quote.text}</p>
+              <SourceLink anchor={step.quote.anchor} onOpen={onSource} />
+            </blockquote>
+          )}
+          {step.cite.length > 0 && (
+            <p className="tour-cites">
+              <span>From</span>
+              {step.cite.map((a) => (
+                <SourceLink key={`${a.path}:${a.startLine}`} anchor={a} onOpen={onSource} />
+              ))}
+            </p>
+          )}
+        </div>
       </div>
 
       <footer className="tour-nav">

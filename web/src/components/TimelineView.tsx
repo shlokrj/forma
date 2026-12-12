@@ -11,6 +11,8 @@ import { SourceLink } from "./SourceLink";
 import { ProgressBar, StatusBadge } from "./StatusBadge";
 import { LOG_STOP, timelineTour } from "../timelineTour";
 import { TourCard } from "./TourCard";
+import { Presence } from "./Presence";
+import { withTransition } from "../transition";
 import { useMatchCursor, type MatchState, type SearchStep } from "../search";
 
 interface Props {
@@ -63,11 +65,14 @@ export function TimelineView({ scan, ix, route, navigate, query, step, onMatchCo
     // Something out of sight comes to the middle; something already in sight stays put.
     const r = el.getBoundingClientRect();
     const inSight = r.top >= 80 && r.bottom <= window.innerHeight - 24;
-    el.scrollIntoView({
-      block: inSight ? "nearest" : "center",
-      inline: "nearest",
-      behavior: reduceMotion() ? "auto" : "smooth",
-    });
+    const behavior = reduceMotion() ? "auto" : "smooth";
+    el.scrollIntoView({ block: inSight ? "nearest" : "center", inline: "nearest", behavior });
+    // The details slide in and take room from the track, so look again once they are there.
+    const t = setTimeout(
+      () => el.scrollIntoView({ block: "nearest", inline: "nearest", behavior }),
+      420,
+    );
+    return () => clearTimeout(t);
   }, [selectedEntity]);
 
   // A long roadmap scrolls sideways: open it where the work is, with the last done step beside it.
@@ -99,8 +104,15 @@ export function TimelineView({ scan, ix, route, navigate, query, step, onMatchCo
     targets.forEach((el) => el.classList.add("is-tour-focus"));
     targets[0]?.scrollIntoView({ block: "center", behavior: reduceMotion() ? "auto" : "smooth" });
   }, [stepIx, tour]);
-  const tourButton = tour.length > 1 && stepIx === null && (
-    <button type="button" className="btn btn-ink tl-tour" onClick={() => setStepIx(0)}>
+  const touring = stepIx !== null;
+  // The button becomes the tour's card and back; its place is kept meanwhile.
+  const tourButton = tour.length > 1 && (
+    <button
+      type="button"
+      className={cx("btn btn-ink tl-tour", touring && "is-away")}
+      style={{ viewTransitionName: touring ? undefined : "tour" }}
+      onClick={() => withTransition(() => setStepIx(0), "tour")}
+    >
       Walk me through it
     </button>
   );
@@ -256,30 +268,35 @@ export function TimelineView({ scan, ix, route, navigate, query, step, onMatchCo
         )}
       </main>
 
-      {stepIx !== null && tour[stepIx] && (
-        <div className="feature-tour">
-          <TourCard
-            steps={tour}
-            index={stepIx}
-            onIndex={setStepIx}
-            onClose={() => setStepIx(null)}
-            onSource={openSource}
-            label="Tour of the timeline"
-          />
-        </div>
-      )}
+      <Presence>
+        {stepIx !== null && tour[stepIx] && (
+          <div className="feature-tour" style={{ viewTransitionName: "tour" }}>
+            <TourCard
+              steps={tour}
+              index={stepIx}
+              onIndex={setStepIx}
+              onClose={() => withTransition(() => setStepIx(null), "tour")}
+              onSource={openSource}
+              label="Tour of the timeline"
+            />
+          </div>
+        )}
+      </Presence>
 
-      {selectedEntity && (
-        <aside className="tl-details" aria-label="Details">
-          <EntityDetails
-            ix={ix}
-            entity={selectedEntity}
-            onEntity={openEntity}
-            onSource={openSource}
-            onClose={() => navigate({ entity: null }, { replace: true })}
-          />
-        </aside>
-      )}
+      <Presence>
+        {selectedEntity && (
+          <aside className="tl-details" aria-label="Details">
+            <EntityDetails
+              key={selectedEntity.id}
+              ix={ix}
+              entity={selectedEntity}
+              onEntity={openEntity}
+              onSource={openSource}
+              onClose={() => navigate({ entity: null }, { replace: true })}
+            />
+          </aside>
+        )}
+      </Presence>
     </div>
   );
 }

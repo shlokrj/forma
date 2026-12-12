@@ -8,6 +8,7 @@ import {
   type ScanEvent,
   type ScanPayload,
 } from "./api";
+import { Presence } from "./components/Presence";
 import { clearDocCache, DocPanel } from "./components/DocPanel";
 import { ArchitectureView } from "./components/ArchitectureView";
 import { AskView } from "./components/AskView";
@@ -139,7 +140,13 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.target instanceof HTMLInputElement) return;
       if (document.querySelector("dialog[open]")) return;
-      navigate({ doc: null, line: null }, { replace: true });
+      if (routeRef.current.doc) navigate({ doc: null, line: null }, { replace: true });
+      // With no doc open, it closes the details beside the page; a tour ends itself.
+      else if (
+        document.querySelector(".inspector, .tl-details") &&
+        !document.querySelector(".tour")
+      )
+        navigate({ entity: null }, { replace: true });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -315,11 +322,13 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
           );
         }}
       />
-      {rescanError && (
-        <p className="banner" role="alert">
-          Rescan failed. {rescanError}
-        </p>
-      )}
+      <Presence>
+        {rescanError && (
+          <p className="banner" role="alert">
+            Rescan failed. {rescanError}
+          </p>
+        )}
+      </Presence>
       <div className="workspace">
         {route.view === "home" ? (
           <HomeView
@@ -346,28 +355,30 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         ) : (
           <DocMapView {...viewProps} />
         )}
-        {route.doc && !isDoc(route.doc) && (
-          <CodePanel
-            scan={scan}
-            path={route.doc}
-            line={route.line}
-            onOpenDoc={(doc, line) => navigate({ doc, line })}
-            onClose={() => navigate({ doc: null, line: null }, { replace: true })}
-          />
-        )}
-        {route.doc && isDoc(route.doc) && (
-          <DocPanel
-            modelView={modelViewFor(route.doc)}
-            scan={scan}
-            docId={route.doc}
-            line={route.line}
-            query={query}
-            onNavigate={(id) =>
-              navigate({ doc: id, line: null }, { replace: route.view === "docs" })
-            }
-            onClose={() => navigate({ doc: null, line: null }, { replace: true })}
-          />
-        )}
+        <Presence>
+          {route.doc &&
+            (isDoc(route.doc) ? (
+              <DocPanel
+                modelView={modelViewFor(route.doc)}
+                scan={scan}
+                docId={route.doc}
+                line={route.line}
+                query={query}
+                onNavigate={(id) =>
+                  navigate({ doc: id, line: null }, { replace: route.view === "docs" })
+                }
+                onClose={() => navigate({ doc: null, line: null }, { replace: true })}
+              />
+            ) : (
+              <CodePanel
+                scan={scan}
+                path={route.doc}
+                line={route.line}
+                onOpenDoc={(doc, line) => navigate({ doc, line })}
+                onClose={() => navigate({ doc: null, line: null }, { replace: true })}
+              />
+            ))}
+        </Presence>
       </div>
     </div>
   );

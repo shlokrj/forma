@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { ModelSummary } from "./ModelSummary";
 import type { Entity } from "../api";
 import { ENTITY_LABELS, ENTITY_SWATCH, swatchFill, swatchVars } from "../kinds";
@@ -30,8 +31,18 @@ export function EntityDetails({ ix, entity, onEntity, onSource, onClose, showImp
     </button>
   );
 
+  // Each one is read from its top, wherever the last was scrolled to.
+  const root = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (root.current?.parentElement) root.current.parentElement.scrollTop = 0;
+  }, [e.id]);
+
   return (
-    <article className="details" aria-label={`${displayName(e)}, ${ENTITY_LABELS[e.type]}`}>
+    <article
+      ref={root}
+      className="details"
+      aria-label={`${displayName(e)}, ${ENTITY_LABELS[e.type]}`}
+    >
       <header className="details-head">
         <div className="details-tabrow">
           <span className="details-tab" style={swatchVars(ENTITY_SWATCH[e.type])}>

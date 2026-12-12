@@ -487,7 +487,12 @@ code {
 
 /* Focus states on the map */
 
-.react-flow__node.is-dim {
+.react-flow__node {
+  transition: opacity 300ms ease;
+}
+.has-focus .react-flow__node-entity:not(.is-near),
+.has-focus .react-flow__node-doc:not(.is-near),
+.has-focus .react-flow__node-file:not(.is-near) {
   opacity: 0.32;
 }
 .react-flow__node.is-selected .doc-card,
@@ -569,7 +574,10 @@ code {
   stroke: var(--ink);
   stroke-width: 1.6;
 }
-.react-flow__edge.is-dim {
+.react-flow__edge {
+  transition: opacity 200ms ease;
+}
+.has-flow .react-flow__edge:not(.is-lit, .is-up, .is-flow) {
   opacity: 0.25;
 }
 /* A big map: arrows stay faint until a part is hovered or picked, then its own show in full. */
@@ -691,13 +699,6 @@ code {
   min-height: 0;
   border-left: 1px solid var(--rule);
   background: var(--card);
-  animation: panel-in 180ms ease-out;
-}
-@keyframes panel-in {
-  from {
-    transform: translateX(16px);
-    opacity: 0;
-  }
 }
 
 .panel-head {
@@ -2329,7 +2330,6 @@ code {
   background: var(--wash);
   box-shadow: inset 3px 0 0 var(--ink);
 }
-.tl-milestone.is-selected .tl-title,
 .tl-task.is-match .tl-task-name,
 .tl-entry.is-match .tl-date {
   background: linear-gradient(
@@ -2342,7 +2342,8 @@ code {
 
 .tl-details {
   flex: none;
-  width: 380px;
+  --details-w: 380px;
+  width: var(--details-w);
   overflow-y: auto;
   border-left: 1px solid var(--rule);
   background: var(--card);
@@ -2660,7 +2661,7 @@ code {
     grid-template-columns: minmax(0, 1fr);
   }
   .tl-details {
-    width: 320px;
+    --details-w: 320px;
   }
   .has-panel .tl-details {
     display: none;
@@ -2763,13 +2764,6 @@ code {
     border-top: 1px solid var(--rule);
     border-radius: 12px 12px 0 0;
     z-index: 10;
-    animation-name: sheet-in;
-  }
-  @keyframes sheet-in {
-    from {
-      transform: translateY(24px);
-      opacity: 0;
-    }
   }
   .has-panel .legend {
     display: none;
@@ -2782,7 +2776,7 @@ code {
     width: auto;
     max-height: 55%;
   }
-  .inspector ~ .legend {
+  .presence:not([data-leaving]):has(> .inspector) ~ .legend {
     display: none;
   }
   .legend {
@@ -3211,6 +3205,10 @@ code {
 }
 
 .tour-body {
+  overflow: hidden;
+}
+.tour-stop {
+  display: flow-root;
   animation: tour-in 280ms ease-out both;
 }
 .tour-body h2 {
@@ -3289,10 +3287,6 @@ code {
     background-size: 0% 100%;
   }
 }
-.react-flow__node.is-dim {
-  transition: opacity 300ms ease;
-}
-
 /* The arrows a stop follows: a pulse moving toward what is used. */
 .react-flow__edge.is-flow .edge-highlighter {
   opacity: 0.85;
@@ -3314,7 +3308,7 @@ code {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tour-body,
+  .tour-stop,
   .react-flow__node.is-tour .doc-title-text {
     animation: none;
   }
@@ -4371,12 +4365,28 @@ code {
   top: calc(var(--chrome) + 4px);
   right: 16px;
   z-index: 7;
-  display: flex;
-  gap: 2px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   padding: 3px;
   border-radius: var(--pill);
 }
+/* The pill under the current one slides to the other, as it does under the tabs. */
+.mode-switch::before {
+  content: "";
+  position: absolute;
+  inset: 3px 50% 3px 3px;
+  border-radius: var(--pill);
+  background: var(--card);
+  box-shadow:
+    0 0 0 1px var(--rule),
+    var(--shadow-sm);
+  transition: translate 380ms var(--ease);
+}
+.mode-switch:has(button:last-child[aria-pressed="true"])::before {
+  translate: 100% 0;
+}
 .mode-switch button {
+  position: relative;
   height: 30px;
   padding: 0 16px;
   border: 0;
@@ -4390,11 +4400,7 @@ code {
     color 200ms var(--ease);
 }
 .mode-switch button[aria-pressed="true"] {
-  background: var(--card);
   color: var(--ink);
-  box-shadow:
-    0 0 0 1px var(--rule),
-    var(--shadow-sm);
 }
 
 .btn:disabled {
@@ -4995,19 +5001,10 @@ code {
   box-shadow: var(--glass-rim);
   color: var(--ink);
 }
-.open-dialog[open] {
-  animation: dialog-in 360ms var(--ease);
-}
 .open-dialog::backdrop {
   background: rgba(23, 23, 26, 0.18);
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
-}
-@keyframes dialog-in {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.98);
-  }
 }
 .open-dialog-body {
   padding: 24px;
@@ -5036,8 +5033,7 @@ code {
 
 @media (prefers-reduced-motion: reduce) {
   .welcome-col > *,
-  .open-busy,
-  .open-dialog[open] {
+  .open-busy {
     animation: none;
   }
   .open-busy-mark path {
@@ -5350,7 +5346,6 @@ code {
   box-shadow:
     var(--glass-rim),
     0 18px 48px rgba(23, 23, 26, 0.16);
-  animation: home-rise 420ms var(--ease) both;
 }
 .ws-tour {
   margin-top: 16px;
@@ -5358,11 +5353,12 @@ code {
 .tl-tour {
   margin-left: auto;
 }
+/* It crosses to the left, rather than jumping there, when the part it is about is on the right. */
 .feature-tour.is-left {
-  right: auto;
-  left: 24px;
+  translate: calc(-100vw + 100% + 48px) 0;
 }
-.is-touring [data-tour] {
+/* Also when the tour is over, so the rest of the page comes back up as gently as it went. */
+[data-tour] {
   transition:
     opacity 300ms var(--ease),
     box-shadow 300ms var(--ease);
@@ -5408,7 +5404,9 @@ code {
   display: none;
 }
 @media (max-width: 760px) {
-  .feature-tour {
+  .feature-tour,
+  .feature-tour.is-left {
+    translate: none;
     left: 8px;
     right: 8px;
     bottom: 8px;
@@ -5440,10 +5438,7 @@ code {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .feature-tour {
-    animation: none;
-  }
-  .is-touring [data-tour] {
+  [data-tour] {
     transition: none;
   }
 }
@@ -5859,4 +5854,291 @@ body.is-resizing {
   padding: 0 0 4px;
   font-size: 14px;
   line-height: 20px;
+}
+
+/*
+ * Coming and going. What opens beside the page slides in and pushes it over; what floats above it
+ * eases from the corner it belongs to; and each goes back the way it came (see Presence.tsx).
+ * `data-leaving` is the way out, `@starting-style` the way in, and one transition serves both, so
+ * changing your mind halfway turns it around. Reduced motion switches all of it off above.
+ */
+.presence {
+  display: contents;
+}
+/* Panels slide past the window's right edge. */
+.workspace,
+.timeline-split {
+  overflow: clip;
+}
+
+@media (min-width: 761px) {
+  .panel,
+  .tl-details {
+    transition:
+      margin-right 420ms var(--ease),
+      opacity 260ms ease-out;
+  }
+  [data-leaving] > .panel {
+    margin-right: calc(-1 * var(--panel-w));
+    opacity: 0;
+  }
+  [data-leaving] > .tl-details {
+    margin-right: calc(-1 * var(--details-w));
+    opacity: 0;
+  }
+  @starting-style {
+    .presence:not([data-entered]) > .panel {
+      margin-right: calc(-1 * var(--panel-w));
+      opacity: 0;
+    }
+    .presence:not([data-entered]) > .tl-details {
+      margin-right: calc(-1 * var(--details-w));
+      opacity: 0;
+    }
+  }
+}
+/* A map of hundreds of cards makes room at once and the panel slides over it: redrawing the map
+   for every width in between would stutter. */
+@media (min-width: 761px) {
+  .workspace:has(> .is-heavy) .panel {
+    transition:
+      translate 420ms var(--ease),
+      opacity 260ms ease-out;
+  }
+  .workspace:has(> .is-heavy) [data-leaving] > .panel {
+    margin-right: 12px;
+    translate: calc(100% + 12px) 0;
+  }
+  @starting-style {
+    .workspace:has(> .is-heavy) .presence:not([data-entered]) > .panel {
+      margin-right: 12px;
+      translate: calc(100% + 12px) 0;
+    }
+  }
+}
+/* On a phone they are sheets that come up from the bottom. */
+@media (max-width: 760px) {
+  /* The map's card stands at the bottom: the map it is about stays in sight above it. */
+  .inspector {
+    top: auto;
+    bottom: 8px;
+    max-height: 52%;
+    transform-origin: 50% 100%;
+  }
+  /* A sheet starts well below the bar, so it keeps no room for it. */
+  .tl-details::before {
+    height: 0;
+  }
+  .panel,
+  .tl-details {
+    transition: translate 420ms var(--ease);
+  }
+  [data-leaving] > :is(.panel, .tl-details) {
+    translate: 0 100%;
+  }
+  @starting-style {
+    .presence:not([data-entered]) > :is(.panel, .tl-details) {
+      translate: 0 100%;
+    }
+  }
+}
+
+.inspector,
+.feature-tour,
+.tour-start,
+.banner {
+  transition:
+    opacity 240ms ease-out,
+    scale 360ms var(--ease),
+    translate 420ms var(--ease);
+}
+.inspector,
+.tour-start {
+  transform-origin: 0 0;
+}
+.feature-tour {
+  transform-origin: 100% 100%;
+}
+/* The map's tour stands on its foot, above the key, so a longer stop grows upwards and Back and
+   Next stay under the pointer. */
+@media (min-width: 761px) {
+  .inspector.is-tour {
+    top: auto;
+    bottom: 76px;
+    transform-origin: 0 100%;
+  }
+}
+[data-leaving] > :is(.inspector, .feature-tour, .tour-start, .banner) {
+  opacity: 0;
+  scale: 0.95;
+}
+@starting-style {
+  .presence:not([data-entered]) > :is(.inspector, .feature-tour, .tour-start, .banner) {
+    opacity: 0;
+    scale: 0.95;
+  }
+}
+
+/* "Walk me through it" grows into the tour's card, and the card shrinks back into it. Only they
+   move in the picture: the page under them stays live, so its own scrolling shows. */
+::view-transition {
+  pointer-events: none;
+}
+.vt-tour::view-transition-old(root) {
+  display: none;
+}
+.vt-tour::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-group(tour) {
+  animation-duration: 480ms;
+  animation-timing-function: var(--ease);
+}
+::view-transition-old(tour),
+::view-transition-new(tour) {
+  width: 100%;
+  height: 100%;
+  border-radius: 18px;
+  object-fit: none;
+  object-position: 0 0;
+  overflow: clip;
+}
+::view-transition-old(tour) {
+  animation-duration: 160ms;
+}
+::view-transition-new(tour) {
+  animation-duration: 260ms;
+}
+.vt-tour :is(.inspector, .feature-tour, .tour-start) {
+  transition: none;
+}
+.vt-tour .tour-stop {
+  animation: none;
+}
+/* Its place is kept during the tour, so the page around it holds still. */
+.is-away {
+  visibility: hidden;
+}
+
+/* Dialogs and what is behind them fade both ways. */
+.open-dialog,
+.mermaid-dialog {
+  opacity: 0;
+  translate: 0 12px;
+  scale: 0.98;
+  transition:
+    opacity 220ms ease-out,
+    translate 320ms var(--ease),
+    scale 320ms var(--ease),
+    overlay 220ms allow-discrete,
+    display 220ms allow-discrete;
+}
+:is(.open-dialog, .mermaid-dialog)::backdrop {
+  opacity: 0;
+  transition:
+    opacity 220ms ease-out,
+    overlay 220ms allow-discrete,
+    display 220ms allow-discrete;
+}
+:is(.open-dialog, .mermaid-dialog)[open] {
+  opacity: 1;
+  translate: none;
+  scale: 1;
+}
+:is(.open-dialog, .mermaid-dialog)[open]::backdrop {
+  opacity: 1;
+}
+@starting-style {
+  :is(.open-dialog, .mermaid-dialog)[open] {
+    opacity: 0;
+    translate: 0 12px;
+    scale: 0.98;
+  }
+  :is(.open-dialog, .mermaid-dialog)[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+/* Going from one thing to the next in the same place: the box stays, its words fade over. */
+.details,
+.panel-head > *,
+.panel-arrive,
+.ws,
+.checks,
+.mermaid-svg,
+.panel-notice {
+  animation: swap-in 260ms ease-out backwards;
+}
+@keyframes swap-in {
+  from {
+    opacity: 0;
+  }
+}
+/* Most docs open at once; only a slow one says it is loading. */
+.panel-loading {
+  animation: fade-in 200ms ease-out 250ms both;
+}
+.topbar-note,
+.topbar-matches {
+  animation: fade-in 240ms ease-out both;
+}
+
+/* The picked milestone's name is swiped with the highlighter. */
+.tl-title {
+  background: linear-gradient(
+      transparent 48%,
+      var(--highlighter) 48%,
+      var(--highlighter) 92%,
+      transparent 92%
+    )
+    no-repeat 0 0 / 0% 100%;
+  transition: background-size 380ms var(--ease);
+}
+.tl-milestone.is-selected .tl-title {
+  background-size: 100% 100%;
+}
+
+/* Cards glide when a kind is shown or hidden, or a new reading moves them; their arrows, which
+   can't follow, come back once they are there. */
+.is-settling .react-flow__node {
+  transition:
+    transform 440ms var(--ease),
+    opacity 300ms ease;
+}
+.is-settling .react-flow__edges {
+  animation: fade-in 260ms ease-out 260ms both;
+}
+.canvas > .react-flow {
+  animation: fade-in 320ms ease-out both;
+}
+
+/* Folded lists open and close by their height, where the browser can. */
+@supports selector(::details-content) {
+  details {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height 320ms var(--ease),
+      content-visibility 320ms allow-discrete;
+  }
+  details[open]::details-content {
+    height: auto;
+  }
+}
+
+/* The rule that stops motion can't reach these parts of an element by "*". */
+@media (prefers-reduced-motion: reduce) {
+  dialog::backdrop {
+    transition: none !important;
+  }
+}
+@supports selector(::details-content) {
+  @media (prefers-reduced-motion: reduce) {
+    details::details-content {
+      transition: none !important;
+    }
+  }
 }

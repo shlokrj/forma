@@ -222,6 +222,7 @@ export function TopBar({
           {liveNote ? (
             // Notes take the place of the counts, so the bar never changes size for them.
             <span
+              key={liveWorking ? "working" : liveNote}
               className={cx("topbar-note", liveWorking && "is-working", liveWarn && "is-partial")}
             >
               {liveNote}

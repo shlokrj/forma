@@ -21,6 +21,8 @@ import { CloseUpView } from "./CloseUpView";
 import { EntityDetails } from "./EntityDetails";
 import { EntityNode } from "./EntityNode";
 import { TourCard } from "./TourCard";
+import { Presence, useSettling } from "./Presence";
+import { withTransition } from "../transition";
 import { architectureTour } from "../tour";
 import { GroupLabel } from "./GroupLabel";
 import { useMatchCursor, type MatchState, type SearchStep } from "../search";
@@ -110,7 +112,19 @@ export function ArchitectureView({
   };
   const [hidden, setHidden] = useState<ReadonlySet<EntityType>>(new Set());
   const [hovered, setHovered] = useState<string | null>(null);
-  const layout = useMemo(() => layoutArchitecture(graph, hidden), [graph, hidden]);
+  // Laying out a big map takes a while, so one seen before is kept: showing a kind again is instant.
+  const layouts = useMemo(
+    () => new Map<string, ReturnType<typeof layoutArchitecture>>(),
+    // A new graph starts afresh.
+    [graph],
+  );
+  const layout = useMemo(() => {
+    const key = [...hidden].sort().join();
+    const known = layouts.get(key) ?? layoutArchitecture(graph, hidden);
+    layouts.set(key, known);
+    return known;
+  }, [graph, hidden, layouts]);
+  const settling = useSettling(layout);
   const tour = useMemo(() => architectureTour(graph), [graph]);
   const [stepIx, setStepIx] = useState<number | null>(null);
   const step = stepIx !== null ? (tour[stepIx] ?? null) : null;
@@ -176,7 +190,7 @@ export function ArchitectureView({
   }, [route.tour, tour.length, navigate]);
 
   const endTour = useCallback(() => {
-    setStepIx(null);
+    withTransition(() => setStepIx(null), "tour");
     showOverview(rf, pane.current, reduceMotion() ? 0 : 600);
   }, [rf]);
 
@@ -220,60 +234,61 @@ export function ArchitectureView({
     [navigate],
   );
 
+  // Everything outside the focus dims by one class on the map, so only the few cards and arrows
+  // that light up are drawn again: a map of hundreds answers as fast as a small one.
+  const focused = tourFocus !== null || reach !== null || matchIds !== null;
+  const plain = useMemo(
+    () => ({
+      nodes: layout.nodes.map((n) =>
+        n.type === "label" ? n : ({ ...n, data: { ...n.data, onOpen: select } } as ArchNode),
+      ),
+      edges: layout.edges.map((e) => ({
+        ...e,
+        markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: "#3A4558" },
+      })),
+    }),
+    [layout, select],
+  );
+
   const nodes = useMemo(
     () =>
-      layout.nodes.map((n) => {
+      plain.nodes.map((n) => {
         if (n.type === "label") return n;
-        if (tourFocus) {
-          return {
-            ...n,
-            className: tourFocus.has(n.id) ? "is-tour" : "is-dim",
-            data: { ...n.data, onOpen: select },
-          } as ArchNode;
-        }
+        if (tourFocus) return tourFocus.has(n.id) ? { ...n, className: "is-near is-tour" } : n;
         const affected = reach?.affected.has(n.id) ?? false;
-        const upstream = reach?.upstream.has(n.id) ?? false;
-        const inReach = n.id === focus || affected || upstream;
-        const dim = (reach !== null && !inReach) || (matchIds !== null && !matchIds.has(n.id));
+        const inReach = n.id === focus || affected || (reach?.upstream.has(n.id) ?? false);
+        const match = matchIds?.has(n.id) ?? false;
+        const near = (reach === null || inReach) && (matchIds === null || match);
+        const className = cx(
+          focused && near && "is-near",
+          n.id === selected && "is-selected",
+          affected && "is-lit",
+          match && "is-match",
+        );
+        if (!className) return n;
         return {
           ...n,
-          className: cx(
-            n.id === selected && "is-selected",
-            affected && "is-lit",
-            dim && "is-dim",
-            matchIds?.has(n.id) && "is-match",
-          ),
+          className,
           style: affected
             ? ({ "--step": reach!.step.get(n.id) } as React.CSSProperties)
             : undefined,
-          data: { ...n.data, onOpen: select },
-        } as ArchNode;
+        };
       }),
-    [layout.nodes, reach, focus, matchIds, selected, select, tourFocus],
+    [plain, reach, focus, focused, matchIds, selected, tourFocus],
   );
 
   const edges = useMemo(
     () =>
-      layout.edges.map((e) => {
-        const markerEnd = {
-          type: MarkerType.ArrowClosed,
-          width: 14,
-          height: 14,
-          color: "#3A4558",
-        };
+      plain.edges.map((e) => {
         // The tour animates the arrows it follows, in the direction they point.
-        if (tourFlow) {
-          return { ...e, className: tourFlow.has(e.id) ? "is-flow" : "is-dim", markerEnd };
-        }
+        if (tourFlow) return tourFlow.has(e.id) ? { ...e, className: "is-flow" } : e;
+        if (reach === null) return e;
         // A change travels against the arrow: from the target to whatever points at it.
         const lit =
-          reach !== null &&
-          reach.affected.has(e.source) &&
-          (e.target === focus || reach.affected.has(e.target));
+          reach.affected.has(e.source) && (e.target === focus || reach.affected.has(e.target));
         const upstream =
-          reach !== null &&
-          reach.upstream.has(e.target) &&
-          (e.source === focus || reach.upstream.has(e.source));
+          reach.upstream.has(e.target) && (e.source === focus || reach.upstream.has(e.source));
+        if (!lit && !upstream) return e;
         return {
           ...e,
           // A selected entity shows the change moving; a hovered one only where it goes.
@@ -281,13 +296,11 @@ export function ArchitectureView({
             lit && "is-lit",
             lit && focus === selected && "is-spread",
             upstream && "is-up",
-            reach !== null && !lit && !upstream && "is-dim",
           ),
-          data: { ...e.data!, step: lit ? (reach!.step.get(e.source) ?? 1) : undefined },
-          markerEnd,
+          data: { ...e.data!, step: lit ? (reach.step.get(e.source) ?? 1) : undefined },
         };
       }),
-    [layout.edges, reach, focus, selected, tourFlow],
+    [plain, reach, focus, selected, tourFlow],
   );
 
   const counts = useMemo(() => {
@@ -357,7 +370,13 @@ export function ArchitectureView({
   return (
     <main
       ref={pane}
-      className={cx("canvas", layout.edges.length > DENSE && "is-dense")}
+      className={cx(
+        "canvas",
+        layout.edges.length > DENSE && "is-dense",
+        settling && "is-settling",
+        focused && "has-focus",
+        (tourFlow !== null || reach !== null) && "has-flow",
+      )}
       aria-label="Architecture"
     >
       {parts > 1 && modeSwitch}
@@ -387,46 +406,55 @@ export function ArchitectureView({
         <Controls showInteractive={false} position="bottom-right" />
       </ReactFlow>
 
-      {step && stepIx !== null && (
-        <div className="inspector">
-          <TourCard
-            steps={tour}
-            index={stepIx}
-            onIndex={setStepIx}
-            onClose={endTour}
-            onSource={(doc, line) => navigate({ doc, line })}
-          />
-        </div>
-      )}
+      <Presence>
+        {step && stepIx !== null && (
+          <div className="inspector is-tour" style={{ viewTransitionName: "tour" }}>
+            <TourCard
+              steps={tour}
+              index={stepIx}
+              onIndex={setStepIx}
+              onClose={endTour}
+              onSource={(doc, line) => navigate({ doc, line })}
+            />
+          </div>
+        )}
+      </Presence>
+      <Presence>
+        {!step && selectedEntity && (
+          <div className="inspector">
+            <EntityDetails
+              key={selectedEntity.id}
+              ix={ix}
+              entity={selectedEntity}
+              onEntity={openEntity}
+              onSource={(doc, line) => navigate({ doc, line })}
+              onClose={() => navigate({ entity: null }, { replace: true })}
+              showImpact
+            />
+          </div>
+        )}
+      </Presence>
 
-      {!step && !selectedEntity && tour.length > 1 && parts > 1 && (
-        <button
-          type="button"
-          className="btn btn-ink tour-start"
-          onClick={() => {
-            navigate({ entity: null }, { replace: true });
-            setStepIx(0);
-          }}
-        >
-          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-            <path d="M5 3.5v9l7-4.5z" fill="currentColor" />
-          </svg>
-          Walk me through it
-        </button>
-      )}
-
-      {!step && selectedEntity && (
-        <div className="inspector">
-          <EntityDetails
-            ix={ix}
-            entity={selectedEntity}
-            onEntity={openEntity}
-            onSource={(doc, line) => navigate({ doc, line })}
-            onClose={() => navigate({ entity: null }, { replace: true })}
-            showImpact
-          />
-        </div>
-      )}
+      <Presence>
+        {!step && !selectedEntity && tour.length > 1 && parts > 1 && (
+          <button
+            type="button"
+            className="btn btn-ink tour-start"
+            style={{ viewTransitionName: "tour" }}
+            onClick={() =>
+              withTransition(() => {
+                navigate({ entity: null }, { replace: true });
+                setStepIx(0);
+              }, "tour")
+            }
+          >
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path d="M5 3.5v9l7-4.5z" fill="currentColor" />
+            </svg>
+            Walk me through it
+          </button>
+        )}
+      </Presence>
 
       <aside className="legend" aria-label="Entity types and arrows">
         <ul className="legend-kinds">

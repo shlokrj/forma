@@ -74,6 +74,7 @@ export function DocPanel({
   >({ status: "loading" });
   const [notice, setNotice] = useState<string | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const arriving = useRef(reduceMotion() ? 0 : 220);
   /** Section to scroll to once the next doc has rendered (from links like spec.md#auth). */
   const pendingAnchor = useRef<string | null>(null);
 
@@ -86,8 +87,13 @@ export function DocPanel({
     setState({ status: "loading" });
     setNotice(null);
     bodyRef.current?.scrollTo({ top: 0 });
-    loadDoc(docId).then(
-      (data) => live && setState({ status: "ready", data }),
+    // Drawing the first doc is the slow part: it waits until the panel has all but slid in.
+    const arrived = arriving.current
+      ? new Promise((done) => setTimeout(done, arriving.current))
+      : null;
+    arriving.current = 0;
+    Promise.all([loadDoc(docId), arrived]).then(
+      ([data]) => live && setState({ status: "ready", data }),
       (err: Error) => live && setState({ status: "error", message: err.message }),
     );
     return () => {
@@ -181,7 +187,7 @@ export function DocPanel({
   return (
     <section className="panel" aria-label={`Document: ${meta.title}`}>
       <PanelResizer />
-      <header className="panel-head" style={swatchVars(KIND_SWATCH[kind])}>
+      <header key={docId} className="panel-head" style={swatchVars(KIND_SWATCH[kind])}>
         <div className="panel-tabrow">
           <span className="panel-tab">{kindLabel(kind)}</span>
           <button
@@ -288,17 +294,21 @@ export function DocPanel({
         )}
 
         <article className="prose">
-          {state.status === "loading" && <p className="muted">Loading {meta.path}…</p>}
+          {state.status === "loading" && (
+            <p className="muted panel-loading">Loading {meta.path}…</p>
+          )}
           {state.status === "error" && (
             <p className="panel-notice">Couldn't load this doc. {state.message}</p>
           )}
           {state.status === "ready" && (
-            <Markdown
-              path={meta.path}
-              content={state.data.content}
-              onInternalLink={followLink}
-              onAnchor={jumpTo}
-            />
+            <div key={docId} className="panel-arrive">
+              <Markdown
+                path={meta.path}
+                content={state.data.content}
+                onInternalLink={followLink}
+                onAnchor={jumpTo}
+              />
+            </div>
           )}
         </article>
       </div>

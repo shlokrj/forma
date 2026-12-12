@@ -1,3 +1,4 @@
+import { useLinger } from "./Presence";
 import { useEffect, useRef } from "react";
 
 const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -11,7 +12,7 @@ export const SHORTCUTS: { title: string; keys: { keys: string[][]; does: string 
       { keys: [["1"], ["6"]], does: "Docs, Features, Architecture, Timeline, Checks, Ask" },
       { keys: [["j"], ["k"]], does: "Next or previous item in a list of features or checks" },
       { keys: [["←"], ["→"]], does: "Back or on in a tour" },
-      { keys: [["Esc"]], does: "Close the open doc, or end a tour" },
+      { keys: [["Esc"]], does: "Close what is open beside the page, or end a tour" },
     ],
   },
   {
@@ -44,6 +45,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
     if (open && !d.open) d.showModal();
     if (!open && d.open) d.close();
   }, [open]);
+  const filled = useLinger(open);
   return (
     <dialog
       ref={ref}
@@ -52,7 +54,7 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
       onClick={(e) => e.target === ref.current && onClose()}
       aria-labelledby="shortcuts-title"
     >
-      {open && (
+      {filled && (
         <div className="open-dialog-body">
           <header>
             <h2 id="shortcuts-title">Keyboard shortcuts</h2>

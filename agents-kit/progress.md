@@ -10,6 +10,9 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- Motion both ways: side panels, details, tour cards, banners and dialogs leave as they came, the page gliding over as they open and close. "Walk me through it" grows into the tour's card and the card shrinks back into it, and its place is kept so the page holds still. Checked frame by frame on four projects, on a phone and with reduced motion.
+- Big maps answer faster: what is outside the focus dims by one class on the map instead of every card being drawn again (closing a panel on a 2,042-doc map stalled for about 390 ms, now under 80). A layout seen before is kept, so showing a kind again is instant.
+- On a phone the map's card stands at the bottom with the map in sight above it: it covered the whole map and hid its own close button.
 - Up close replaces Layers in the Architecture view: one part, what relies on it and what it relies on, with arrows and the docs' words for each. The stack looked good but showed no connections, which is what an architecture diagram is for.
 - The map of a big project no longer opens on an empty corner: it starts where its connected cards are closest together.
 - The loading mark's plates are no longer cut off at the top as they lift.

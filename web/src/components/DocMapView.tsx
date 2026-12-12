@@ -16,6 +16,7 @@ import type { Route } from "../route";
 import { DocCard } from "./DocCard";
 import { FileChip } from "./FileChip";
 import { GroupLabel } from "./GroupLabel";
+import { useSettling } from "./Presence";
 import { Legend } from "./Legend";
 import { LinkEdge } from "./LinkEdge";
 import { useMatchCursor, type MatchState, type SearchStep } from "../search";
@@ -38,6 +39,9 @@ interface Props {
   onMatchCount: (m: MatchState | null) => void;
 }
 
+/** Past this many cards, only those in sight are drawn, and the map is resized once, not each frame. */
+const HEAVY = 300;
+
 export function DocMapView({ scan, route, navigate, query, step, onMatchCount }: Props) {
   const rf = useReactFlow();
   const selected = route.doc;
@@ -51,6 +55,8 @@ export function DocMapView({ scan, route, navigate, query, step, onMatchCount }:
     () => layoutGraph(scan.graph, { hiddenKinds, showFiles }),
     [scan, hiddenKinds, showFiles],
   );
+
+  const settling = useSettling(layout);
 
   /**
    * The first view: the whole map if its cards can be read that way, otherwise its top, where
@@ -141,38 +147,44 @@ export function DocMapView({ scan, route, navigate, query, step, onMatchCount }:
     [navigate],
   );
 
+  // What is outside the focus dims by one class on the map, so only what lights up is drawn again.
+  const focused = neighborhood !== null || matchIds !== null;
+  const plain = useMemo(
+    () => ({
+      nodes: layout.nodes.map((n) =>
+        n.type === "doc" ? ({ ...n, data: { ...n.data, onOpen: openDoc } } as FlowNode) : n,
+      ),
+      edges: layout.edges.map((e) => ({
+        ...e,
+        markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: "#3A4558" },
+      })),
+    }),
+    [layout, openDoc],
+  );
+
   const nodes = useMemo(
     () =>
-      layout.nodes.map((n) => {
+      plain.nodes.map((n) => {
         if (n.type === "label") return n;
         const lit = neighborhood?.nodes.has(n.id) ?? false;
-        const dim =
-          (neighborhood !== null && !lit) || (matchIds !== null && !matchIds.has(n.id) && !lit);
-        return {
-          ...n,
-          className: cx(
-            n.id === selected && "is-selected",
-            lit && n.id !== focus && "is-lit",
-            dim && "is-dim",
-            matchIds?.has(n.id) && "is-match",
-          ),
-          data: n.type === "doc" ? { ...n.data, onOpen: openDoc } : n.data,
-        } as FlowNode;
+        const match = matchIds?.has(n.id) ?? false;
+        const className = cx(
+          (lit || (neighborhood === null && match)) && "is-near",
+          n.id === selected && "is-selected",
+          lit && n.id !== focus && "is-lit",
+          match && "is-match",
+        );
+        return className ? { ...n, className } : n;
       }),
-    [layout.nodes, neighborhood, matchIds, selected, focus, openDoc],
+    [plain, neighborhood, matchIds, selected, focus],
   );
 
   const edges = useMemo(
     () =>
-      layout.edges.map((e) => {
-        const lit = neighborhood?.edges.has(e.id) ?? false;
-        return {
-          ...e,
-          className: cx(lit && "is-lit", neighborhood !== null && !lit && "is-dim"),
-          markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: "#3A4558" },
-        };
-      }),
-    [layout.edges, neighborhood],
+      neighborhood
+        ? plain.edges.map((e) => (neighborhood.edges.has(e.id) ? { ...e, className: "is-lit" } : e))
+        : plain.edges,
+    [plain, neighborhood],
   );
 
   const counts = useMemo(() => {
@@ -183,7 +195,16 @@ export function DocMapView({ scan, route, navigate, query, step, onMatchCount }:
   }, [scan]);
 
   return (
-    <main className="canvas" aria-label="Doc map">
+    <main
+      className={cx(
+        "canvas",
+        settling && "is-settling",
+        focused && "has-focus",
+        neighborhood !== null && "has-flow",
+        layout.nodes.length > HEAVY && "is-heavy",
+      )}
+      aria-label="Doc map"
+    >
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -202,6 +223,7 @@ export function DocMapView({ scan, route, navigate, query, step, onMatchCount }:
         }}
         minZoom={0.15}
         maxZoom={2}
+        onlyRenderVisibleElements={layout.nodes.length > HEAVY}
         proOptions={{ hideAttribution: true }}
       >
         {/* Literal colors: React Flow sets them as SVG attributes, where CSS variables don't apply. */}

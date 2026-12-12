@@ -53,7 +53,7 @@ export function CodePanel({ scan, path, line = null, onClose, onOpenDoc }: Props
   return (
     <section className="panel code-panel" aria-label={`Code: ${name}`}>
       <PanelResizer />
-      <header className="panel-head">
+      <header key={path} className="panel-head">
         <div className="panel-tabrow">
           <span className="panel-tab">Code</span>
           <button type="button" className="panel-close" onClick={onClose} aria-label="Close file">
@@ -97,12 +97,14 @@ export function CodePanel({ scan, path, line = null, onClose, onOpenDoc }: Props
         )}
       </header>
       <div className="panel-body code-body" ref={bodyRef}>
-        {state.status === "loading" && <p className="panel-notice">Loading {name}…</p>}
+        {state.status === "loading" && (
+          <p className="panel-notice panel-loading">Loading {name}…</p>
+        )}
         {state.status === "error" && (
           <p className="panel-notice">Couldn't load this file. {state.message}</p>
         )}
         {state.status === "ready" && (
-          <pre className="code-lines">
+          <pre key={path} className="code-lines panel-arrive">
             {state.lines.map((text, i) => (
               <span
                 key={i}

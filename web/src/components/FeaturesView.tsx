@@ -17,6 +17,8 @@ import { SourceLink } from "./SourceLink";
 import { UiPreview } from "./UiPreview";
 import { ProgressBar, StatusBadge } from "./StatusBadge";
 import { TourCard } from "./TourCard";
+import { Presence } from "./Presence";
+import { withTransition } from "../transition";
 import { cx, reduceMotion } from "./DocMapView";
 import { useMatchCursor, type MatchState, type SearchStep } from "../search";
 import { useListKeys } from "./Shortcuts";
@@ -220,8 +222,14 @@ export function FeaturesView({ scan, ix, route, navigate, query, step, onMatchCo
                 />
               )}
               <WorkspaceStats ws={ws} />
-              {tour.length > 1 && stepIx === null && (
-                <button type="button" className="btn btn-ink ws-tour" onClick={() => setStepIx(0)}>
+              {tour.length > 1 && (
+                // It becomes the tour's card and back; its place is kept, so the page holds still.
+                <button
+                  type="button"
+                  className={cx("btn btn-ink ws-tour", stepIx !== null && "is-away")}
+                  style={{ viewTransitionName: stepIx !== null ? undefined : "tour" }}
+                  onClick={() => withTransition(() => setStepIx(0), "tour")}
+                >
                   Walk me through it
                 </button>
               )}
@@ -474,23 +482,26 @@ export function FeaturesView({ scan, ix, route, navigate, query, step, onMatchCo
         ) : (
           <p className="view-empty">Pick a feature.</p>
         )}
-        {ws && stepIx !== null && tour[stepIx] && (
-          <div
-            className={cx(
-              "feature-tour",
-              tour[stepIx].focus.some((f) => RAIL_STOPS.includes(f)) && "is-left",
-            )}
-          >
-            <TourCard
-              steps={tour}
-              index={stepIx}
-              onIndex={setStepIx}
-              onClose={() => setStepIx(null)}
-              onSource={openSource}
-              label={`Tour of ${ws.feature.name}`}
-            />
-          </div>
-        )}
+        <Presence>
+          {ws && stepIx !== null && tour[stepIx] && (
+            <div
+              style={{ viewTransitionName: "tour" }}
+              className={cx(
+                "feature-tour",
+                tour[stepIx].focus.some((f) => RAIL_STOPS.includes(f)) && "is-left",
+              )}
+            >
+              <TourCard
+                steps={tour}
+                index={stepIx}
+                onIndex={setStepIx}
+                onClose={() => withTransition(() => setStepIx(null), "tour")}
+                onSource={openSource}
+                label={`Tour of ${ws.feature.name}`}
+              />
+            </div>
+          )}
+        </Presence>
       </main>
     </div>
   );

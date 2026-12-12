@@ -218,7 +218,20 @@ function Around({
     const start = from.current;
     from.current = null;
     const el = card.current;
-    if (!start || !el || !wide || reduceMotion()) return;
+    if (!el || reduceMotion()) return;
+    if (!start || !wide) {
+      el.animate(
+        [
+          { opacity: 0, transform: "scale(0.97)" },
+          { opacity: 1, transform: "none" },
+        ],
+        {
+          duration: 320,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+        },
+      );
+      return;
+    }
     const end = el.getBoundingClientRect();
     const dx = start.left + start.width / 2 - (end.left + end.width / 2);
     const dy = start.top + start.height / 2 - (end.top + end.height / 2);
