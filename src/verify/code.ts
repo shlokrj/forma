@@ -18,6 +18,10 @@ const GENERIC = new Set(
 import type { Claim, Evidence, Finding } from "./types.js";
 
 const at = (a: SourceAnchor) => `${a.path}:${a.startLine}`;
+
+/** Setting names that hold a time: `SESSION_TIMEOUT`, `pollInterval`, `cache_ttl`. */
+const TIME_NAME =
+  /time|ttl|interval|delay|duration|expir|period|age|window|wait|cooldown|backoff|retention|frequency|lifetime|deadline|lease|poll|sec|minute|hour|day|week|month|year/i;
 const norm = (key: string) => key.toLowerCase().replace(/[.-]/g, "_");
 
 const configEvidence = (c: ConfigValue): Evidence => ({
@@ -34,6 +38,8 @@ function readings(
   if (c.number === undefined) return [];
   if (dim === "time") {
     if (c.unit) return [{ value: c.number * UNIT_SECONDS[c.unit] }];
+    // A number with no unit is a time only if its name says so: `test_size = 0.2` is not.
+    if (!TIME_NAME.test(c.name)) return [];
     // No unit in the code or the name: any common unit could be meant.
     return (["s", "ms", "min", "h", "d"] as TimeUnit[]).map((u) => ({
       value: c.number! * UNIT_SECONDS[u],

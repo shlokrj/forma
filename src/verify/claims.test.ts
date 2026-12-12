@@ -116,6 +116,20 @@ describe("docConflicts", () => {
     expect(pair({ key: "SESSION_TTL" }, { key: "SESSION_IDLE_TTL" })).toEqual([]);
   });
 
+  it("does not compare records of different days", () => {
+    const at = (path: string) => ({ anchor: { path, startLine: 3, endLine: 3 } });
+    const pair = (a: string, b: string) =>
+      docConflicts([
+        claim({ subject: "Session expiry", value: 60, group: "t1", ...at(a) }),
+        claim({ subject: "Session expiry", value: 120, ...at(b) }),
+      ]);
+    expect(pair("obs/run-2026-08-23.md", "obs/run-2026-10-14.md")).toEqual([]);
+    expect(pair("runs/2026-08-23/report.md", "runs/2026-10-14/report.md")).toEqual([]);
+    // The same day, or a dated record against a living doc, still disagree.
+    expect(pair("obs/run-2026-08-23.md", "obs/notes-2026-08-23.md")).toHaveLength(1);
+    expect(pair("obs/run-2026-08-23.md", "docs/spec.md")).toHaveLength(1);
+  });
+
   it("needs two shared words between two sentences", () => {
     const prose = (subject: string, value: number, line: number) =>
       claim({ subject, value, anchor: { path: "docs/c.md", startLine: line, endLine: line } });

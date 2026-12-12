@@ -36,6 +36,19 @@ function comparable(a: Claim, b: Claim): boolean {
 
 const where = (c: Claim) => `${c.anchor.path}:${c.anchor.startLine}`;
 
+const DATED = /\d{4}-\d{2}-\d{2}/;
+
+/**
+ * Two docs that are records of different days ("observation-2026-08-23.md" and
+ * "observation-2026-10-14.md", or "runs/2026-08-23/report.md"): each states what it saw then, so
+ * different numbers in them are not a disagreement.
+ */
+export function snapshots(a: string, b: string): boolean {
+  const da = a.match(DATED)?.[0];
+  const db = b.match(DATED)?.[0];
+  return Boolean(da && db && da !== db);
+}
+
 /** One finding for each pair of claims that disagree. */
 export function docConflicts(claims: Claim[]): Finding[] {
   const findings: Finding[] = [];
@@ -61,6 +74,7 @@ export function docConflicts(claims: Claim[]): Finding[] {
         const [na, nb] = [a.quantity.noun, b.quantity.noun];
         if (na && nb && na !== nb) continue;
         if (a.anchor.path === b.anchor.path && a.anchor.startLine === b.anchor.startLine) continue;
+        if (snapshots(a.anchor.path, b.anchor.path)) continue;
         if (!comparable(a, b)) continue;
         if (!differs(a.quantity.value, b.quantity.value)) continue;
         // A table row names its subject; a sentence only hints at it, so two need more in common.

@@ -56,6 +56,14 @@ describe("checkValues", () => {
     expect(found!.confidence).toBeLessThan(1);
   });
 
+  it("does not read a number as a time unless its name holds one", () => {
+    // "a long run would test a ten-minute claim" is not about the share of data held out to test.
+    const text =
+      "How long the observation lasted is reported beside the verdict and decides nothing: a long run whose articles were each seen twice ten minutes apart would test a ten-minute claim.";
+    const code = index({ config: [config("test_size", "0.2", 0.2)] });
+    expect(checkValues([claim(text, 600)], code)).toEqual([]);
+  });
+
   it("matches named settings by key, not by a shared last word", () => {
     const code = index({
       config: [config("monica.free_contact_limit", "30", 30), config("limit", "1", 1)],
