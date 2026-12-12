@@ -14,3 +14,5 @@ Forma reads a project's Markdown docs and draws them as a model of the project y
 - **Ask:** questions in your own words, answered from the docs with the lines they come from.
 
 If a repo's docs were deleted, Forma finds the last commit that had them and offers to open that.
+
+Forma's rules understand the usual ways docs are written: spec sections and checkboxes, roadmaps, ADRs, Mermaid diagrams, spec-kit folders. Docs written any other way are read by a language model when one is connected: set `GEMINI_API_KEY`, `GROQ_API_KEY` or `OPENROUTER_API_KEY` (all have free tiers), or run Ollama. The model reads each doc once and finds its features, components, screens, milestones and decisions, and every one it finds links to the line it came from. The first visit reads in the background while the rules' map shows; after that, only changed docs are read again. `FORMA_READ=off` turns it off.

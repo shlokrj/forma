@@ -1,5 +1,7 @@
 import type { DocLink, Section } from "../parse/types.js";
 import { extractDoc, type Candidate, type DocExtraction, type ExtractInputDoc } from "./extract.js";
+import { extractFromReading } from "./reading.js";
+import type { DocReading } from "../reader/types.js";
 import { titleSubject } from "./folders.js";
 import { cleanName, mentions, setSimilarity, slug, tokenSet } from "./normalize.js";
 import type {
@@ -158,8 +160,21 @@ function foldRecurringSections(extractions: Map<string, DocExtraction>, docs: Ex
   }
 }
 
-export function buildProjectModel(docs: ExtractInputDoc[]): ProjectModel {
-  const extractions = new Map<string, DocExtraction>(docs.map((d) => [d.path, extractDoc(d)]));
+/**
+ * Build the project model. Docs a model has read (`readings`, by path) are understood from its
+ * reading; the rest by rules.
+ */
+export function buildProjectModel(
+  docs: ExtractInputDoc[],
+  readings?: ReadonlyMap<string, DocReading>,
+): ProjectModel {
+  const extractions = new Map<string, DocExtraction>(
+    docs.map((d) => {
+      const rules = extractDoc(d);
+      const reading = readings?.get(d.path);
+      return [d.path, reading ? extractFromReading(d, reading, rules) : rules];
+    }),
+  );
   foldRecurringSections(extractions, docs);
   const candidates = [...extractions.values()].flatMap((x) => x.candidates);
   const byKey = new Map(candidates.map((c) => [c.key, c]));
@@ -309,6 +324,29 @@ export function buildProjectModel(docs: ExtractInputDoc[]): ProjectModel {
         sectionId: null,
         evidence: e.evidence,
       });
+
+  // 3b'. Relations a model named to something another doc defines.
+  const nameEdges = [...extractions.values()].flatMap((x) => x.nameEdges ?? []);
+  if (nameEdges.length) {
+    const named = entities.map((e) => ({ e, names: [e.name, ...e.aliases].map(tokenSet) }));
+    const index = tokenIndex(named, (n) => n.names);
+    for (const edge of nameEdges) {
+      const from = entityOf.get(edge.from);
+      const want = tokenSet(edge.toName);
+      const target = [...neighbours(index, [want])]
+        .filter(
+          (n) =>
+            n.e !== from &&
+            edge.toTypes.includes(n.e.type) &&
+            n.names.some((x) => setSimilarity(x, want) >= 0.8),
+        )
+        .sort((a, b) => b.e.confidence - a.e.confidence)[0]?.e;
+      if (!target) continue;
+      const source = { anchor: edge.anchor, sectionId: null, evidence: edge.evidence };
+      if (edge.reverse) relate(edge.type, target, from, edge.confidence, source);
+      else relate(edge.type, from, target, edge.confidence, source);
+    }
+  }
 
   // 3c. Links between sections that define entities.
   const docByPath = new Map(docs.map((d) => [d.path, d]));

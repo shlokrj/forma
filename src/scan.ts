@@ -11,6 +11,7 @@ import type { ProjectModel } from "./model/types.js";
 import { verify, type Verification } from "./verify/index.js";
 import { parseMarkdown } from "./parse/markdown.js";
 import type { DocLink, ParsedDoc } from "./parse/types.js";
+import type { DocReading } from "./reader/types.js";
 
 export interface BrokenLink {
   from: string;
@@ -24,6 +25,8 @@ export interface ScannedDoc extends ParsedDoc {
 }
 
 export interface ScanResult {
+  /** The model that read the docs, and how many it read (decision 019). Absent: rules only. */
+  readBy?: { model: string; docs: number };
   source: SourceInfo;
   root: string;
   docs: ScannedDoc[];
@@ -40,7 +43,12 @@ export interface ScanResult {
   skipped: { path: string; reason: string }[];
 }
 
+/** A reading a model already made of a doc, if any. Must not send requests: scans stay fast. */
+export type ReadingLookup = (doc: ScannedDoc & { content: string }) => Promise<DocReading | null>;
+
 export type ScanOptions = GithubIngestOptions & {
+  /** Readings to use for the model (decision 019), looked up once the docs are parsed. */
+  readings?: () => Promise<ReadingLookup | null>;
   /** Keep a cloned GitHub checkout instead of deleting it after the scan. */
   keepClone?: boolean;
   /** Keep each doc's raw text on `ScannedDoc.content`. */
@@ -51,12 +59,22 @@ export type ScanOptions = GithubIngestOptions & {
 export async function scan(input: string, options: ScanOptions = {}): Promise<ScanResult> {
   const ingested = await ingest(input, options);
   try {
-    const docs: ScannedDoc[] = ingested.docs.map((d) => {
+    const read: (ScannedDoc & { content: string })[] = ingested.docs.map((d) => {
       const parsed = parseMarkdown(d.path, d.content);
-      const classification = classifyDoc(parsed, d.content);
-      return options.includeContent
-        ? { ...parsed, classification, content: d.content }
-        : { ...parsed, classification };
+      return { ...parsed, classification: classifyDoc(parsed, d.content), content: d.content };
+    });
+    const lookup = await options.readings?.();
+    const readings = new Map<string, DocReading>();
+    if (lookup)
+      for (const d of read) {
+        const r = await lookup(d);
+        if (r) readings.set(d.path, r);
+      }
+    const docs: ScannedDoc[] = read.map((d) => {
+      const doc = withReading(d, readings.get(d.path));
+      if (options.includeContent) return doc;
+      const { content: _content, ...rest } = doc;
+      return rest;
     });
 
     // Resolve every internal link target on disk once.
@@ -86,12 +104,14 @@ export async function scan(input: string, options: ScanOptions = {}): Promise<Sc
     }
 
     const graph = buildDocGraph(docs, (p) => status.get(p) ?? "missing");
-    const model = buildProjectModel(docs);
+    const model = buildProjectModel(docs, readings);
     const code = await indexCode(ingested.root, ingested.files);
     const gitignored = await gitignoreMatcher(ingested.root, ingested.files);
-    const verification = verify(docs, model, code, { present: ingested.present, gitignored });
+    const repo = { present: ingested.present, gitignored };
+    const verification = verify(docs, model, code, repo);
 
-    return {
+    const result: ScanResult = {
+      ...(readings.size ? { readBy: readBy(readings) } : {}),
       source: ingested.source,
       root: ingested.root,
       docs,
@@ -102,6 +122,11 @@ export async function scan(input: string, options: ScanOptions = {}): Promise<Sc
       brokenLinks,
       skipped: ingested.skipped,
     };
+    internals.set(result, {
+      rules: new Map(read.map((d) => [d.path, d.classification])),
+      repo,
+    });
+    return result;
   } finally {
     if (!options.keepClone) await ingested.dispose();
   }
@@ -123,4 +148,58 @@ async function gitignoreMatcher(root: string, files: string[]): Promise<(p: stri
       ({ base, ig }) =>
         p.startsWith(base) && p.length > base.length && ig.ignores(p.slice(base.length)),
     );
+}
+
+/** What a scan keeps to build its model again from new readings. */
+const internals = new WeakMap<
+  ScanResult,
+  { rules: Map<string, Classification>; repo: Parameters<typeof verify>[3] }
+>();
+
+/** A doc as a model read it: the model's word on what kind of doc it is, unless rules are sure. */
+function withReading<D extends ScannedDoc>(doc: D, reading: DocReading | undefined): D {
+  const c = doc.classification;
+  if (!reading?.kind || reading.kind === c.kind || c.confidence >= 0.9) return doc;
+  return {
+    ...doc,
+    classification: {
+      kind: reading.kind,
+      confidence: 0.85,
+      reasons: [`read as ${reading.kind} by ${reading.model}`, ...c.reasons],
+    },
+  };
+}
+
+function readBy(readings: Map<string, DocReading>): { model: string; docs: number } {
+  const counts = new Map<string, number>();
+  for (const r of readings.values()) counts.set(r.model, (counts.get(r.model) ?? 0) + 1);
+  const model = [...counts].sort((a, b) => b[1] - a[1])[0]![0];
+  return { model, docs: readings.size };
+}
+
+/**
+ * The same scan with the project model built again from these readings: no files are read
+ * again. Docs without a reading are read by rules, as before.
+ */
+export function remodel(result: ScanResult, readings: ReadonlyMap<string, DocReading>): ScanResult {
+  const kept = internals.get(result);
+  if (!kept) throw new Error("remodel needs a result from scan()");
+  const docs = result.docs.map((d) =>
+    withReading(
+      { ...d, classification: kept.rules.get(d.path) ?? d.classification },
+      readings.get(d.path),
+    ),
+  );
+  const model = buildProjectModel(docs, readings);
+  const verification = verify(docs, model, result.code, kept.repo);
+  const { readBy: _readBy, ...rest } = result;
+  const next: ScanResult = {
+    ...rest,
+    ...(readings.size ? { readBy: readBy(new Map(readings)) } : {}),
+    docs,
+    model,
+    verification,
+  };
+  internals.set(next, kept);
+  return next;
 }

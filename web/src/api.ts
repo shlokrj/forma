@@ -6,6 +6,7 @@ import type {
   FilePayload,
   InfoPayload,
   QuestionsPayload,
+  ReadingStatus,
   ScanEvent,
   ScanPayload,
 } from "../../src/server/server";
@@ -17,6 +18,7 @@ export type {
   EarlierPayload,
   FilePayload,
   QuestionsPayload,
+  ReadingStatus,
   ScanEvent,
   ScanPayload,
 };

@@ -28,6 +28,7 @@ Phases build on each other. Each phase should ship something usable on its own.
 - [x] Typed project model with sources and confidence on every node and edge
 - [x] Architecture view and dependency graph view
 - [x] Timeline view from roadmaps and progress files
+- [x] A language model reads docs written any way and finds their features, components, UI, milestones and decisions, each tied to the line that names it
 
 **Exit:** Click "Authentication" and see everything the docs say about it.
 

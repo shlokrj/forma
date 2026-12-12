@@ -1,3 +1,4 @@
+import { ModelSummary } from "./ModelSummary";
 import type { Entity } from "../api";
 import { ENTITY_LABELS, ENTITY_SWATCH, swatchFill, swatchVars } from "../kinds";
 import { connections, displayName, impact, type ModelIndex } from "../model";
@@ -71,6 +72,8 @@ export function EntityDetails({ ix, entity, onEntity, onSource, onClose, showImp
           <UiPreview entity={e} tokens={ix.model.tokens} onSource={onSource} />
         </section>
       )}
+
+      <ModelSummary entity={e} className="details-summary" />
 
       {e.attrs.description && (
         <section className="details-section">

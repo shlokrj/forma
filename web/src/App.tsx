@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { ApiError, fetchScan, rescan, type ScanEvent, type ScanPayload } from "./api";
+import {
+  ApiError,
+  fetchScan,
+  rescan,
+  type ReadingStatus,
+  type ScanEvent,
+  type ScanPayload,
+} from "./api";
 import { clearDocCache, DocPanel } from "./components/DocPanel";
 import { ArchitectureView } from "./components/ArchitectureView";
 import { AskView } from "./components/AskView";
@@ -140,11 +147,24 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
 
   // The server scans again when files change and says so; reload when it does.
   const [liveNote, setLiveNote] = useState<string | null>(null);
+  // A model reading the docs (decision 019): its progress comes as events, the new map as a scan.
+  const [reading, setReading] = useState<ReadingStatus | null>(scan.reading ?? null);
   const manual = useRef(false);
   useEffect(() => {
-    if (scan.live === "off" || typeof EventSource === "undefined") return;
+    // Listened to even when files aren't watched: a model may still be reading the docs.
+    if (typeof EventSource === "undefined") return;
     const events = new EventSource("/api/events");
     let clearNote: ReturnType<typeof setTimeout> | undefined;
+    const note = (text: string) => {
+      setLiveNote(text);
+      clearTimeout(clearNote);
+      clearNote = setTimeout(() => setLiveNote(null), 6000);
+    };
+    events.addEventListener("reading", (e) => {
+      const status = JSON.parse((e as MessageEvent<string>).data) as ReadingStatus;
+      setReading(status);
+      if (status.state === "failed" && status.error) note(`${status.model} couldn’t read the docs`);
+    });
     events.addEventListener("scan", (e) => {
       const { reason } = JSON.parse((e as MessageEvent<string>).data) as ScanEvent;
       // This tab asked for it and gets the new scan from that request.
@@ -154,15 +174,16 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
           clearDocCache();
           onScan(next);
           setRescanError(null);
-          setLiveNote(
+          setReading(next.reading ?? null);
+          note(
             reason === "manual"
               ? "Updated"
               : reason === "opened"
                 ? "Opened another project"
-                : `Updated: ${reason}`,
+                : reason === "read"
+                  ? `Map updated from ${next.readBy?.model ?? "the model"}’s reading`
+                  : `Updated: ${reason}`,
           );
-          clearTimeout(clearNote);
-          clearNote = setTimeout(() => setLiveNote(null), 6000);
         },
         (err: Error) => setRescanError(err.message),
       );
@@ -175,7 +196,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
       clearTimeout(clearNote);
       events.close();
     };
-  }, [scan.live, onScan]);
+  }, [onScan]);
 
   const doRescan = async () => {
     setRescanning(true);
@@ -253,7 +274,20 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         onSwitch={() => setSwitching(true)}
         rescanning={rescanning}
         matches={matchState}
-        liveNote={liveNote}
+        liveNote={
+          liveNote ??
+          (reading?.state === "reading" && reading.read + reading.failed < reading.total
+            ? `Reading the docs: ${reading.read} of ${reading.total}`
+            : null)
+        }
+        liveWorking={!liveNote && reading?.state === "reading"}
+        liveTitle={
+          reading
+            ? reading.state === "failed"
+              ? `${reading.provider} (${reading.model}) couldn’t read the docs: ${reading.error ?? "no answer"}. Forma’s rules read them instead.`
+              : `${reading.provider} (${reading.model}) reads the docs to find features, components and milestones in any format.`
+            : undefined
+        }
       />
       <ShortcutsDialog open={showKeys} onClose={() => setShowKeys(false)} />
       <OpenDialog

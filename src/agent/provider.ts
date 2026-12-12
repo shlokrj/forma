@@ -192,6 +192,8 @@ export class ModelError extends Error {
   constructor(
     message: string,
     readonly status?: number,
+    /** Seconds the provider asks to wait before trying again (a rate limit). */
+    readonly retryAfter?: number,
   ) {
     super(message);
   }
@@ -213,9 +215,11 @@ async function modelError(cfg: ModelConfig, res: Response): Promise<ModelError> 
     return new ModelError(`${cfg.label} refused the key. Check it, or make a new one.`, res.status);
   }
   if (res.status === 429) {
+    const after = Number(res.headers.get("retry-after"));
     return new ModelError(
       `${cfg.label}'s free limit is used up for now. Try again in a minute, or switch provider.`,
       429,
+      Number.isFinite(after) && after > 0 ? after : undefined,
     );
   }
   return new ModelError(
@@ -254,12 +258,19 @@ export interface ChatReply {
   toolCalls: ToolCall[];
 }
 
+export interface ChatOptions {
+  /** Ask for a JSON object as the answer (the provider's JSON mode). */
+  json?: boolean;
+  temperature?: number;
+}
+
 /** One chat completion. Without tools, the model has to answer in words. */
 export async function chat(
   cfg: ModelConfig & { model: string },
   messages: ChatMessage[],
   tools: ToolSpec[] | null,
   signal?: AbortSignal,
+  opts: ChatOptions = {},
 ): Promise<ChatReply> {
   const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
     method: "POST",
@@ -268,7 +279,8 @@ export async function chat(
       model: cfg.model,
       messages,
       ...(tools ? { tools, tool_choice: "auto" } : {}),
-      temperature: 0.2,
+      ...(opts.json ? { response_format: { type: "json_object" } } : {}),
+      temperature: opts.temperature ?? 0.2,
     }),
     signal: signal
       ? AbortSignal.any([signal, AbortSignal.timeout(90_000)])

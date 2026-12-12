@@ -198,7 +198,7 @@ describe("serve with an agent", () => {
     });
     await new Promise<void>((r) => fake.listen(0, "127.0.0.1", r));
     const base = `http://127.0.0.1:${(fake.address() as AddressInfo).port}/v1`;
-    const common = { input: medium, webDir: null, port: 0, watch: false } as const;
+    const common = { input: medium, webDir: null, port: 0, watch: false, read: false } as const;
     reader = await serve({ ...common, agent: { env: {}, probeLocal: false } });
     withModel = await serve({
       ...common,

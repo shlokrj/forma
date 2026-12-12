@@ -6,6 +6,7 @@ import {
   chat as defaultChat,
   ModelError,
   type ChatMessage,
+  type ChatOptions,
   type ChatReply,
   type ModelConfig,
   type ToolSpec,
@@ -29,6 +30,7 @@ export type ChatFn = (
   messages: ChatMessage[],
   tools: ToolSpec[] | null,
   signal?: AbortSignal,
+  opts?: ChatOptions,
 ) => Promise<ChatReply>;
 
 /** Steps before the agent is asked to answer with what it has. */

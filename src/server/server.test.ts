@@ -286,3 +286,54 @@ describe("a server others can reach", () => {
     expect((await post("/api/pick-folder", {})).status).toBe(403);
   });
 });
+
+describe("reading the docs with a model", () => {
+  let app: RunningServer;
+  const asked: string[] = [];
+
+  beforeAll(async () => {
+    app = await serve({
+      input: medium,
+      webDir: null,
+      port: 0,
+      watch: false,
+      readerCache: false,
+      agent: {
+        env: { GROQ_API_KEY: "test", FORMA_MODEL: "test-model" },
+        probeLocal: false,
+        // Names each doc's title a feature, at the line it is on.
+        chat: async (_cfg, messages) => {
+          const text = messages.at(-1)!.content ?? "";
+          asked.push(text.match(/^Path: (.+)$/m)![1]!);
+          const title = text.match(/^(\d+)\| # (.+)$/m);
+          return {
+            content: JSON.stringify({
+              items: title ? [{ type: "feature", name: title[2], line: Number(title[1]) }] : [],
+            }),
+            toolCalls: [],
+          };
+        },
+      },
+    });
+  });
+
+  afterAll(() => app.close());
+
+  it("reads the docs in the background, then builds the model from the reading", async () => {
+    let body: ScanPayload | null = null;
+    for (let i = 0; i < 50; i++) {
+      body = (await (await fetch(`${app.url}/api/scan`)).json()) as ScanPayload;
+      if (body.reading?.state === "done" && body.readBy) break;
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    expect(body!.reading).toMatchObject({ state: "done", model: "test-model", failed: 0 });
+    expect(body!.reading!.read).toBe(asked.length);
+    expect(body!.readBy).toEqual({ model: "test-model", docs: asked.length });
+    // Not the docs rules read exactly: spec-kit folders, logs.
+    expect(asked).not.toContain("docs/progress.md");
+    const read = body!.model.entities.filter((e) =>
+      e.sources.some((s) => s.evidence === "read as a feature by test-model"),
+    );
+    expect(read.length).toBeGreaterThan(0);
+  });
+});

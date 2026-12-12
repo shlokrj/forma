@@ -1,3 +1,4 @@
+import { ModelSummary } from "./ModelSummary";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Entity, Finding, ScanPayload } from "../api";
 import { indexFindings, isAlert, lineKey, VERIFY_LABELS, type FindingIndex } from "../checks";
@@ -210,6 +211,7 @@ export function FeaturesView({ scan, ix, route, navigate, query, step, onMatchCo
                 <h1>{ws.feature.name}</h1>
                 <StatusBadge status={ws.feature.status} />
               </div>
+              <ModelSummary entity={ws.feature} className="ws-summary" />
               {ws.feature.progress && (
                 <ProgressBar
                   done={ws.feature.progress.done}

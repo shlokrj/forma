@@ -15,7 +15,9 @@ import {
   type ModelConfig,
 } from "../agent/provider.js";
 import { ask, contextOf, suggest, type AskResult, type QueryContext } from "../query/index.js";
-import { scan, type ScanOptions, type ScanResult, type ScannedDoc } from "../scan.js";
+import { remodel, scan, type ScanOptions, type ScanResult, type ScannedDoc } from "../scan.js";
+import { createReader, type Reader } from "../reader/reader.js";
+import type { DocReading, ReadingStatus } from "../reader/types.js";
 import { isCommitRef, parseGithubUrl } from "../ingest/github.js";
 import { earlierDocs, type EarlierDocs } from "../ingest/history.js";
 import { pickFolder } from "./pickFolder.js";
@@ -27,7 +29,11 @@ export interface ScanPayload extends Omit<ScanResult, "docs" | "code"> {
   scannedAt: string;
   /** How the server notices changes: a watched folder, a polled GitHub branch, or not at all. */
   live: "watching" | "polling" | "off";
+  /** A model reading the docs (decision 019); updates come as "reading" events. */
+  reading?: ReadingStatus;
 }
+
+export type { ReadingStatus };
 
 /** GET /api/info: how this Forma runs. */
 export interface InfoPayload {
@@ -103,6 +109,10 @@ export interface ServeOptions {
     probeLocal?: boolean;
     chat?: ChatFn;
   };
+  /** Read the docs with the agent's model when there is one (decision 019). Default true. */
+  read?: boolean;
+  /** Keep readings on disk between runs. Default true; tests turn it off. */
+  readerCache?: boolean;
 }
 
 export interface RunningServer {
@@ -250,117 +260,6 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
   // files to anyone, so only GitHub links can be opened.
   const shared = !isLoopback(options.host ?? "127.0.0.1");
 
-  let input: string | null = options.input ?? null;
-  let current: ScanResult | null = input ? await scan(input, scanOptions) : null;
-  const watching = options.watch ?? true;
-  const liveFor = (result: ScanResult): ScanPayload["live"] =>
-    !watching || (result.source.type === "github" && result.source.pinned)
-      ? "off"
-      : result.source.type === "github"
-        ? "polling"
-        : "watching";
-  let payload: ScanPayload | null = current
-    ? toPayload(current, new Date(), liveFor(current))
-    : null;
-  /** Docs the project's history had, looked for once per source. */
-  let earlier: { key: string; found: Promise<EarlierDocs | null> } | null = null;
-  /** Indexes for questions, built on the first question after each scan. */
-  let queries: QueryContext | null = null;
-  const queryContext = () => (queries ??= contextOf(current!));
-  let rescanning: Promise<void> | null = null;
-  /** Files changed while a scan was running: scan once more when it is done. */
-  let stale: string | null = null;
-  const clients = new Set<ServerResponse>();
-
-  const send = (event: string, data: unknown) => {
-    for (const res of clients) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-  };
-
-  const rescan = (reason = "manual"): Promise<void> => {
-    if (rescanning) {
-      if (reason !== "manual") stale = reason;
-      return rescanning;
-    }
-    const target = input;
-    if (!target) return Promise.resolve();
-    rescanning = scan(target, scanOptions)
-      .then(async (result) => {
-        // Another project was opened while this one was being read.
-        if (input !== target) return void (await removeClone(result));
-        const previous = current;
-        current = result;
-        queries = null;
-        payload = toPayload(result, new Date(), liveFor(result));
-        send("scan", { scannedAt: payload.scannedAt, reason } satisfies ScanEvent);
-        if (previous) await removeClone(previous);
-      })
-      .catch((err: Error) => {
-        send("scan-error", { message: err.message, reason });
-        if (reason === "manual") throw err;
-      })
-      .finally(() => {
-        rescanning = null;
-        if (stale) {
-          const next = stale;
-          stale = null;
-          void rescan(next);
-        }
-      });
-    return rescanning;
-  };
-
-  let stopWatching: () => void = () => {};
-  const startWatching = async () => {
-    stopWatching();
-    stopWatching = () => {};
-    if (!watching || !input || !current) return;
-    stopWatching = await watchSource(
-      input,
-      () => current!,
-      (reason) => void rescan(reason),
-      {
-        exclude: scanOptions.exclude,
-        respectGitignore: scanOptions.respectGitignore,
-        ...(typeof watching === "object" ? watching : {}),
-      },
-    );
-  };
-  await startWatching();
-
-  /** Repos read at a commit, kept after another project is opened so going back is instant. */
-  let kept: ScanResult[] = [];
-  /** Done with a project: a pinned one is kept (the oldest kept goes), anything else removed. */
-  const retire = async (result: ScanResult) => {
-    const key = pinnedKey(result);
-    if (!key) return removeClone(result);
-    kept = [result, ...kept.filter((k) => pinnedKey(k) !== key)];
-    for (const old of kept.splice(KEPT_COMMITS)) await removeClone(old);
-  };
-
-  /** Opening runs one at a time; a failed open leaves the current project as it was. */
-  let opening: Promise<unknown> = Promise.resolve();
-  const open = (next: string): Promise<ScanPayload> => {
-    const run = opening.then(async () => {
-      await rescanning?.catch(() => {});
-      const again = keptFor(current ? [current, ...kept] : kept, next);
-      if (again) kept = kept.filter((k) => k !== again);
-      const result = again ?? (await scan(next, scanOptions));
-      const previous = current === result ? null : current;
-      input = next;
-      current = result;
-      queries = null;
-      stale = null;
-      const opened = toPayload(result, new Date(), liveFor(result));
-      payload = opened;
-      await startWatching();
-      send("scan", { scannedAt: opened.scannedAt, reason: "opened" } satisfies ScanEvent);
-      if (previous) await retire(previous);
-      return opened;
-    });
-    opening = run.catch(() => {});
-    return run;
-  };
-
   // The agent's model: resolved on first use, again after setup. Model lists are asked for once.
   const agentOpts = options.agent ?? {};
   let resolved: Promise<{
@@ -407,6 +306,213 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
     };
   };
 
+  // Reading the docs with the model (decision 019): cached readings go into every scan, and new
+  // docs are read in the background after it, then the model is built again.
+  const readingOff =
+    options.read === false ||
+    /^(0|off|false|no)$/i.test((agentOpts.env ?? process.env).FORMA_READ ?? "");
+  let reader: { key: string; reader: Reader } | null = null;
+  const getReader = async (): Promise<Reader | null> => {
+    if (readingOff) return null;
+    const m = await agentModel();
+    if (!m.config) return null;
+    const key = `${m.config.provider}|${m.config.baseUrl}|${m.config.model}`;
+    if (reader?.key !== key)
+      reader = {
+        key,
+        reader: createReader({
+          config: m.config,
+          env: agentOpts.env ?? process.env,
+          ...(agentOpts.chat ? { chat: agentOpts.chat } : {}),
+          ...(options.readerCache === false ? { persist: false } : {}),
+        }),
+      };
+    return reader.reader;
+  };
+  scanOptions.readings = async () => {
+    const r = await getReader();
+    return r ? (doc) => r.cached(doc) : null;
+  };
+
+  let input: string | null = options.input ?? null;
+  let current: ScanResult | null = input ? await scan(input, scanOptions) : null;
+  const watching = options.watch ?? true;
+  const liveFor = (result: ScanResult): ScanPayload["live"] =>
+    !watching || (result.source.type === "github" && result.source.pinned)
+      ? "off"
+      : result.source.type === "github"
+        ? "polling"
+        : "watching";
+  let payload: ScanPayload | null = current
+    ? toPayload(current, new Date(), liveFor(current))
+    : null;
+  /** Docs the project's history had, looked for once per source. */
+  let earlier: { key: string; found: Promise<EarlierDocs | null> } | null = null;
+  /** Indexes for questions, built on the first question after each scan. */
+  let queries: QueryContext | null = null;
+  const queryContext = () => (queries ??= contextOf(current!));
+  let rescanning: Promise<void> | null = null;
+  /** Files changed while a scan was running: scan once more when it is done. */
+  let stale: string | null = null;
+  const clients = new Set<ServerResponse>();
+
+  const send = (event: string, data: unknown) => {
+    for (const res of clients) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  };
+
+  /** The open project's reading, while it runs and after. */
+  let reading: { base: ScanResult; latest: ScanResult; abort: AbortController } | null = null;
+  let readingStatus: ReadingStatus | null = null;
+  const withReading = (p: ScanPayload): ScanPayload =>
+    readingStatus ? { ...p, reading: readingStatus } : p;
+
+  const startReading = async () => {
+    reading?.abort.abort();
+    reading = null;
+    readingStatus = null;
+    const base = current;
+    if (!base) return;
+    const r = await getReader().catch(() => null);
+    if (!r || current !== base) return;
+    const job = { base, latest: base, abort: new AbortController() };
+    reading = job;
+    const status: ReadingStatus = {
+      state: "reading",
+      provider: r.config.label,
+      model: r.config.model,
+      read: 0,
+      total: 0,
+      failed: 0,
+    };
+    readingStatus = status;
+    /** Build the model again from what has been read, if this project is still the one open. */
+    const apply = (readings: ReadonlyMap<string, DocReading>) => {
+      if (current !== job.latest || job.abort.signal.aborted) return;
+      const next = remodel(job.base, readings);
+      job.latest = next;
+      current = next;
+      queries = null;
+      payload = toPayload(next, new Date(), liveFor(next));
+      send("scan", { scannedAt: payload.scannedAt, reason: "read" } satisfies ScanEvent);
+    };
+    const usedByScan = base.readBy?.docs ?? 0;
+    let applied = usedByScan;
+    let lastApply = Date.now();
+    try {
+      const readings = await r.readAll(
+        base.docs,
+        ({ readings: soFar, ...p }) => {
+          Object.assign(status, p);
+          send("reading", status);
+          // While a long read runs, show what is read so far every half minute.
+          if (soFar.size > applied && Date.now() - lastApply > 30_000) {
+            applied = soFar.size;
+            lastApply = Date.now();
+            apply(soFar);
+          }
+        },
+        job.abort.signal,
+      );
+      if (job.abort.signal.aborted) return;
+      status.state = status.read === 0 && status.failed > 0 ? "failed" : "done";
+      if (readings.size !== applied || applied !== usedByScan) apply(readings);
+      send("reading", status);
+    } catch (err) {
+      if (job.abort.signal.aborted) return;
+      status.state = "failed";
+      status.error = err instanceof Error ? err.message : String(err);
+      send("reading", status);
+    }
+  };
+
+  const rescan = (reason = "manual"): Promise<void> => {
+    if (rescanning) {
+      if (reason !== "manual") stale = reason;
+      return rescanning;
+    }
+    const target = input;
+    if (!target) return Promise.resolve();
+    rescanning = scan(target, scanOptions)
+      .then(async (result) => {
+        // Another project was opened while this one was being read.
+        if (input !== target) return void (await removeClone(result));
+        const previous = current;
+        current = result;
+        queries = null;
+        payload = toPayload(result, new Date(), liveFor(result));
+        send("scan", { scannedAt: payload.scannedAt, reason } satisfies ScanEvent);
+        void startReading();
+        if (previous) await removeClone(previous);
+      })
+      .catch((err: Error) => {
+        send("scan-error", { message: err.message, reason });
+        if (reason === "manual") throw err;
+      })
+      .finally(() => {
+        rescanning = null;
+        if (stale) {
+          const next = stale;
+          stale = null;
+          void rescan(next);
+        }
+      });
+    return rescanning;
+  };
+
+  let stopWatching: () => void = () => {};
+  const startWatching = async () => {
+    stopWatching();
+    stopWatching = () => {};
+    if (!watching || !input || !current) return;
+    stopWatching = await watchSource(
+      input,
+      () => current!,
+      (reason) => void rescan(reason),
+      {
+        exclude: scanOptions.exclude,
+        respectGitignore: scanOptions.respectGitignore,
+        ...(typeof watching === "object" ? watching : {}),
+      },
+    );
+  };
+  await startWatching();
+  void startReading();
+
+  /** Repos read at a commit, kept after another project is opened so going back is instant. */
+  let kept: ScanResult[] = [];
+  /** Done with a project: a pinned one is kept (the oldest kept goes), anything else removed. */
+  const retire = async (result: ScanResult) => {
+    const key = pinnedKey(result);
+    if (!key) return removeClone(result);
+    kept = [result, ...kept.filter((k) => pinnedKey(k) !== key)];
+    for (const old of kept.splice(KEPT_COMMITS)) await removeClone(old);
+  };
+
+  /** Opening runs one at a time; a failed open leaves the current project as it was. */
+  let opening: Promise<unknown> = Promise.resolve();
+  const open = (next: string): Promise<ScanPayload> => {
+    const run = opening.then(async () => {
+      await rescanning?.catch(() => {});
+      const again = keptFor(current ? [current, ...kept] : kept, next);
+      if (again) kept = kept.filter((k) => k !== again);
+      const result = again ?? (await scan(next, scanOptions));
+      const previous = current === result ? null : current;
+      input = next;
+      current = result;
+      queries = null;
+      stale = null;
+      const opened = toPayload(result, new Date(), liveFor(result));
+      payload = opened;
+      await startWatching();
+      send("scan", { scannedAt: opened.scannedAt, reason: "opened" } satisfies ScanEvent);
+      void startReading();
+      if (previous) await retire(previous);
+      return opened;
+    });
+    opening = run.catch(() => {});
+    return run;
+  };
+
   async function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string) {
     if (!webDir) {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
@@ -446,7 +552,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         if (!payload) {
           return sendJson(res, 404, { error: "No project is open yet.", code: "no-project" });
         }
-        return sendJson(res, 200, payload);
+        return sendJson(res, 200, withReading(payload));
       }
       if (pathname === "/api/agent" && req.method === "GET") {
         return sendJson(res, 200, await agentStatus());
@@ -484,7 +590,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
           });
         }
         try {
-          return sendJson(res, 200, await open(next));
+          return sendJson(res, 200, withReading(await open(next)));
         } catch (err) {
           return sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
         }
@@ -505,7 +611,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       }
       if (pathname === "/api/rescan" && req.method === "POST") {
         await rescan();
-        return sendJson(res, 200, payload);
+        return sendJson(res, 200, payload && withReading(payload));
       }
       if (pathname === "/api/ask" && req.method === "GET") {
         const q = (url.searchParams.get("q") ?? "").trim();
@@ -648,6 +754,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
     url: `http://${host === "0.0.0.0" ? "localhost" : host}:${port}`,
     close: async () => {
       stopWatching();
+      reading?.abort.abort();
       for (const res of clients) res.end();
       clients.clear();
       await new Promise<void>((resolve) => server.close(() => resolve()));

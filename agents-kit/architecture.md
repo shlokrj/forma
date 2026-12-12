@@ -11,6 +11,7 @@
 | Classification         | `src/classify/classify.ts`                                                      |
 | Doc graph              | `src/graph/docgraph.ts`                                                         |
 | Extraction and merging | `src/model/extract.ts`, `src/model/resolve.ts`, `src/model/folders.ts`          |
+| Reading by a model     | `src/reader/` (prompt, checks, cache), `src/model/reading.ts` (to candidates)   |
 | Code index             | `src/code/` (symbols, routes and config values per language)                    |
 | Verification           | `src/verify/` (stated values, file mentions, work against code)                 |
 | cli and server         | `src/cli.ts`, `src/format.ts`, `src/server/server.ts`                           |
@@ -57,6 +58,7 @@ flowchart LR
 - Uses a mix of deterministic rules (headings, checkboxes, links, front matter) and an LLM for classification, entity resolution and relationships.
 - LLM output is always tied to source anchors. Uncited claims are discarded.
 - **Built:** extraction is rule-based only, with no LLM yet (decision 006). Each doc kind has its own rules: spec sections and their checkboxes or MUST/SHALL bullets, architecture "Components" sections and Mermaid flowcharts, design-system components and token tables, roadmap milestones, dated progress and changelog entries, and ADRs. Merging uses normalized names (stemming, aliases such as auth → authentication) through a token index. Feature folders (`specs/<name>/`, `.kiro/specs/<name>/`) are one feature each (decision 007). Headings that recur across many specs are treated as template structure, not features.
+- **Built, with a model** (decision 019): when the agent's model is connected, `src/reader/` reads each doc rules don't read exactly (not feature folders, logs, changelogs, templates or docs under 30 words) and asks for its features, components, UI, milestones and decisions as JSON, each with a line. `checkReading` keeps only items a line of the doc names. `extractFromReading` turns them into the same candidates the rules make: anchored to the section, list item or sentence on that line, with requirements and tasks from the list items inside them, and `uses` / `partOf` / `affects` as relations, resolved across docs by name after merging (`nameEdges`). For a doc with a reading, the rules' candidates are kept only for events and Mermaid boxes. Readings are cached on disk (`~/.cache/forma/readings`, or `FORMA_CACHE_DIR`) by doc text, model and `PROMPT_VERSION`. `scan()` takes a lookup of cached readings; the server reads the rest in the background after each scan (`startReading`), rebuilds with `remodel()` (no files read again), and sends `reading` events with progress and a `scan` event with reason `read`. `ScanResult.readBy` names the model.
 
 ### 4. Project model
 

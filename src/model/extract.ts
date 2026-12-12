@@ -52,10 +52,28 @@ export interface CandidateEdge {
   confidence: number;
 }
 
+/**
+ * A relation to something named in the docs but not defined in this doc ("uses Postgres"):
+ * resolved by name once every doc is merged, and dropped if nothing has that name.
+ */
+export interface NameEdge {
+  from: string;
+  toName: string;
+  /** Types the named thing may have. */
+  toTypes: EntityType[];
+  type: RelationType;
+  /** The relation points from the named thing to `from` (a feature designed in this UI). */
+  reverse?: boolean;
+  anchor: SourceAnchor;
+  evidence: string;
+  confidence: number;
+}
+
 export interface DocExtraction {
   docPath: string;
   candidates: Candidate[];
   edges: CandidateEdge[];
+  nameEdges?: NameEdge[];
   /** Candidate that stands for the whole doc (an ADR, a one-feature spec). */
   docEntity: string | null;
   tokens: DesignToken[];
@@ -215,7 +233,7 @@ const GENERIC_HEADINGS = new Set(
   ].map((h) => h.toLowerCase()),
 );
 
-const REQUIREMENT_HEADING =
+export const REQUIREMENT_HEADING =
   /^(functional |non-functional )?(requirements?|acceptance criteria|user stories|must[- ]haves?|capabilities|behaviou?rs?|rules)\b/i;
 const MILESTONE_HEADING =
   /^(v\d+(\.\d+)*\b|phase\s*\d+|milestone|stage\s*\d+|sprint\s*\d+|q[1-4]\b|h[12]\b|now\b|next\b(?!\s+steps?\b)|later\b|mvp\b|alpha\b|beta\b|ga\b|launch\b|\d{4}-\d{2}(-\d{2})?\b)/i;
@@ -230,7 +248,7 @@ const VERSION_HEADING = /^\[?v?(\d+\.\d+(\.\d+)?(-[\w.]+)?)\]?/i;
 const DECISION_ENTRY = /^(\d{3,4})[:.\s-]+\s*(.+)$/;
 
 /** Heading text without numbering or a parenthetical, lowercased, for rule matching. */
-const plain = (heading: string) =>
+export const plain = (heading: string) =>
   cleanName(heading)
     .replace(/\s*\([^)]*\)\s*/g, " ")
     .trim()
@@ -247,7 +265,7 @@ const isGeneric = (heading: string) =>
 const WHOLE_PROJECT_TITLE =
   /^(vision|mission|overview|about|introduction|readme|product vision|project vision)$/i;
 
-function flatten(sections: Section[]): Section[] {
+export function flatten(sections: Section[]): Section[] {
   return sections.flatMap((s) => [s, ...flatten(s.children)]);
 }
 

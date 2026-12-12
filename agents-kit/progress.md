@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- A language model reads docs written any way (decision 019). With the model Ask uses, Forma reads each doc the rules don't read exactly and finds its features, components, screens, milestones and decisions, with what uses what. Each one must point at a line that names it, or it is dropped, and checkboxes, progress, log entries and diagrams are still read from the doc itself. The map shows at once from the rules; the top bar says "Reading the docs: 12 of 40" while the model reads in the background, and the map is built again when it is done. Readings are cached by doc text, so only changed docs are read again. A feature shows the model's one-line summary, marked as its words, and the home page says which model read the docs. `FORMA_READ=off` turns it off.
 - Arriving in a project from the first screen has its own timing: the reading screen steps back and blurs away while the logo flies to the bar, and the project fades in a beat later, its parts rising as usual. Before, the two screens crossfaded in 180 ms, faster than the logo's flight.
 - While a project is read, the seconds counter fades in below the text without moving it: on the first screen the text had jumped up when the counter appeared.
 - The hosted open dialog speaks only of GitHub links; the line about running Forma on your own computer to open a folder is gone, as more confusing than helpful there.

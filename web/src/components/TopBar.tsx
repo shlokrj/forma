@@ -23,6 +23,9 @@ interface Props {
   matches: MatchState | null;
   /** "Updated: docs/spec.md changed", shortly after the server scanned again on its own. */
   liveNote: string | null;
+  /** The note is about work still going on (a model reading the docs). */
+  liveWorking?: boolean;
+  liveTitle?: string | undefined;
 }
 
 export function sourceName(scan: ScanPayload): { name: string; detail: string } {
@@ -113,6 +116,8 @@ export function TopBar({
   rescanning,
   matches,
   liveNote,
+  liveWorking = false,
+  liveTitle,
 }: Props) {
   const searchRef = useRef<HTMLInputElement>(null);
   // On a phone the box is too narrow for "Find a task or note"; it says "Search".
@@ -342,7 +347,11 @@ export function TopBar({
           )}
         </form>
       )}
-      <span className="topbar-live is-fresh" role="status">
+      <span
+        className={liveWorking ? "topbar-live is-fresh is-working" : "topbar-live is-fresh"}
+        role="status"
+        title={liveNote ? liveTitle : undefined}
+      >
         {liveNote}
       </span>
       <button

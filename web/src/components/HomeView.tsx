@@ -210,8 +210,16 @@ export function HomeView({ scan, ix, navigate, onOpenProject, onOpened }: Props)
       <footer className="home-foot">
         <span>{detail}</span>
         <Credit />
-        <span className="home-foot-end">
-          Last read {new Date(scan.scannedAt).toLocaleTimeString([], { timeStyle: "short" })}
+        <span
+          className="home-foot-end"
+          title={
+            scan.readBy
+              ? `${scan.readBy.model} read ${scan.readBy.docs} ${scan.readBy.docs === 1 ? "doc" : "docs"} to find features, components and milestones. Forma’s rules read the rest.`
+              : undefined
+          }
+        >
+          {scan.readBy ? `Read by ${scan.readBy.model}, ` : "Last read "}
+          {new Date(scan.scannedAt).toLocaleTimeString([], { timeStyle: "short" })}
         </span>
       </footer>
     </div>

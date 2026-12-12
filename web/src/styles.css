@@ -5627,3 +5627,43 @@ body.is-resizing {
     text-align: left;
   }
 }
+
+/* A model reading the docs (decision 019) */
+
+.topbar-live.is-working::before {
+  background: var(--accent);
+  animation: reading-pulse 1.6s var(--ease) infinite;
+}
+@keyframes reading-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .topbar-live.is-working::before {
+    animation: none;
+  }
+}
+
+.model-summary {
+  margin: 0;
+  color: var(--ink-2);
+  text-wrap: pretty;
+}
+.model-summary-by {
+  margin-left: 4px;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.ws-summary {
+  max-width: 62ch;
+  margin: 4px 0 12px;
+  font-size: 15px;
+  line-height: 22px;
+}
+.details-summary {
+  padding: 0 0 4px;
+  font-size: 14px;
+  line-height: 20px;
+}
