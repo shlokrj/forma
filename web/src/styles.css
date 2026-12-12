@@ -4954,6 +4954,10 @@ code {
   padding: 8px 0;
   animation: view-in 400ms var(--ease) backwards;
 }
+/* The plates lift past the mark's own box, which would cut their tips off. */
+.logo-mark {
+  overflow: visible;
+}
 .open-busy-mark path {
   transform-box: fill-box;
   animation: plate-lift 1100ms var(--ease) infinite alternate;

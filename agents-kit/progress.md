@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- The loading mark's plates are no longer cut off at the top as they lift.
 - Layers reworked: the first and last plates stay put and the others part around the open one, so every layer can always be clicked (the first used to rise under the top bar). Items show only on the open plate, not on the edges of closed ones; names sit beside the plates, and the panel lists everything in the open layer.
 - Ask answers with Forma's own reader when no model can, saying why, instead of stopping at an error.
 - Several models per key, since free limits are counted for each model: up to four Gemini or Groq models are tried in turn before the next key. An overloaded model (503) is tried again, a whole-project read gets four minutes to answer, and the reason every model stopped is shown (live, Gemini failed at once on Chass and Groq's message hid why).
