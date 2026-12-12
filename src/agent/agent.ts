@@ -59,7 +59,7 @@ export async function* runAgent(opts: {
   signal?: AbortSignal;
   /** Another model to answer with when this one is used up for the day or refuses its key. */
   next?: (
-    config: ModelConfig,
+    config: ModelConfig & { model: string },
     err: ModelError,
   ) => Promise<(ModelConfig & { model: string }) | null>;
   /** How a rate limit is waited out; tests make it instant. */
@@ -112,7 +112,7 @@ export async function* runAgent(opts: {
           yield {
             type: "step",
             tool: "switch",
-            label: `${config.label} ${err instanceof ModelError && err.daily ? "is used up for today" : "refused its key"}, asking ${next.label} instead`,
+            label: switchLabel(config, next, err),
           };
           config = next;
           yield { type: "start", provider: config.label, model: config.model };
@@ -165,6 +165,13 @@ export async function* runAgent(opts: {
           : `Couldn't reach ${config.label}: ${err instanceof Error ? err.message : String(err)}`;
     yield { type: "error", message };
   }
+}
+
+/** "gpt-oss-120b is used up for today, asking gemini-3.8-flash instead" */
+function switchLabel(from: { model: string }, to: { model: string }, err: unknown): string {
+  const short = (id: string) => id.split("/").pop()!;
+  const daily = err instanceof ModelError && err.daily;
+  return `${short(from.model)} ${daily ? "is used up for today" : "can't answer right now"}, asking ${short(to.model)} instead`;
 }
 
 /** Some open models write their reasoning in <think> tags before the answer. */

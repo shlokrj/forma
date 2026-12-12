@@ -163,7 +163,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
     events.addEventListener("reading", (e) => {
       const status = JSON.parse((e as MessageEvent<string>).data) as ReadingStatus;
       setReading(status);
-      if (status.state === "failed" && status.error) note(`${status.model} couldn’t read the docs`);
+      if (status.state === "failed" && status.error) note("No model could read the docs");
     });
     events.addEventListener("scan", (e) => {
       const { reason } = JSON.parse((e as MessageEvent<string>).data) as ScanEvent;
@@ -293,7 +293,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         liveTitle={
           reading
             ? reading.state === "failed"
-              ? `${reading.provider} (${reading.model}) couldn’t read the docs: ${reading.error ?? "no answer"}. Forma’s rules read them instead.`
+              ? `No model could read the docs. ${reading.error ?? "None answered."} Forma’s rules read them instead.`
               : reading.state === "done" && reading.error && reading.failed > 0
                 ? `${reading.error} Forma’s rules read the other ${reading.failed} docs. Scan again later to read the rest.`
                 : `${reading.provider} (${reading.model}) reads the docs to find features, components and milestones in any format.`

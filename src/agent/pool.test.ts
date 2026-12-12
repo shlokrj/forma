@@ -28,6 +28,36 @@ describe("createPool", () => {
     expect((await pool.pick("ask")).config?.provider).toBe("groq");
   });
 
+  it("works through the models on one key before the other key", async () => {
+    const offers = async (cfg: { provider: string }) =>
+      (cfg.provider === "gemini"
+        ? ["gemini-3.5-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash-tts"]
+        : ["openai/gpt-oss-120b"]
+      ).map((id) => ({ id }));
+    const pool = createPool({ env, list: offers });
+    const order: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const { config } = await pool.pick("read");
+      order.push(config!.model);
+      pool.spend(config!, new ModelError("used up", 429, 40, true));
+    }
+    expect(order).toEqual([
+      "gemini-3.8-flash",
+      "gemini-3.5-flash",
+      "gemini-3.5-flash-lite",
+      "openai/gpt-oss-120b",
+    ]);
+  });
+
+  it("comes back to an overloaded model in minutes", async () => {
+    let now = 0;
+    const pool = createPool({ env, list, now: () => now });
+    pool.spend((await pool.pick("read")).config!, new ModelError("overloaded", 503));
+    expect((await pool.pick("read")).config?.provider).toBe("groq");
+    now = 301_000;
+    expect((await pool.pick("read")).config?.provider).toBe("gemini");
+  });
+
   it("uses the other model when one can't be reached, and says why when none can", async () => {
     const down = async (cfg: { provider: string }) => {
       if (cfg.provider === "groq") throw new Error("Groq refused the key.");

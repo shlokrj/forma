@@ -147,56 +147,69 @@ export async function listModels(cfg: ModelConfig, timeoutMs = 8000): Promise<Mo
   }));
 }
 
+/** Models tried on one key, best first. */
+const MAX_MODELS = 4;
+
 /**
- * The model to use from what a provider offers. Model names change often on free tiers, so they
- * are chosen by shape rather than written down: a general chat model that can call tools, the
- * largest or newest first.
+ * The models to use from what a provider offers, best first. Free limits are counted for each
+ * model, so when one is used up the next still answers on the same key. Model names change often
+ * on free tiers, so they are chosen by shape rather than written down: general chat models that
+ * can call tools, the largest or newest first.
  */
-export function pickModel(provider: ProviderId, models: ModelEntry[]): string | null {
+export function pickModels(provider: ProviderId, models: ModelEntry[]): string[] {
   const NOT_CHAT =
     /embed|whisper|tts|audio|speech|image|vision-only|guard|moderation|transcri|live|veo|imagen|aqa|learnlm|gemma|compound|-native-/i;
   const chat = models.filter((m) => !NOT_CHAT.test(m.id));
-  const byVersion = (a: string, b: string) => version(b) - version(a);
+  const ids = chat.map((m) => m.id);
+  const newest = (re: RegExp) =>
+    ids.filter((id) => re.test(id)).sort((a, b) => version(b) - version(a));
+  const byShape = (shapes: RegExp[]) =>
+    shapes.flatMap((re) => ids.filter((id) => re.test(id)).slice(0, 1));
+  const first = (list: string[]) => [...new Set(list)].slice(0, MAX_MODELS);
   switch (provider) {
     case "gemini": {
-      const flash = chat.filter((m) => /^gemini-[\d.]+-flash$/.test(m.id));
-      const any = chat.filter(
-        (m) => /^gemini-.*flash/.test(m.id) && !/lite|preview|exp/.test(m.id),
-      );
-      const pool = flash.length
-        ? flash
-        : any.length
-          ? any
-          : chat.filter((m) => /^gemini/.test(m.id));
-      return pool.map((m) => m.id).sort(byVersion)[0] ?? null;
+      const found = first([
+        ...newest(/^gemini-[\d.]+-flash$/).slice(0, 2),
+        ...newest(/^gemini-[\d.]+-flash-lite$/).slice(0, 2),
+      ]);
+      if (found.length) return found;
+      const flash = newest(/^gemini-.*flash/).filter((id) => !/preview|exp/.test(id));
+      return first(flash.length ? flash : newest(/^gemini/)).slice(0, 2);
     }
     case "groq": {
-      for (const re of [
+      const found = byShape([
         /gpt-oss-120b/,
         /llama-3\.3-70b/,
         /llama-4-maverick/,
         /qwen/,
         /70b/,
-        /gpt-oss/,
-      ]) {
-        const hit = chat.find((m) => re.test(m.id));
-        if (hit) return hit.id;
-      }
-      return chat[0]?.id ?? null;
+        /gpt-oss-20b/,
+      ]);
+      return found.length ? first(found) : ids.slice(0, 1);
     }
-    case "openrouter": {
-      const free = chat.filter((m) => m.id.endsWith(":free") && m.tools !== false);
-      return free.sort((a, b) => (b.context ?? 0) - (a.context ?? 0))[0]?.id ?? null;
-    }
+    case "openrouter":
+      return first(
+        chat
+          .filter((m) => m.id.endsWith(":free") && m.tools !== false)
+          .sort((a, b) => (b.context ?? 0) - (a.context ?? 0))
+          .map((m) => m.id),
+      );
     default: {
-      for (const re of [/qwen3|qwen2\.5/, /gpt-oss/, /llama3\.[1-9]|llama4/, /mistral|granite/]) {
-        const hit = chat.find((m) => re.test(m.id));
-        if (hit) return hit.id;
-      }
-      return chat[0]?.id ?? null;
+      // Nothing runs out on your own computer: one model is enough.
+      const found = byShape([
+        /qwen3|qwen2\.5/,
+        /gpt-oss/,
+        /llama3\.[1-9]|llama4/,
+        /mistral|granite/,
+      ]);
+      return (found.length ? found : ids).slice(0, 1);
     }
   }
 }
+
+/** The best of `pickModels`. */
+export const pickModel = (provider: ProviderId, models: ModelEntry[]): string | null =>
+  pickModels(provider, models)[0] ?? null;
 
 /** "gemini-3.5-flash" → 3.5, for sorting newest first. */
 function version(id: string): number {
@@ -300,6 +313,8 @@ export interface ChatOptions {
   /** Ask for a JSON object as the answer (the provider's JSON mode). */
   json?: boolean;
   temperature?: number;
+  /** How long the answer may take. Default 90 s. */
+  timeoutMs?: number;
 }
 
 /** One chat completion. Without tools, the model has to answer in words. */
@@ -310,6 +325,7 @@ export async function chat(
   signal?: AbortSignal,
   opts: ChatOptions = {},
 ): Promise<ChatReply> {
+  const limit = AbortSignal.timeout(opts.timeoutMs ?? 90_000);
   const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
     method: "POST",
     headers: headers(cfg),
@@ -320,9 +336,7 @@ export async function chat(
       ...(opts.json ? { response_format: { type: "json_object" } } : {}),
       temperature: opts.temperature ?? 0.2,
     }),
-    signal: signal
-      ? AbortSignal.any([signal, AbortSignal.timeout(90_000)])
-      : AbortSignal.timeout(90_000),
+    signal: signal ? AbortSignal.any([signal, limit]) : limit,
   });
   if (!res.ok) throw await modelError(cfg, res);
   const body = (await res.json()) as {

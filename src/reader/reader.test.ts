@@ -176,6 +176,29 @@ describe("reader", () => {
     expect(last.failed).toBe(12);
   });
 
+  it("tries an overloaded model again, then hands over", async () => {
+    let calls = 0;
+    const stops: unknown[] = [];
+    const reader = (busyFor: number) =>
+      createReader({
+        config,
+        persist: false,
+        concurrency: 1,
+        wait: async () => {},
+        onStop: (err) => stops.push(err),
+        chat: async () => {
+          if (++calls <= busyFor) throw new ModelError("overloaded", 503);
+          return { content: answer, toolCalls: [] };
+        },
+      });
+    expect((await reader(2).readAll([product], () => {})).size).toBe(1);
+    expect(stops).toHaveLength(0);
+    calls = 0;
+    await reader(99).readAll([product], () => {});
+    expect(calls).toBe(3);
+    expect(stops).toHaveLength(1);
+  });
+
   it("leaves docs rules read exactly, and short ones, to the rules", () => {
     expect(worthReading(product)).toBe(true);
     expect(worthReading(doc("specs/001-login/spec.md", product.content!))).toBe(false);

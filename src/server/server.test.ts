@@ -397,4 +397,40 @@ describe("reading when a model is used up part way", () => {
       await app.close();
     }
   });
+
+  it("says why every model stopped, not only the last", async () => {
+    const app = await serve({
+      input: medium,
+      webDir: null,
+      port: 0,
+      watch: false,
+      readerCache: false,
+      agent: {
+        env: { GROQ_API_KEY: "q", GEMINI_API_KEY: "g" },
+        probeLocal: false,
+        list: async (cfg) => [
+          { id: cfg.provider === "gemini" ? "gemini-3.8-flash" : "openai/gpt-oss-120b" },
+        ],
+        chat: async (cfg) => {
+          throw cfg.provider === "gemini"
+            ? new ModelError("Not found.", 404)
+            : new ModelError("Used up.", 429, undefined, true);
+        },
+      },
+    });
+    try {
+      let body: ScanPayload | null = null;
+      for (let i = 0; i < 50; i++) {
+        body = (await (await fetch(`${app.url}/api/scan`)).json()) as ScanPayload;
+        if (body.reading && body.reading.state !== "reading") break;
+        await new Promise((r) => setTimeout(r, 40));
+      }
+      expect(body!.reading).toMatchObject({
+        state: "failed",
+        error: "gemini-3.8-flash: Not found. openai/gpt-oss-120b: Used up.",
+      });
+    } finally {
+      await app.close();
+    }
+  });
 });

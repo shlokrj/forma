@@ -16,7 +16,7 @@ import {
   type ModelConfig,
   type ToolSpec,
 } from "../agent/provider.js";
-import { lastsLong } from "../agent/pool.js";
+import { isDown, lastsLong } from "../agent/pool.js";
 import type { Classification } from "../classify/classify.js";
 import { featureFolder, isTemplate } from "../model/folders.js";
 import type { ParsedDoc } from "../parse/types.js";
@@ -71,6 +71,9 @@ export function budgetFor(provider: ModelConfig["provider"]): {
       return { batch: 48_000, doc: 24_000, docs: 8 };
   }
 }
+
+/** A whole project in one request takes a while to answer. */
+const READ_TIMEOUT = 240_000;
 
 /** Docs one project reads at most; the rest keep the rules' reading. */
 export const MAX_DOCS = 150;
@@ -221,7 +224,11 @@ export function createReader(opts: {
       try {
         // Questions come first: wait while one is being answered.
         await opts.gate?.();
-        const reply = await chat(config, messages, null, signal, { json, temperature: 0 });
+        const reply = await chat(config, messages, null, signal, {
+          json,
+          temperature: 0,
+          timeoutMs: READ_TIMEOUT,
+        });
         const answers = answersByPath(
           parseJson(reply.content ?? ""),
           batch.map((d) => d.path),
@@ -235,6 +242,11 @@ export function createReader(opts: {
         if (signal?.aborted) throw err;
         if (err instanceof ModelError && err.status === 429 && !err.daily && attempt < 3) {
           await wait(Math.min(err.retryAfter ?? 15 * (attempt + 1), 65), signal);
+          continue;
+        }
+        // Overloaded, which free models often are for a moment.
+        if (err instanceof ModelError && isDown(err.status) && attempt < 2) {
+          await wait(err.retryAfter ?? 5 * (attempt + 1), signal);
           continue;
         }
         // Some models refuse JSON mode; ask again without it.

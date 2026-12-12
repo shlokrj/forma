@@ -6,7 +6,7 @@
 import {
   listModels,
   ModelError,
-  pickModel,
+  pickModels,
   resolveConfigs,
   type ConfigSource,
   type ModelConfig,
@@ -21,7 +21,7 @@ const ORDER: Record<ModelUse, string[]> = {
   read: ["custom", "gemini", "openrouter", "groq", "ollama"],
 };
 
-const HOUR = 3_600_000;
+const MINUTE = 60_000;
 
 export interface ModelPool {
   /** The model to use now. When all are used up, the first one, so its own message is shown. */
@@ -31,7 +31,7 @@ export interface ModelPool {
   /** Every model that can be reached, for readings any of them made before. */
   all(): Promise<ReadyModel[]>;
   /** This one refused for longer than a minute: pass over it for a while. */
-  spend(config: ModelConfig, err?: unknown): void;
+  spend(config: ReadyModel, err?: unknown): void;
 }
 
 export function createPool(opts: {
@@ -44,7 +44,7 @@ export function createPool(opts: {
   const list = opts.list ?? listModels;
   const now = opts.now ?? Date.now;
   let found: ReturnType<typeof resolveConfigs> | null = null;
-  const ready = new Map<string, Promise<ReadyModel>>();
+  const ready = new Map<string, Promise<ReadyModel[]>>();
   const spentUntil = new Map<string, number>();
 
   const configs = () =>
@@ -53,14 +53,14 @@ export function createPool(opts: {
       ...(opts.probeLocal === undefined ? {} : { probeLocal: opts.probeLocal }),
     }));
 
-  const withModel = (cfg: ModelConfig): Promise<ReadyModel> => {
+  /** The models to use on one key, best first. */
+  const modelsOf = (cfg: ModelConfig): Promise<ReadyModel[]> => {
     const hit = ready.get(cfg.provider);
     if (hit) return hit;
     const made = (async () => {
-      if (cfg.model) return { ...cfg, model: cfg.model };
-      const model = pickModel(cfg.provider, await list(cfg));
-      if (!model) throw new Error(`${cfg.label} offers no model that can answer questions.`);
-      return { ...cfg, model };
+      const ids = cfg.model ? [cfg.model] : pickModels(cfg.provider, await list(cfg));
+      if (!ids.length) throw new Error(`${cfg.label} offers no model that can answer questions.`);
+      return ids.map((model) => ({ ...cfg, model }));
     })();
     ready.set(cfg.provider, made);
     // Asked again next time: the provider may be back, or the key fixed.
@@ -68,39 +68,61 @@ export function createPool(opts: {
     return made;
   };
 
+  const isSpent = (m: ReadyModel) => (spentUntil.get(modelKey(m)) ?? 0) > now();
+
   return {
     async pick(use) {
       const order = ORDER[use];
       const sorted = [...(await configs())].sort(
         (a, b) => order.indexOf(a.config.provider) - order.indexOf(b.config.provider),
       );
-      const fresh = sorted.filter((c) => (spentUntil.get(c.config.provider) ?? 0) <= now());
+      let fallback: { config: ReadyModel; source: ConfigSource } | null = null;
       let error: string | undefined;
       let source: ConfigSource | undefined;
-      for (const c of [...fresh, ...sorted.filter((c) => !fresh.includes(c))]) {
+      for (const c of sorted) {
         try {
-          return { config: await withModel(c.config), source: c.source };
+          const models = await modelsOf(c.config);
+          const config = models.find((m) => !isSpent(m));
+          if (config) return { config, source: c.source };
+          fallback ??= { config: models[0]!, source: c.source };
         } catch (err) {
           error ??= err instanceof Error ? err.message : String(err);
           source ??= c.source;
         }
       }
+      if (fallback) return fallback;
       return { config: null, ...(source ? { source } : {}), ...(error ? { error } : {}) };
     },
     async all() {
-      const tried = await Promise.allSettled((await configs()).map((c) => withModel(c.config)));
-      return tried.flatMap((t) => (t.status === "fulfilled" ? [t.value] : []));
+      const tried = await Promise.allSettled((await configs()).map((c) => modelsOf(c.config)));
+      return tried.flatMap((t) => (t.status === "fulfilled" ? t.value : []));
     },
     spend(config, err) {
+      const status = err instanceof ModelError ? err.status : undefined;
       // Groq's day is a rolling one and it says when there is room again; others reset once a day,
-      // so they are tried again every hour.
+      // so they are tried again every hour. An overloaded model is back in minutes.
       const after = err instanceof ModelError && config.provider === "groq" ? err.retryAfter : 0;
-      spentUntil.set(config.provider, now() + (after ? Math.max(after * 1000, 300_000) : HOUR));
+      const ms = after
+        ? Math.max(after * 1000, 5 * MINUTE)
+        : isDown(status)
+          ? 5 * MINUTE
+          : 60 * MINUTE;
+      spentUntil.set(modelKey(config), now() + ms);
     },
   };
 }
 
-/** Whether a failure will go on for hours or until a key is fixed, so another model should try. */
+/** Tells one model from another, whichever key it is on. */
+export const modelKey = (m: ReadyModel) => `${m.provider}|${m.baseUrl}|${m.model}`;
+
+/** The provider's own trouble, such as "this model is overloaded": worth another try shortly. */
+export const isDown = (status?: number) => status !== undefined && status >= 500;
+
+/**
+ * Whether a failure will go on for a while, so another model should try: a day's limit, a refused
+ * key, a model this key can't use (providers list ones they have retired), or one that is down.
+ */
 export function lastsLong(err: unknown): err is ModelError {
-  return err instanceof ModelError && (err.daily || err.status === 401 || err.status === 403);
+  if (!(err instanceof ModelError)) return false;
+  return Boolean(err.daily) || [401, 403, 404].includes(err.status ?? 0) || isDown(err.status);
 }

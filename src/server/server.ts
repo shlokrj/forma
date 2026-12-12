@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runAgent, type ChatFn, type Turn } from "../agent/agent.js";
 import { localAnswer } from "../agent/local.js";
-import { createPool, type ReadyModel } from "../agent/pool.js";
+import { createPool, modelKey, type ReadyModel } from "../agent/pool.js";
 import type { ConfigSource, listModels } from "../agent/provider.js";
 import { ask, contextOf, suggest, type AskResult, type QueryContext } from "../query/index.js";
 import { remodel, scan, type ScanOptions, type ScanResult, type ScannedDoc } from "../scan.js";
@@ -283,7 +283,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
     /^(0|off|false|no)$/i.test((agentOpts.env ?? process.env).FORMA_READ ?? "");
   const readers = new Map<string, Reader>();
   const readerFor = (config: ReadyModel): Reader => {
-    const key = `${config.provider}|${config.baseUrl}|${config.model}`;
+    const key = modelKey(config);
     let r = readers.get(key);
     if (!r) {
       r = createReader({
@@ -408,12 +408,15 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       };
       // A model that is used up part way hands the docs left to the next one.
       const tried = new Set<Reader>();
+      /** Why each model stopped: all of them are said, not only the last one's. */
+      const whys = new Map<string, string[]>();
       let readings: Map<string, DocReading>;
       for (;;) {
         tried.add(r);
         readings = await r.readAll(base.docs, progress, job.abort.signal, have);
         if (job.abort.signal.aborted) return;
         if (!status.failed) break;
+        if (status.error) whys.set(status.error, [...(whys.get(status.error) ?? []), status.model]);
         const next = await getReader();
         if (!next || tried.has(next)) break;
         for (const [path, reading] of readings) have.set(path, reading);
@@ -422,6 +425,8 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         status.model = r.config.model;
       }
       if (job.abort.signal.aborted) return;
+      if (status.failed && whys.size)
+        status.error = [...whys].map(([why, models]) => `${models.join(", ")}: ${why}`).join(" ");
       status.state = status.read === 0 && status.failed > 0 ? "failed" : "done";
       if (readings.size !== applied || applied !== usedByScan) apply(readings);
       send("reading", status);
@@ -667,7 +672,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         const stop = new AbortController();
         res.on("close", () => stop.abort());
         const tools = { scan: current!, cx: queryContext() };
-        const asked = new Set(model.config ? [model.config.provider] : []);
+        const asked = new Set(model.config ? [modelKey(model.config)] : []);
         const events = model.config
           ? runAgent({
               question,
@@ -679,8 +684,8 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
               next: async (config, err) => {
                 pool.spend(config, err);
                 const { config: other } = await pool.pick("ask");
-                if (!other || asked.has(other.provider)) return null;
-                asked.add(other.provider);
+                if (!other || asked.has(modelKey(other))) return null;
+                asked.add(modelKey(other));
                 return other;
               },
             })

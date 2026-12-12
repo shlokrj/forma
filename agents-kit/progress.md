@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- Several models per key, since free limits are counted for each model: up to four Gemini or Groq models are tried in turn before the next key. An overloaded model (503) is tried again, a whole-project read gets four minutes to answer, and the reason every model stopped is shown (live, Gemini failed at once on Chass and Groq's message hid why).
 - Layers: every plate shows items again, two and a count on its front edge, what the picked layer reaches first; the panel keeps one height so its list stays put; a picked layer stays picked while more docs are read. Opening a project: the box holds room for the time from the start.
 - Every connected model is used: docs are read with Gemini first, questions answered with Groq first, and each takes over when the other is used up for the day. A batch cut short keeps what it had read. The bar says when only part of the docs were read (live, Chass had stopped at 1 of 28 with no word).
 - Layers entrance: plates fall into place from the bottom one up, their names and tiles coming up as they land; picking a layer mid-fall carries on from where the plates are.
