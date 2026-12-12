@@ -304,11 +304,18 @@ describe("reading the docs with a model", () => {
         // Names each doc's title a feature, at the line it is on.
         chat: async (_cfg, messages) => {
           const text = messages.at(-1)!.content ?? "";
-          asked.push(text.match(/^Path: (.+)$/m)![1]!);
-          const title = text.match(/^(\d+)\| # (.+)$/m);
+          const docs = text.split(/^=== Path: /m).slice(1);
           return {
             content: JSON.stringify({
-              items: title ? [{ type: "feature", name: title[2], line: Number(title[1]) }] : [],
+              docs: docs.map((block) => {
+                const path = block.split("\n")[0]!;
+                asked.push(path);
+                const title = block.match(/^(\d+)\| # (.+)$/m);
+                return {
+                  path,
+                  items: title ? [{ type: "feature", name: title[2], line: Number(title[1]) }] : [],
+                };
+              }),
             }),
             toolCalls: [],
           };

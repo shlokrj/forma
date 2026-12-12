@@ -95,7 +95,85 @@ describe("reader", () => {
     );
     expect(out.size).toBe(0);
     expect(calls).toBe(1);
-    expect(last).toMatchObject({ read: 0, failed: 1, error: "Groq refused the key." });
+    // Both docs went in one request.
+    expect(last).toMatchObject({ read: 0, failed: 2, error: "Groq refused the key." });
+  });
+
+  const many = (n: number) =>
+    Array.from({ length: n }, (_, i) =>
+      doc(`docs/part-${i}.md`, product.content!.replace("Product", `Part ${i}`)),
+    );
+  /** Answers for every doc in the request, naming its "## Field map" heading. */
+  const echo = (messages: { content: string | null }[]) => {
+    const paths = [...(messages.at(-1)!.content ?? "").matchAll(/^=== Path: (.+)$/gm)].map(
+      (m) => m[1]!,
+    );
+    return JSON.stringify({
+      docs: paths.map((path) => ({
+        path,
+        items: [{ type: "feature", name: "Field map", line: 5 }],
+      })),
+    });
+  };
+
+  it("sends a whole project in one request when the provider allows it", async () => {
+    const sizes: number[] = [];
+    const chat: ReaderChat = async (_c, messages) => {
+      sizes.push((messages.at(-1)!.content ?? "").split("=== Path:").length - 1);
+      return { content: echo(messages), toolCalls: [] };
+    };
+    const gemini = { ...config, provider: "gemini" as const };
+    const out = await createReader({ config: gemini, chat, persist: false }).readAll(
+      many(12),
+      () => {},
+    );
+    expect(out.size).toBe(12);
+    expect(sizes).toEqual([12]);
+    // A provider that counts tokens tightly gets smaller requests.
+    sizes.length = 0;
+    await createReader({ config, chat, persist: false, concurrency: 1 }).readAll(
+      many(12),
+      () => {},
+    );
+    expect(sizes).toEqual([6, 6]);
+  });
+
+  it("reads a cut-off answer again in halves", async () => {
+    const sizes: number[] = [];
+    const chat: ReaderChat = async (_c, messages) => {
+      const n = (messages.at(-1)!.content ?? "").split("=== Path:").length - 1;
+      sizes.push(n);
+      // Too many docs for the answer to fit: it stops mid-JSON.
+      return { content: n > 2 ? echo(messages).slice(0, 80) : echo(messages), toolCalls: [] };
+    };
+    const out = await createReader({
+      config,
+      chat,
+      persist: false,
+      budget: { batch: 1e6, doc: 24_000, docs: 4 },
+    }).readAll(many(4), () => {});
+    expect(out.size).toBe(4);
+    expect(sizes).toEqual([4, 2, 2]);
+  });
+
+  it("stops at once when the day's free requests are used up", async () => {
+    let calls = 0;
+    const waits: number[] = [];
+    const chat: ReaderChat = async () => {
+      calls++;
+      throw new ModelError("used up for today", 429, 30, true);
+    };
+    let last: { failed: number } = { failed: 0 };
+    await createReader({
+      config,
+      chat,
+      persist: false,
+      concurrency: 1,
+      wait: async (s) => void waits.push(s),
+    }).readAll(many(12), (p) => (last = p));
+    expect(calls).toBe(1);
+    expect(waits).toEqual([]);
+    expect(last.failed).toBe(12);
   });
 
   it("leaves docs rules read exactly, and short ones, to the rules", () => {

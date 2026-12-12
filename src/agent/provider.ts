@@ -194,6 +194,8 @@ export class ModelError extends Error {
     readonly status?: number,
     /** Seconds the provider asks to wait before trying again (a rate limit). */
     readonly retryAfter?: number,
+    /** The limit hit is for the day: waiting a minute won't help. */
+    readonly daily?: boolean,
   ) {
     super(message);
   }
@@ -215,11 +217,25 @@ async function modelError(cfg: ModelConfig, res: Response): Promise<ModelError> 
     return new ModelError(`${cfg.label} refused the key. Check it, or make a new one.`, res.status);
   }
   if (res.status === 429) {
-    const after = Number(res.headers.get("retry-after"));
+    // Gemini says how long in its body ("Please retry in 41.2s", "retryDelay": "41s").
+    const said =
+      Number(res.headers.get("retry-after")) ||
+      Number(text.match(/retry in ([\d.]+)\s*s/i)?.[1]) ||
+      Number(text.match(/"retryDelay"\s*:\s*"([\d.]+)s"/)?.[1]);
+    const after = Number.isFinite(said) && said > 0 ? Math.ceil(said) : undefined;
+    // A daily quota: "PerDay" in Gemini's quota id, "per day" or "RPD" elsewhere.
+    if (/per ?day|perday|daily|\brpd\b|requests per day/i.test(text)) {
+      return new ModelError(
+        `${cfg.label}'s free requests for today are used up. They come back tomorrow; adding billing or another provider's key lifts the limit.`,
+        429,
+        after,
+        true,
+      );
+    }
     return new ModelError(
       `${cfg.label}'s free limit is used up for now. Try again in a minute, or switch provider.`,
       429,
-      Number.isFinite(after) && after > 0 ? after : undefined,
+      after,
     );
   }
   return new ModelError(

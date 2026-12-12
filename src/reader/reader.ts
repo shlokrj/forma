@@ -19,7 +19,14 @@ import {
 import type { Classification } from "../classify/classify.js";
 import { featureFolder, isTemplate } from "../model/folders.js";
 import type { ParsedDoc } from "../parse/types.js";
-import { checkReading, parseJson, PROMPT_VERSION, SYSTEM, userMessage } from "./prompt.js";
+import {
+  answersByPath,
+  checkReading,
+  docBlock,
+  parseJson,
+  PROMPT_VERSION,
+  SYSTEM,
+} from "./prompt.js";
 import type { DocReading } from "./types.js";
 
 export type ReaderChat = (
@@ -33,6 +40,34 @@ export type ReaderChat = (
 export interface ReadableDoc extends ParsedDoc {
   classification: Classification;
   content?: string;
+}
+
+/**
+ * How much to send in one request, by provider. Free tiers count requests far more tightly than
+ * tokens (Gemini allows a few a minute and a few dozen a day, but 250,000 tokens a minute), so
+ * docs go together: a whole project in one or two requests. Groq counts tokens tightly, and a
+ * small local model reads best a little at a time.
+ */
+export function budgetFor(provider: ModelConfig["provider"]): {
+  /** Characters of docs in one request. */
+  batch: number;
+  /** Characters of one doc before it is shown as an outline. */
+  doc: number;
+  /** Docs in one request. */
+  docs: number;
+} {
+  switch (provider) {
+    case "gemini":
+      return { batch: 240_000, doc: 60_000, docs: 40 };
+    case "openrouter":
+      return { batch: 60_000, doc: 24_000, docs: 10 };
+    case "groq":
+      return { batch: 20_000, doc: 20_000, docs: 6 };
+    case "ollama":
+      return { batch: 16_000, doc: 16_000, docs: 3 };
+    default:
+      return { batch: 48_000, doc: 24_000, docs: 8 };
+  }
 }
 
 /** Docs one project reads at most; the rest keep the rules' reading. */
@@ -100,6 +135,8 @@ export function createReader(opts: {
   concurrency?: number;
   /** Store readings on disk. Default true. */
   persist?: boolean;
+  /** How much goes in one request; by provider unless given. */
+  budget?: ReturnType<typeof budgetFor>;
   /** For tests: how long a rate limit waits, in ms, given the seconds asked for. */
   wait?: (seconds: number, signal?: AbortSignal) => Promise<void>;
 }): Reader {
@@ -107,7 +144,8 @@ export function createReader(opts: {
   const chat = opts.chat ?? defaultChat;
   const dir = cacheDir(opts.env ?? process.env);
   const persist = opts.persist ?? true;
-  const concurrency = opts.concurrency ?? (config.provider === "ollama" ? 1 : 3);
+  const concurrency =
+    opts.concurrency ?? (config.provider === "ollama" ? 1 : config.provider === "gemini" ? 2 : 3);
   const wait = opts.wait ?? sleep;
   const memory = new Map<string, DocReading>();
   let dirReady: Promise<unknown> | null = null;
@@ -146,22 +184,42 @@ export function createReader(opts: {
     await writeFile(path.join(dir, `${key}.json`), JSON.stringify(reading)).catch(() => {});
   };
 
-  /** One doc, with up to three tries for rate limits and one without JSON mode. */
-  const readOne = async (doc: ReadableDoc, signal?: AbortSignal): Promise<DocReading> => {
+  const budget = opts.budget ?? budgetFor(config.provider);
+
+  /**
+   * One request for a batch of docs, with up to three tries for a rate limit and one without
+   * JSON mode. A batch whose answer can't be read (cut off, not JSON) is read again in halves.
+   * Returns each doc's reading; docs the answer left out are missing from it.
+   */
+  const readBatch = async (
+    batch: ReadableDoc[],
+    signal?: AbortSignal,
+  ): Promise<Map<string, DocReading>> => {
     const messages: ChatMessage[] = [
       { role: "system", content: SYSTEM },
-      { role: "user", content: userMessage(doc, doc.content!) },
+      {
+        role: "user",
+        content: batch.map((d) => docBlock(d, d.content!, budget.doc)).join("\n\n"),
+      },
     ];
     let json = true;
     for (let attempt = 0; ; attempt++) {
       try {
         const reply = await chat(config, messages, null, signal, { json, temperature: 0 });
-        const checked = checkReading(parseJson(reply.content ?? ""), doc, doc.content!);
-        return { ...checked, model: config.model };
+        const answers = answersByPath(
+          parseJson(reply.content ?? ""),
+          batch.map((d) => d.path),
+        );
+        const out = new Map<string, DocReading>();
+        for (const doc of batch) {
+          const a = answers.get(doc.path);
+          if (a) out.set(doc.path, { ...checkReading(a, doc, doc.content!), model: config.model });
+        }
+        return out;
       } catch (err) {
         if (signal?.aborted) throw err;
-        if (err instanceof ModelError && err.status === 429 && attempt < 3) {
-          await wait(Math.min(err.retryAfter ?? 10 * (attempt + 1), 60), signal);
+        if (err instanceof ModelError && err.status === 429 && !err.daily && attempt < 3) {
+          await wait(Math.min(err.retryAfter ?? 15 * (attempt + 1), 65), signal);
           continue;
         }
         // Some models refuse JSON mode; ask again without it.
@@ -169,11 +227,38 @@ export function createReader(opts: {
           json = false;
           continue;
         }
-        // An answer that wasn't JSON: one more try.
-        if (!(err instanceof ModelError) && attempt < 1) continue;
+        if (!(err instanceof ModelError)) {
+          // An answer that wasn't JSON, or was cut off: halves are shorter to answer.
+          if (batch.length > 1) {
+            const mid = Math.ceil(batch.length / 2);
+            const first = await readBatch(batch.slice(0, mid), signal);
+            const second = await readBatch(batch.slice(mid), signal);
+            return new Map([...first, ...second]);
+          }
+          if (attempt < 1) continue;
+        }
         throw err;
       }
     }
+  };
+
+  /** Docs grouped into requests, in reading order, within the provider's budget. */
+  const batchesOf = (docs: ReadableDoc[]): ReadableDoc[][] => {
+    const batches: ReadableDoc[][] = [];
+    let current: ReadableDoc[] = [];
+    let size = 0;
+    for (const doc of docs) {
+      const n = Math.min(doc.content!.length, budget.doc) + 200;
+      if (current.length && (size + n > budget.batch || current.length >= budget.docs)) {
+        batches.push(current);
+        current = [];
+        size = 0;
+      }
+      current.push(doc);
+      size += n;
+    }
+    if (current.length) batches.push(current);
+    return batches;
   };
 
   const readAll: Reader["readAll"] = async (docs, progress, signal) => {
@@ -191,29 +276,40 @@ export function createReader(opts: {
       if (hit) out.set(doc.path, hit);
       else todo.push(doc);
     }
-    let read = out.size;
+    const fromCache = out.size;
+    let read = fromCache;
     let failed = 0;
     let lastError: string | undefined;
     const total = worth.length;
     progress({ read, total, failed, readings: out });
 
+    const batches = batchesOf(todo);
     let next = 0;
     let stop = false;
     const worker = async () => {
-      while (!stop && !signal?.aborted && next < todo.length) {
-        const doc = todo[next++]!;
+      while (!stop && !signal?.aborted && next < batches.length) {
+        const batch = batches[next++]!;
         try {
-          const reading = await readOne(doc, signal);
-          await store(doc, reading);
-          out.set(doc.path, reading);
-          read++;
+          const got = await readBatch(batch, signal);
+          for (const doc of batch) {
+            const reading = got.get(doc.path);
+            if (!reading) {
+              failed++;
+              continue;
+            }
+            await store(doc, reading);
+            out.set(doc.path, reading);
+            read++;
+          }
         } catch (err) {
           if (signal?.aborted) return;
-          failed++;
+          failed += batch.length;
           lastError = err instanceof Error ? err.message : String(err);
-          // A refused key or a provider that is down fails every doc the same way.
-          if (err instanceof ModelError && (err.status === 401 || err.status === 403)) stop = true;
-          if (failed >= 5 && read === 0) stop = true;
+          // A refused key, a day's quota gone or a provider that is down fails every request
+          // the same way: stop rather than spend what is left.
+          if (err instanceof ModelError && (err.status === 401 || err.status === 403 || err.daily))
+            stop = true;
+          if (failed >= 5 && read === fromCache) stop = true;
         }
         progress({
           read,
@@ -224,7 +320,17 @@ export function createReader(opts: {
         });
       }
     };
-    await Promise.all(Array.from({ length: Math.min(concurrency, todo.length) }, worker));
+    await Promise.all(Array.from({ length: Math.min(concurrency, batches.length) }, worker));
+    // Docs never sent (stopped early) count as not read.
+    const unsent = batches.slice(next).reduce((n, b) => n + b.length, 0);
+    if (unsent && stop)
+      progress({
+        read,
+        total,
+        failed: failed + unsent,
+        readings: out,
+        ...(lastError ? { error: lastError } : {}),
+      });
     return out;
   };
 
