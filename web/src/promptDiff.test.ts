@@ -18,6 +18,15 @@ describe("promptChange", () => {
     expect(fresh.size).toBeGreaterThan(5);
   });
 
+  it("points at the first line when only the name changed", () => {
+    const next = buildPrompt({
+      idea,
+      form: { ...form, name: "Fairshare" },
+      picked: ["docs/spec.md", "AGENTS.md"],
+    });
+    expect(promptChange(one, next)).toEqual({ at: 0, fresh: new Set([0]) });
+  });
+
   it("points at an answer", () => {
     const next = make(
       ["docs/spec.md", "AGENTS.md"],

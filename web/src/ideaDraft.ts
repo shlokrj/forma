@@ -1,3 +1,4 @@
+import { applyEdits, NO_EDITS, type IdeaEdits } from "../../src/idea/edits";
 import type { IdeaAnswer, IdeaForm } from "./api";
 
 /** An idea as it is being worked on. Kept in this browser only, so a reload loses nothing. */
@@ -8,6 +9,8 @@ export interface IdeaDraft {
   answers: IdeaAnswer[];
   /** Files added or taken off by hand; the rest follow what Forma suggests. */
   choices: Record<string, boolean>;
+  /** The name, features and parts changed by hand, laid over the form. */
+  edits: IdeaEdits;
   /** The text and answers the form was made from, to know when it is out of date. */
   shapedFrom: string;
 }
@@ -18,6 +21,7 @@ export const newDraft = (text = ""): IdeaDraft => ({
   form: null,
   answers: [],
   choices: {},
+  edits: NO_EDITS,
   shapedFrom: "",
 });
 
@@ -37,7 +41,19 @@ export function readDraft(raw: unknown): IdeaDraft | null {
     form,
     answers: Array.isArray(d.answers) ? d.answers : [],
     choices: d.choices && typeof d.choices === "object" ? d.choices : {},
+    edits: readEdits(d.edits),
     shapedFrom: typeof d.shapedFrom === "string" ? d.shapedFrom : "",
+  };
+}
+
+/** Edits as stored; an idea from before there were any has none. */
+function readEdits(raw: unknown): IdeaEdits {
+  const e = raw as Partial<IdeaEdits> | null | undefined;
+  const items = (x: unknown) => (x && typeof x === "object" ? x : {});
+  return {
+    ...(typeof e?.name === "string" ? { name: e.name } : {}),
+    features: items(e?.features) as IdeaEdits["features"],
+    parts: items(e?.parts) as IdeaEdits["parts"],
   };
 }
 
@@ -74,7 +90,8 @@ export const removeDraft = (id: string) => store(loadDrafts().filter((d) => d.id
 
 /** What to call an idea in a list: its name, or how it starts. */
 export function draftName(draft: IdeaDraft): string {
-  if (draft.form?.name) return draft.form.name;
+  const name = draft.form && applyEdits(draft.form, draft.edits).name;
+  if (name) return name;
   const start = draft.text
     .trim()
     .split(/[.!?\n]/)[0]!

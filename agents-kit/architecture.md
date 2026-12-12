@@ -54,7 +54,8 @@ flowchart LR
 - `rules.ts` and `signals.ts` shape with no model, from what the idea names outright. What it names to rule out ("no accounts") doesn't count.
 - `files.ts` lists the files Forma suggests, when, and the outline each should keep to. `idea.test.ts` fills in the outlines and scans them, so a change to the extractor that stops reading one fails.
 - `brief.ts` builds the prompt from the form, the picks and the answers. It is pure, so the page rebuilds it on every click.
-- The page is `IdeaPage.tsx` at `#/idea?id=…`, which `App` shows whether or not a project is open (`&go=1` shapes the idea on arrival, for one typed on the home page; no id is a new one). `ideaLayout.ts` places the parts, `ideaDraft.ts` keeps up to 12 ideas in the browser and `promptDiff.ts` finds what a click changed in the prompt.
+- The page is `IdeaPage.tsx` at `#/idea?id=…`, which `App` shows whether or not a project is open (`&go=1` shapes the idea on arrival, for one typed on the home page; no id is a new one). `ideaLayout.ts` places the parts, `ideaDraft.ts` keeps up to 12 ideas in the browser, `promptDiff.ts` finds what a click changed in the prompt.
+- What the user changes by hand (`edits.ts`) is kept beside the form and laid over it by `applyEdits`: features and parts by the name Forma gave them, added ones by a key of their own, dropped ones as null. A part uses others by key, so a rename never breaks an arrow, and a new reading of the idea keeps every change.
 - `POST /api/idea` needs no open project and keeps nothing. `forma idea "…"` prints the prompt to stdout.
 
 ## Components

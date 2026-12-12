@@ -42,6 +42,9 @@ describe("an idea being worked on", () => {
     const draft = newDraft("An app for lending books. It reminds people.");
     expect(draftName(draft)).toBe("An app for lending books");
     expect(draftName({ ...draft, form: { ...form, name: "Lend" } })).toBe("Lend");
+    expect(draftName({ ...draft, form, edits: { name: "Shelf", features: {}, parts: {} } })).toBe(
+      "Shelf",
+    );
     expect(draftName(newDraft("word ".repeat(40))).length).toBeLessThanOrEqual(61);
   });
 
@@ -49,6 +52,8 @@ describe("an idea being worked on", () => {
     const draft = { ...newDraft("An app"), form };
     expect(readDraft(JSON.parse(JSON.stringify(draft)))).toEqual(draft);
     expect(readDraft({ text: "An app", form: { files: 3 } })?.form).toBeNull();
+    const { edits: _none, ...before } = draft;
+    expect(readDraft(before)).toEqual(draft);
     for (const bad of [null, 3, {}, { text: "  " }]) expect(readDraft(bad)).toBeNull();
   });
 

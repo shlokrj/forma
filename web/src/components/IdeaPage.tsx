@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { buildPrompt } from "../../../src/idea/brief";
+import { applyEdits, hasEdits, keyed, NO_EDITS } from "../../../src/idea/edits";
 import { MAX_ANSWER, MAX_IDEA } from "../../../src/idea/types";
 import {
   fetchAgentStatus,
@@ -30,6 +31,7 @@ import { HOME_HASH, IDEA_HASH, ideaHash } from "../route";
 import { withTransition } from "../transition";
 import { promptChange } from "../promptDiff";
 import { cx, reduceMotion } from "./DocMapView";
+import { EditIdea, type Editing } from "./EditIdea";
 import { IdeaMap } from "./IdeaMap";
 import { LogoMark } from "./Logo";
 import { OpenDialog } from "./OpenProject";
@@ -360,7 +362,7 @@ function Shaping({ text, onStop }: { text: string; onStop: () => void }) {
 
 function Shaped({
   draft,
-  form,
+  form: read,
   change,
   error,
   onEdit,
@@ -368,6 +370,7 @@ function Shaped({
   onOpen,
 }: {
   draft: IdeaDraft;
+  /** As Forma read it; what is shown has the user's own changes on it. */
   form: IdeaForm;
   change: (next: Partial<IdeaDraft>) => void;
   error: string | null;
@@ -375,7 +378,9 @@ function Shaped({
   onShape: () => void;
   onOpen: () => void;
 }) {
-  const { text, answers, choices, shapedFrom } = draft;
+  const { text, answers, choices, edits, shapedFrom } = draft;
+  const form = useMemo(() => applyEdits(read, edits), [read, edits]);
+  const [editing, setEditing] = useState<Editing | null>(null);
   const hosted = useHosted();
   const picked = useMemo(() => pickedFiles(form, choices), [form, choices]);
   const prompt = useMemo(
@@ -384,10 +389,10 @@ function Shaped({
   );
   const [questions, setQuestions] = useState(() => questionsToShow(form, answers));
   // Set when the idea is shaped, not as someone types: the list holds still under them.
-  const seen = useRef(form);
-  if (seen.current !== form) {
-    seen.current = form;
-    setQuestions(questionsToShow(form, answers));
+  const seen = useRef(read);
+  if (seen.current !== read) {
+    seen.current = read;
+    setQuestions(questionsToShow(read, answers));
   }
   const open = questions.filter((q) => !answerTo(answers, q.ask).trim()).length;
   const changed = signature(text, answers) !== shapedFrom;
@@ -406,31 +411,80 @@ function Shaped({
                 : `Read by Forma's own rules, which go only by the words you used.${
                     form.note ? ` ${form.note}` : ""
                   }`}
-            </span>{" "}
+            </span>
+          </p>
+          {/* A line of its own, so one more on it moves nothing. */}
+          <p className="idea-by idea-acts">
             <button type="button" className="link-btn" onClick={onEdit}>
               Edit the idea
             </button>
+            <button type="button" className="link-btn" onClick={() => setEditing({ kind: "name" })}>
+              {form.name ? "Rename it" : "Name it"}
+            </button>
+            {hasEdits(edits) && (
+              <button
+                type="button"
+                className="link-btn"
+                onClick={() => change({ edits: NO_EDITS })}
+              >
+                Undo your changes
+              </button>
+            )}
           </p>
         </section>
 
         <section>
-          <h2>What it's made of</h2>
-          <IdeaMap parts={form.parts} />
+          <div className="idea-section-head">
+            <h2>What it's made of</h2>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setEditing({ kind: "part", key: null })}
+            >
+              Add a part
+            </button>
+          </div>
+          <IdeaMap
+            parts={form.parts}
+            onChange={(name) => {
+              const part = keyed(read.parts, edits.parts).find((p) => p.item.name === name);
+              if (part) setEditing({ kind: "part", key: part.key });
+            }}
+          />
         </section>
 
-        {form.features.length > 0 && (
-          <section>
+        <section>
+          <div className="idea-section-head">
             <h2>What it does</h2>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setEditing({ kind: "feature", key: null })}
+            >
+              Add a feature
+            </button>
+          </div>
+          {form.features.length > 0 ? (
             <ul className="idea-features">
-              {form.features.map((f) => (
-                <li key={f.name}>
-                  <strong>{f.name}</strong>
-                  {f.what && <span>{f.what}</span>}
+              {keyed(read.features, edits.features).map(({ key, item }) => (
+                <li key={key}>
+                  <strong>{item.name}</strong>
+                  {item.what && <span>{item.what}</span>}
+                  <button
+                    type="button"
+                    className="link-btn"
+                    aria-label={`Change ${item.name}`}
+                    onClick={() => setEditing({ kind: "feature", key })}
+                  >
+                    Change
+                  </button>
                 </li>
               ))}
             </ul>
-          </section>
-        )}
+          ) : (
+            <p className="idea-note">Nothing yet. Add what people should be able to do with it.</p>
+          )}
+        </section>
 
         {questions.length > 0 && (
           <section>
@@ -515,6 +569,13 @@ function Shaped({
         <span>{picked.length ? `Prompt for ${count}` : "Pick a file to write"}</span>
         <CopyButton text={prompt} disabled={!picked.length} />
       </div>
+      <EditIdea
+        editing={editing}
+        form={read}
+        edits={edits}
+        onEdits={(next) => change({ edits: next })}
+        onClose={() => setEditing(null)}
+      />
     </main>
   );
 }

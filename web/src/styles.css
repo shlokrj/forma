@@ -6293,6 +6293,94 @@ body.is-resizing {
   color: var(--muted);
 }
 
+.idea-acts {
+  display: flex;
+  gap: 16px;
+  margin-top: 8px;
+}
+.idea-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.idea-section-head h2 {
+  margin: 0;
+}
+.idea-section-head .btn {
+  flex: none;
+}
+.idea-features li .link-btn,
+.idea-parts li .link-btn {
+  width: fit-content;
+  font-size: 13px;
+  color: var(--muted);
+}
+.idea-parts li .link-btn {
+  color: #6b5a2a;
+}
+.idea-features li .link-btn:hover,
+.idea-parts li .link-btn:hover {
+  color: var(--ink);
+}
+
+/* Changing one thing about the idea by hand */
+.edit-idea {
+  width: min(480px, calc(100vw - 32px));
+}
+.edit-idea label,
+.edit-idea legend {
+  display: block;
+  margin: 0 0 6px;
+  padding: 0;
+  font-weight: 600;
+}
+.edit-idea :is(input, textarea) {
+  display: block;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--card);
+  font: 400 16px/1.5 var(--sans);
+  color: inherit;
+  resize: none;
+  outline: none;
+}
+.edit-idea :is(input, textarea)::placeholder {
+  color: var(--muted);
+}
+.edit-idea :is(input, textarea):focus {
+  border-color: var(--ink);
+}
+.edit-idea-taken {
+  min-height: 20px;
+  margin: 2px 0 6px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ink-2);
+}
+.edit-idea fieldset {
+  margin: 20px 0 0;
+  padding: 0;
+  border: 0;
+}
+.edit-idea fieldset > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.edit-idea footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 24px;
+}
+.edit-idea footer .btn {
+  margin-left: auto;
+}
+
 .idea-map {
   margin: 0;
   padding: 32px 20px 20px;
@@ -6320,7 +6408,9 @@ body.is-resizing {
 .idea-part {
   cursor: pointer;
   outline: none;
-  transition: opacity 200ms ease-out;
+  transition:
+    transform 440ms var(--ease),
+    opacity 200ms ease-out;
 }
 .idea-part-card {
   animation: home-rise 560ms var(--ease) backwards;
