@@ -4162,122 +4162,193 @@ code {
   position: absolute;
   inset: 0;
   border-radius: 30px;
-  transform-style: preserve-3d;
   transform: translateZ(calc(var(--z) * var(--gap)));
+  /* Each plate is drawn flat, its tiles painted on it: fading a plate then only fades it, and
+     its colour never jumps when a move ends. The slab's edge is a solid band below it. */
   background:
-    radial-gradient(80% 90% at 15% 10%, rgba(255, 255, 255, 0.85), transparent 70%),
+    radial-gradient(80% 90% at 15% 10%, rgba(255, 255, 255, 0.8), transparent 70%),
     linear-gradient(
       135deg,
-      color-mix(in srgb, var(--light) 92%, transparent),
-      color-mix(in srgb, var(--deep) 62%, transparent)
+      color-mix(in srgb, var(--light) 96%, transparent),
+      color-mix(in srgb, var(--deep) 84%, transparent)
     );
   border: 1px solid rgba(255, 255, 255, 0.75);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 7px 0 -1px color-mix(in srgb, var(--deep) 60%, #6b6470),
     0 30px 60px -20px rgba(40, 30, 60, 0.25);
   transition:
     transform 1000ms var(--ease),
-    opacity 600ms var(--ease),
-    filter 600ms var(--ease);
-}
-/* The plate's edge, a few pixels below it, so each one reads as a slab. */
-.stack-layer::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  transform: translateZ(-9px);
-  background: color-mix(in srgb, var(--deep) 70%, #1b1b22);
-  opacity: 0.5;
+    opacity 600ms var(--ease);
 }
 .stack-scene.has-active .stack-layer {
-  opacity: 0.32;
-  filter: saturate(0.6);
+  opacity: 0.4;
 }
 .stack-scene.has-active .stack-layer.is-active {
   opacity: 1;
-  filter: none;
   transform: translateZ(calc(var(--z) * var(--gap) + 36px));
 }
-/* Digging: the plates above the one being explained lift away so it can be seen. */
+.stack-scene.has-active .stack-layer:not(.is-active):hover {
+  opacity: 0.62;
+}
+/* Moving through: the plates above the one being read lift away so it can be seen. */
 .stack-scene.has-active .stack-layer.is-above {
-  opacity: 0.1;
+  opacity: 0.08;
   transform: translateZ(calc(var(--z) * var(--gap) + 220px));
 }
-.stack-layer-num {
+/* A plate that holds what the one being read reaches stays clear enough to show it. */
+.stack-scene.has-active .stack-layer:not(.is-above):has(.is-reached) {
+  opacity: 0.9;
+}
+
+/* The layer's name runs along the plate's front edge, the part that shows under the plate
+   above it. */
+.stack-layer-label {
   position: absolute;
-  top: 16px;
-  right: 18px;
+  left: 22px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 44px);
+  font: 600 14px var(--sans);
+  color: color-mix(in srgb, var(--deep) 30%, #1d1b22);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.stack-layer-num {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.75);
-  font-size: 13px;
-  font-weight: 600;
+  background: rgba(255, 255, 255, 0.8);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   color: var(--ink-2);
-  transform: translateZ(2px);
 }
+
 .stack-tiles {
   position: absolute;
-  inset: 24px 56px 24px 24px;
+  inset: 20px 20px 46px;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  grid-auto-rows: 64px;
-  align-content: center;
-  gap: 14px;
-  transform-style: preserve-3d;
+  grid-auto-rows: 44px;
+  align-content: start;
+  gap: 8px 10px;
+}
+/* On a plate that isn't being read, only the tiles the lit one reaches (or the pointed-at one
+   connects to) show. */
+.stack-layer:not(.is-lit) .stack-tile:not(.is-reached) {
+  visibility: hidden;
 }
 .stack-tile {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
-  padding: 0 14px;
+  padding: 0 12px;
   border: 1px solid rgba(255, 255, 255, 0.9);
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 8px 18px -8px rgba(30, 20, 50, 0.3);
-  font: 600 15px var(--sans);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 6px 14px -8px rgba(30, 20, 50, 0.35);
+  font: 500 14px var(--sans);
   color: var(--ink);
   text-align: left;
-  transform: translateZ(4px);
   cursor: pointer;
   transition:
-    transform 700ms var(--ease),
-    box-shadow 700ms var(--ease);
+    translate 200ms var(--ease),
+    background-color 200ms var(--ease),
+    box-shadow 200ms var(--ease);
 }
-.stack-scene.has-active .stack-layer.is-active .stack-tile {
-  transform: translateZ(18px);
+.stack-tile:hover,
+.stack-tile:focus-visible,
+.stack-tile.is-hovered {
+  translate: 0 -3px;
+  background: #fff;
+  box-shadow:
+    0 0 0 2px var(--ink),
+    0 10px 18px -8px rgba(30, 20, 50, 0.4);
+  outline: none;
 }
 .stack-tile.is-reached {
   box-shadow:
-    0 0 0 3px var(--accent),
-    0 12px 28px -8px rgba(238, 125, 82, 0.6);
-  transform: translateZ(22px);
+    0 0 0 2px var(--accent),
+    0 10px 22px -8px rgba(238, 125, 82, 0.55);
 }
-.stack-scene.has-active .stack-layer:has(.is-reached) {
-  opacity: 0.85;
-  filter: none;
+.stack-tile.is-linked {
+  visibility: visible;
+  box-shadow:
+    0 0 0 2px var(--highlighter),
+    0 10px 22px -8px rgba(30, 20, 50, 0.35);
 }
 .stack-tile.is-more {
   justify-content: center;
-  background: rgba(255, 255, 255, 0.5);
-  font-weight: 500;
+  background: rgba(255, 255, 255, 0.45);
   color: var(--ink-2);
-  cursor: default;
+  cursor: inherit;
+  translate: none;
+  box-shadow: none;
 }
 .stack-tile-dot {
   flex: none;
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
 }
 .stack-tile-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* What a tile is, in a card by the pointer. */
+.stack-hover {
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 280px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--card);
+  box-shadow:
+    0 0 0 1px var(--rule),
+    var(--shadow-md, 0 12px 32px -12px rgba(30, 20, 50, 0.3));
+  font-size: 13px;
+  pointer-events: none;
+  animation: fade-in 150ms var(--ease) both;
+}
+.stack-hover strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+.stack-hover p {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+.stack-hover-kind {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.stack-hover-links span {
+  color: var(--muted);
+}
+.stack-hover-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted);
 }
 
 /* What to do next, at the top of the timeline */
@@ -4673,8 +4744,9 @@ code {
   .layers-panel header {
     min-height: 0;
   }
+  /* Below the Map/Layers switch, which sits over the stage's top. */
   .layers-stage {
-    inset: var(--chrome) 0 46% 0;
+    inset: calc(var(--chrome) + 48px) 0 46% 0;
   }
   .layers-stage .stack-scene {
     scale: 0.5;

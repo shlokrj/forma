@@ -20,10 +20,10 @@ describe("projectStack", () => {
     expect(layers.map((l) => l.title)).toEqual([
       "What it does",
       "What people see",
-      "Web app",
-      "API server",
-      "Database and Job queue",
-      "Mailer",
+      "The main parts",
+      "What they use",
+      "Further down",
+      "What it all rests on",
       "Why it is built this way",
     ]);
   });
@@ -44,11 +44,13 @@ describe("projectStack", () => {
       "3 features: Authentication, Tasks and Notifications. They rely on API server and Job queue.",
     );
     expect(text["level-0"]).toBe(
-      "Nothing else in the system uses it, so this is where it starts. Web app uses API server.",
+      "Web app. Nothing else in the system uses it, so this is where it starts. Web app uses API server.",
     );
-    expect(text["level-2"]).toBe("Used by API server. Job queue uses Mailer.");
+    expect(text["level-2"]).toBe(
+      "Database and Job queue. Used by API server. Job queue uses Mailer.",
+    );
     expect(text["level-3"]).toBe(
-      "Used by Job queue. It uses nothing else, so the stack ends here.",
+      "Mailer. Used by Job queue. It uses nothing else, so the stack ends here.",
     );
     expect(text.decisions).toBe("1 decision underneath: Use Postgres (for Database).");
   });

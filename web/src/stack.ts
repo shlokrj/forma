@@ -28,6 +28,17 @@ function list(names: string[]): string {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/**
+ * A plain name for a level of components, the same in every project: the layer's text names the
+ * parts themselves, so the title only says where the level sits.
+ */
+function levelTitle(i: number, count: number): string {
+  if (count === 1) return "How it is built";
+  if (i === 0) return "The main parts";
+  if (i === count - 1) return "What it all rests on";
+  return i === 1 ? "What they use" : "Further down";
+}
+
 export function projectStack(ix: ModelIndex): StackLayer[] {
   const of = (type: Entity["type"]) => ix.model.entities.filter((e) => e.type === type);
   const features = of("feature");
@@ -115,8 +126,10 @@ export function projectStack(ix: ModelIndex): StackLayer[] {
         : "";
     layers.push({
       id: `level-${lv}`,
-      title: list(here.map(displayName)),
-      text: [lead, ...sentences.slice(0, 3), end].filter(Boolean).join(" "),
+      title: levelTitle(i, levels.length),
+      text: [`${list(here.map(displayName))}.`, lead, ...sentences.slice(0, 3), end]
+        .filter(Boolean)
+        .join(" "),
       swatch: "sky",
       entities: here,
       reaches: [...usedHere, ...here.flatMap((c) => out(c.id, "decided_by"))],

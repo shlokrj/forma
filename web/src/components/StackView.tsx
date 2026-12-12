@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Entity } from "../api";
 import { ENTITY_SWATCH, SWATCHES, swatchFill } from "../kinds";
-import { displayName, type ModelIndex } from "../model";
+import { connections, displayName, type ModelIndex } from "../model";
 import { projectStack } from "../stack";
 import { cx } from "./DocMapView";
 
@@ -10,7 +11,14 @@ interface Props {
   onOpen: (id: string) => void;
 }
 
-const TILES = 6;
+/** Tiles a plate holds; past this, the last one says how many more the layer has. */
+const TILES = 8;
+
+interface Hover {
+  entity: Entity;
+  x: number;
+  y: number;
+}
 
 /**
  * The architecture as layers: glass plates in 3D, from what the project does down to why it is
@@ -30,6 +38,16 @@ export function StackView({ ix, onOpen }: Props) {
   }, []);
 
   const go = useCallback((next: number) => setStep(Math.max(0, Math.min(n, next))), [n]);
+
+  // Pointing at a tile names it in a card by the pointer and rings what it is connected to.
+  const [hover, setHover] = useState<Hover | null>(null);
+  const linked = useMemo(() => {
+    if (!hover) return new Set<string>();
+    const ids = [...(ix.out.get(hover.entity.id) ?? []).map((r) => r.target)];
+    for (const r of ix.in.get(hover.entity.id) ?? []) ids.push(r.source);
+    return new Set(ids);
+  }, [hover, ix]);
+  useEffect(() => setHover(null), [step]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -64,7 +82,10 @@ export function StackView({ ix, onOpen }: Props) {
   }
 
   const active = step ? layers[step - 1]! : null;
-  const reached = new Set(active?.reaches ?? []);
+  // What the layer being read reaches on the other layers (its own parts using each other
+  // aren't rung: the whole plate is lit already).
+  const own = new Set(active?.entities.map((e) => e.id));
+  const reached = new Set((active?.reaches ?? []).filter((id) => !own.has(id)));
   const gap = Math.min(92, Math.round(380 / Math.max(1, n - 1)));
 
   return (
@@ -75,7 +96,7 @@ export function StackView({ ix, onOpen }: Props) {
           <p>
             {active
               ? active.text
-              : "From what the project does down to why it is built this way. Pick a layer, scroll over the stack or use the arrow keys to dig in."}
+              : "From what the project does down to why it is built this way. Pick a layer, scroll over the stack or use the arrow keys to move through it."}
           </p>
         </header>
         <ol className="layers-list">
@@ -98,16 +119,16 @@ export function StackView({ ix, onOpen }: Props) {
         </ol>
         <footer className="layers-nav">
           <button type="button" className="btn" onClick={() => go(step - 1)} disabled={!step}>
-            Up
+            Back
           </button>
-          <span className="layers-where">{step ? `Layer ${step} of ${n}` : "Whole stack"}</span>
+          <span className="layers-where">{step ? `Layer ${step} of ${n}` : "All layers"}</span>
           <button
             type="button"
             className="btn btn-ink"
             onClick={() => go(step + 1)}
             disabled={step === n}
           >
-            {step ? "Down" : "Dig in"}
+            {step ? "Next" : "Start"}
           </button>
         </footer>
       </section>
@@ -125,11 +146,15 @@ export function StackView({ ix, onOpen }: Props) {
           {layers.map((l, i) => {
             const shown = l.entities.length > TILES ? l.entities.slice(0, TILES - 1) : l.entities;
             const more = l.entities.length - shown.length;
+            // Only the plate being read shows its tiles (the top one for the whole stack), so
+            // the names on the plates below never show through it; they keep the ones it reaches.
+            const lit = active ? active.id === l.id : i === 0;
             return (
               <div
                 key={l.id}
                 className={cx(
                   "stack-layer",
+                  lit && "is-lit",
                   active?.id === l.id && "is-active",
                   active && i < step - 1 && "is-above",
                 )}
@@ -143,18 +168,30 @@ export function StackView({ ix, onOpen }: Props) {
                 }
                 onClick={() => go(i + 1)}
               >
-                <span className="stack-layer-num">{i + 1}</span>
                 <div className="stack-tiles">
                   {shown.map((e) => (
                     <button
                       key={e.id}
                       type="button"
-                      className={cx("stack-tile", reached.has(e.id) && "is-reached")}
-                      title={`Open ${displayName(e)} on the map`}
+                      className={cx(
+                        "stack-tile",
+                        reached.has(e.id) && "is-reached",
+                        linked.has(e.id) && "is-linked",
+                        hover?.entity.id === e.id && "is-hovered",
+                      )}
+                      aria-label={`Open ${displayName(e)} on the map`}
                       onClick={(ev) => {
                         ev.stopPropagation();
                         onOpen(e.id);
                       }}
+                      onPointerEnter={(ev) => setHover({ entity: e, x: ev.clientX, y: ev.clientY })}
+                      onPointerMove={(ev) => setHover({ entity: e, x: ev.clientX, y: ev.clientY })}
+                      onPointerLeave={() => setHover(null)}
+                      onFocus={(ev) => {
+                        const r = ev.currentTarget.getBoundingClientRect();
+                        setHover({ entity: e, x: r.right, y: r.top });
+                      }}
+                      onBlur={() => setHover(null)}
                     >
                       <span
                         className="stack-tile-dot"
@@ -165,11 +202,57 @@ export function StackView({ ix, onOpen }: Props) {
                   ))}
                   {more > 0 && <span className="stack-tile is-more">and {more} more</span>}
                 </div>
+                <span className="stack-layer-label">
+                  <span className="stack-layer-num">{i + 1}</span>
+                  {l.title}
+                </span>
               </div>
             );
           })}
         </div>
       </div>
+      {hover && <HoverCard ix={ix} hover={hover} />}
     </>
+  );
+}
+
+/** What a tile is, by the pointer: its kind, a line about it, and what it connects to. */
+function HoverCard({ ix, hover }: { ix: ModelIndex; hover: Hover }) {
+  const e = hover.entity;
+  const about = e.attrs.summary ?? e.attrs.description;
+  const links = connections(ix, e.id).slice(0, 3);
+  // Kept on screen: it flips to the left of the pointer near the right edge.
+  const flip = hover.x > window.innerWidth - 320;
+  return (
+    <div
+      className="stack-hover"
+      role="tooltip"
+      style={{
+        left: flip ? undefined : hover.x + 16,
+        right: flip ? window.innerWidth - hover.x + 16 : undefined,
+        top: Math.min(hover.y + 16, window.innerHeight - 180),
+      }}
+    >
+      <span className="stack-hover-kind">
+        <span
+          className="stack-tile-dot"
+          style={{ background: swatchFill(ENTITY_SWATCH[e.type]) }}
+        />
+        {e.type === "ui-component" ? "interface part" : e.type}
+      </span>
+      <strong>{displayName(e)}</strong>
+      {about && <p>{about}</p>}
+      {links.map((g) => (
+        <p key={g.verb} className="stack-hover-links">
+          <span>{g.verb}</span>{" "}
+          {g.items
+            .slice(0, 3)
+            .map((c) => displayName(c.entity))
+            .join(", ")}
+          {g.items.length > 3 && ` and ${g.items.length - 3} more`}
+        </p>
+      ))}
+      <span className="stack-hover-hint">Click to open it on the map</span>
+    </div>
   );
 }
