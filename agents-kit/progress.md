@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-11
 
+- A question asked while the docs are being read no longer fails on Groq's per-minute limit: Ask waits it out and says so ("Waiting 12 s for Groq's per-minute limit"), the reading pauses while a question is answered, and Groq is sent smaller requests one at a time.
 - Reading the docs with Gemini takes one or two requests a project instead of one a doc: Gemini's free tier allows 20 requests a day, and one 29-doc repo had used them all. Docs go together up to each provider's budget, an answer cut off is asked for again in halves, and a day's limit stops the reading at once with a message that says the requests come back tomorrow, instead of "try again in a minute".
 - An architecture with one part on it offers no tour and no layers, which had nothing to show; Ask's starter "How does … work?" names the feature Forma is surest of, not the first section it found ("How does Jobs work?").
 - On a phone, Checks keeps code names whole ("ToolReport", not "ToolRepor / t") and puts the file under them, and the legends of both maps stop short of the zoom buttons instead of running under them.

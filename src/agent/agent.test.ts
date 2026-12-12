@@ -1,3 +1,4 @@
+import { ModelError } from "./provider.js";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
@@ -110,6 +111,34 @@ describe("runAgent", () => {
     for await (const e of runAgent({ question: "q", tools: tc, config, chat })) events.push(e);
     expect(withoutTools).toBe(1);
     expect(events.at(-1)).toEqual({ type: "answer", text: "Done." });
+  });
+
+  it("waits out a per-minute limit, but not a day's", async () => {
+    let calls = 0;
+    const waits: number[] = [];
+    const chat: ChatFn = async () => {
+      if (calls++ === 0) throw new ModelError("busy", 429, 12);
+      return { content: "Done.", toolCalls: [] };
+    };
+    const events: AgentEvent[] = [];
+    const wait = async (s: number) => void waits.push(s);
+    for await (const e of runAgent({ question: "q", tools: tc, config, chat, wait }))
+      events.push(e);
+    expect(waits).toEqual([12]);
+    expect(events[1]).toMatchObject({
+      type: "step",
+      label: "Waiting 12 s for Test's per-minute limit",
+    });
+    expect(events.at(-1)).toEqual({ type: "answer", text: "Done." });
+
+    const daily: ChatFn = async () => {
+      throw new ModelError("Test's free requests for today are used up.", 429, 30, true);
+    };
+    const out: AgentEvent[] = [];
+    for await (const e of runAgent({ question: "q", tools: tc, config, chat: daily, wait }))
+      out.push(e);
+    expect(out.at(-1)).toMatchObject({ type: "error" });
+    expect(waits).toEqual([12]);
   });
 
   it("turns provider failures into a message", async () => {

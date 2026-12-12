@@ -56,6 +56,8 @@ export async function* runAgent(opts: {
   config: ModelConfig & { model: string };
   chat?: ChatFn;
   signal?: AbortSignal;
+  /** How a rate limit is waited out; tests make it instant. */
+  wait?: (seconds: number, signal?: AbortSignal) => Promise<void>;
 }): AsyncGenerator<AgentEvent> {
   const chat = opts.chat ?? defaultChat;
   const { config, signal } = opts;
@@ -80,7 +82,26 @@ export async function* runAgent(opts: {
           content: "Answer now with what you have found, citing the lines.",
         });
       }
-      const reply = await chat(config, messages, last ? null : TOOL_SPECS, signal);
+      let reply: ChatReply;
+      for (let tries = 0; ; tries++) {
+        try {
+          reply = await chat(config, messages, last ? null : TOOL_SPECS, signal);
+          break;
+        } catch (err) {
+          // A per-minute limit passes in seconds: wait it out rather than give up on the question.
+          if (err instanceof ModelError && err.status === 429 && !err.daily && tries < 3) {
+            const seconds = Math.min(Math.max(err.retryAfter ?? 10, 2), 45);
+            yield {
+              type: "step",
+              tool: "wait",
+              label: `Waiting ${seconds} s for ${config.label}'s per-minute limit`,
+            };
+            await (opts.wait ?? sleep)(seconds, signal);
+            continue;
+          }
+          throw err;
+        }
+      }
       if (!reply.toolCalls.length) {
         const text = reply.content?.trim();
         if (!text) throw new ModelError(`${config.label} sent an empty answer. Try asking again.`);
@@ -125,3 +146,17 @@ export async function* runAgent(opts: {
 
 /** Some open models write their reasoning in <think> tags before the answer. */
 const stripThinking = (text: string) => text.replace(/<think>[\s\S]*?<\/think>\s*/g, "").trim();
+
+function sleep(seconds: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(resolve, seconds * 1000);
+    signal?.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(t);
+        reject(signal.reason as Error);
+      },
+      { once: true },
+    );
+  });
+}

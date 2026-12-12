@@ -61,8 +61,9 @@ export function budgetFor(provider: ModelConfig["provider"]): {
       return { batch: 240_000, doc: 60_000, docs: 40 };
     case "openrouter":
       return { batch: 60_000, doc: 24_000, docs: 10 };
+    // About 8,000 tokens a minute on the free tier: a request of about 3,000 at a time.
     case "groq":
-      return { batch: 20_000, doc: 20_000, docs: 6 };
+      return { batch: 12_000, doc: 12_000, docs: 4 };
     case "ollama":
       return { batch: 16_000, doc: 16_000, docs: 3 };
     default:
@@ -135,6 +136,8 @@ export function createReader(opts: {
   concurrency?: number;
   /** Store readings on disk. Default true. */
   persist?: boolean;
+  /** Waited on before each request: the server holds reading while a question is answered. */
+  gate?: () => Promise<void>;
   /** How much goes in one request; by provider unless given. */
   budget?: ReturnType<typeof budgetFor>;
   /** For tests: how long a rate limit waits, in ms, given the seconds asked for. */
@@ -145,7 +148,12 @@ export function createReader(opts: {
   const dir = cacheDir(opts.env ?? process.env);
   const persist = opts.persist ?? true;
   const concurrency =
-    opts.concurrency ?? (config.provider === "ollama" ? 1 : config.provider === "gemini" ? 2 : 3);
+    opts.concurrency ??
+    (config.provider === "ollama" || config.provider === "groq"
+      ? 1
+      : config.provider === "gemini"
+        ? 2
+        : 3);
   const wait = opts.wait ?? sleep;
   const memory = new Map<string, DocReading>();
   let dirReady: Promise<unknown> | null = null;
@@ -205,6 +213,8 @@ export function createReader(opts: {
     let json = true;
     for (let attempt = 0; ; attempt++) {
       try {
+        // Questions come first: wait while one is being answered.
+        await opts.gate?.();
         const reply = await chat(config, messages, null, signal, { json, temperature: 0 });
         const answers = answersByPath(
           parseJson(reply.content ?? ""),

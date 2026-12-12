@@ -135,7 +135,7 @@ describe("reader", () => {
       many(12),
       () => {},
     );
-    expect(sizes).toEqual([6, 6]);
+    expect(sizes).toEqual([4, 4, 4]);
   });
 
   it("reads a cut-off answer again in halves", async () => {

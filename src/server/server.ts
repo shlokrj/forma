@@ -323,12 +323,19 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         reader: createReader({
           config: m.config,
           env: agentOpts.env ?? process.env,
+          gate: askGate,
           ...(agentOpts.chat ? { chat: agentOpts.chat } : {}),
           ...(options.readerCache === false ? { persist: false } : {}),
         }),
       };
     return reader.reader;
   };
+  /** Questions being answered by the model now; the reading waits for them. */
+  let asking = 0;
+  const askDone: (() => void)[] = [];
+  const askGate = () =>
+    asking === 0 ? Promise.resolve() : new Promise<void>((go) => askDone.push(go));
+
   scanOptions.readings = async () => {
     const r = await getReader();
     return r ? (doc) => r.cached(doc) : null;
@@ -669,9 +676,15 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
               signal: stop.signal,
             })
           : localAnswer(tools, question);
-        for await (const event of events) {
-          if (stop.signal.aborted) break;
-          res.write(JSON.stringify(event) + "\n");
+        // While a model answers, the docs' reading waits: both share the provider's limits.
+        if (model.config) asking++;
+        try {
+          for await (const event of events) {
+            if (stop.signal.aborted) break;
+            res.write(JSON.stringify(event) + "\n");
+          }
+        } finally {
+          if (model.config && --asking === 0) for (const go of askDone.splice(0)) go();
         }
         res.end();
         return;
