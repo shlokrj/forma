@@ -1,47 +1,65 @@
-/** Giving an idea form: a connected model does it, and Forma's own rules when none can. */
+/**
+ * A connected model gives an idea form, or answers a question about it. Forma's own rules give it
+ * form when no model can; there is no such stand-in for an answer.
+ */
 import { chat as defaultChat, ModelError } from "../agent/provider.js";
 import type { ChatFn } from "../agent/agent.js";
 import { lastsLong, modelKey, type ModelPool, type ReadyModel } from "../agent/pool.js";
 import { parseJson } from "../reader/prompt.js";
-import { askFor, checkForm, SYSTEM } from "./prompt.js";
+import {
+  ASK_SYSTEM,
+  askAbout,
+  askFor,
+  checkForm,
+  checkTurn,
+  SYSTEM,
+  type IdeaQuery,
+} from "./prompt.js";
 import { shapeByRules } from "./rules.js";
-import type { IdeaAnswer, IdeaForm } from "./types.js";
+import type { IdeaAnswer, IdeaForm, IdeaTurn } from "./types.js";
 
 const TIMEOUT = 60_000;
 /** A per-minute limit longer than this is not waited out: someone is watching the page. */
 const WAIT_MAX = 20;
 
-export async function shapeIdea(opts: {
-  text: string;
-  answers?: IdeaAnswer[];
+interface Asking {
   pool: Pick<ModelPool, "pick" | "spend">;
   chat?: ChatFn;
   signal?: AbortSignal;
   /** How a rate limit is waited out; tests make it instant. */
   wait?: (seconds: number) => Promise<void>;
-}): Promise<IdeaForm> {
-  const { text, pool, signal } = opts;
-  const answers = opts.answers ?? [];
+}
+
+/** Asks the first model that can answer, and the next when it is out; or says why none could. */
+async function askModel<T>(
+  opts: Asking,
+  system: string,
+  user: string,
+  read: (raw: unknown) => T,
+): Promise<{ read: T; by: { provider: string; model: string } } | { why: string | undefined }> {
+  const { pool, signal } = opts;
   const chat = opts.chat ?? defaultChat;
   const wait = opts.wait ?? ((s: number) => new Promise((go) => setTimeout(go, s * 1000)));
   const tried = new Set<string>();
   let why: string | undefined;
 
-  const ask = async (config: ReadyModel): Promise<IdeaForm> => {
+  const ask = async (config: ReadyModel) => {
     for (let tries = 0; ; tries++) {
       try {
         const reply = await chat(
           config,
           [
-            { role: "system", content: SYSTEM },
-            { role: "user", content: askFor(text, answers) },
+            { role: "system", content: system },
+            { role: "user", content: user },
           ],
           null,
           signal,
           { json: true, timeoutMs: TIMEOUT },
         );
-        const form = checkForm(parseJson(reply.content ?? ""), text, answers);
-        return { ...form, by: { provider: config.label, model: config.model } };
+        return {
+          read: read(parseJson(reply.content ?? "")),
+          by: { provider: config.label, model: config.model },
+        };
       } catch (err) {
         if (signal?.aborted || tries > 0) throw err;
         if (err instanceof ModelError) {
@@ -76,5 +94,24 @@ export async function shapeIdea(opts: {
       pool.spend(config, err);
     }
   }
-  return { ...shapeByRules(text, answers), ...(why ? { note: why } : {}) };
+  return { why };
+}
+
+export async function shapeIdea(
+  opts: Asking & { text: string; answers?: IdeaAnswer[] },
+): Promise<IdeaForm> {
+  const { text, answers = [] } = opts;
+  const got = await askModel(opts, SYSTEM, askFor(text, answers), (raw) =>
+    checkForm(raw, text, answers),
+  );
+  if ("read" in got) return { ...got.read, by: got.by };
+  return { ...shapeByRules(text, answers), ...(got.why ? { note: got.why } : {}) };
+}
+
+/** Answers a question about an idea. Throws, saying why, when no model could. */
+export async function askIdea(opts: Asking & { query: IdeaQuery }): Promise<IdeaTurn> {
+  const { query } = opts;
+  const got = await askModel(opts, ASK_SYSTEM, askAbout(query), (raw) => checkTurn(raw, query));
+  if ("read" in got) return { ...got.read, by: got.by };
+  throw new Error(got.why ?? "No model is connected, so there is no one to ask.");
 }

@@ -1,5 +1,5 @@
 import { applyEdits, NO_EDITS, type IdeaEdits } from "../../src/idea/edits";
-import type { IdeaAnswer, IdeaForm } from "./api";
+import type { IdeaAnswer, IdeaForm, IdeaTurn } from "./api";
 
 /** An idea as it is being worked on. Kept in this browser only, so a reload loses nothing. */
 export interface IdeaDraft {
@@ -11,6 +11,8 @@ export interface IdeaDraft {
   choices: Record<string, boolean>;
   /** The name, features and parts changed by hand, laid over the form. */
   edits: IdeaEdits;
+  /** What was asked about it, oldest first. */
+  turns: IdeaTurn[];
   /** The text and answers the form was made from, to know when it is out of date. */
   shapedFrom: string;
 }
@@ -22,6 +24,7 @@ export const newDraft = (text = ""): IdeaDraft => ({
   answers: [],
   choices: {},
   edits: NO_EDITS,
+  turns: [],
   shapedFrom: "",
 });
 
@@ -29,6 +32,8 @@ const KEY = "forma.ideas";
 /** Where the one idea was kept before there could be several. */
 const OLD_KEY = "forma.idea";
 const MAX_IDEAS = 12;
+/** Questions kept with an idea; the oldest go first. */
+export const MAX_TURNS = 8;
 
 /** What was stored as a draft, or null if it can't be one. */
 export function readDraft(raw: unknown): IdeaDraft | null {
@@ -42,9 +47,16 @@ export function readDraft(raw: unknown): IdeaDraft | null {
     answers: Array.isArray(d.answers) ? d.answers : [],
     choices: d.choices && typeof d.choices === "object" ? d.choices : {},
     edits: readEdits(d.edits),
+    turns: Array.isArray(d.turns) ? d.turns.filter(isTurn) : [],
     shapedFrom: typeof d.shapedFrom === "string" ? d.shapedFrom : "",
   };
 }
+
+const isTurn = (t: Partial<IdeaTurn> | null) =>
+  typeof t?.question === "string" &&
+  typeof t.answer === "string" &&
+  Array.isArray(t.suggestions) &&
+  typeof t.by?.provider === "string";
 
 /** Edits as stored; an idea from before there were any has none. */
 function readEdits(raw: unknown): IdeaEdits {

@@ -237,3 +237,11 @@ Template:
 - context: The idea page was one long column: parts, features, every open question and every file, with the prompt beside it. The owner found it hard to look at and unlike the project's pages, and the two halves of the home page's box looked like two products.
 - decision: An idea has tabs in the bar like a project (Overview, Questions, Files), the same header card, rows and dotted map, and its questions come one at a time, stepped through like a tour. The prompt stays beside every tab. Writing an idea and opening a project are one component with one layout, in every state.
 - consequences: Each tab fits about one screen. Questions are a click away instead of on the way down, so the overview's main button leads to them and their count is in the tab. A change to the start card or the tabs changes both places at once.
+
+## 025: an idea can be asked about, and suggestions are taken up one by one
+
+- date: 2026-12-12
+- status: accepted
+- context: Decision 021 keeps the form to what the idea says: anything more is a question. The owner wanted suggestions too, some offered from the start and more on asking.
+- decision: An idea has an Ask tab. The form carries up to four suggestions, kept apart from its features, from the model that shaped it or from a fixed list chosen by the idea's signals. A question goes to a model with the idea as it stands and comes back as a short answer and up to four changes: a feature to add, or one to leave out. Nothing changes until the user presses the button beside it, and it then counts as their own edit. With no model, questions are off and say so; rules do not pretend to answer.
+- consequences: The form still holds only what the user said or chose, so the prompt does too. Shaping an idea asks for slightly more from the model in the same request; a question is a request of its own. Suggestions change features only: parts follow when the idea is updated or edited by hand.

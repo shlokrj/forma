@@ -197,6 +197,57 @@ describe("opening a project from the app", () => {
     expect((await post({ text: "a b c" }, { origin: "https://evil.example" })).status).toBe(403);
   });
 
+  it("says why a question about an idea can't be answered", async () => {
+    const post = (body: unknown) =>
+      fetch(app.url + "/api/idea/ask", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text: "A phone app for roommates", ...(body as object) }),
+      });
+    const res = await post({ question: "What am I missing?" });
+    expect(res.status).toBe(503);
+    expect(((await res.json()) as { error: string }).error).toContain("No model is connected");
+    expect((await post({})).status).toBe(400);
+    expect((await post({ question: "a".repeat(501) })).status).toBe(413);
+  });
+
+  it("answers a question about an idea with the model", async () => {
+    let asked = "";
+    const app = await serve({
+      webDir: null,
+      port: 0,
+      watch: false,
+      agent: {
+        env: { GROQ_API_KEY: "q" },
+        probeLocal: false,
+        list: async () => [{ id: "openai/gpt-oss-120b" }],
+        chat: async (_config, messages) => {
+          asked = String(messages.at(-1)?.content);
+          return { content: JSON.stringify({ answer: "Start with swaps." }), toolCalls: [] };
+        },
+      },
+    });
+    try {
+      const res = await fetch(app.url + "/api/idea/ask", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        // Whatever else is sent, only what is expected is read.
+        body: JSON.stringify({
+          text: "A phone app for roommates",
+          question: "Where do I start?",
+          features: [{ name: "Swap" }, null, "x"],
+          parts: 4,
+          earlier: [{ question: 1 }],
+        }),
+      });
+      expect(await res.json()).toMatchObject({ answer: "Start with swaps.", suggestions: [] });
+      expect(asked).toContain("- Swap");
+      expect(asked).toContain("Where do I start?");
+    } finally {
+      await app.close();
+    }
+  });
+
   it("opens nothing once whoever asked has stopped", async () => {
     const stop = new AbortController();
     const asked = fetch(`${app.url}/api/open`, {

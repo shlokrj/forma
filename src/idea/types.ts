@@ -28,6 +28,24 @@ export interface IdeaQuestion {
   options: string[];
 }
 
+/** A change worth making to the idea: a feature to add, or one of its own to leave out. */
+export interface IdeaSuggestion {
+  do: "add" | "drop";
+  /** The feature's name; for one to leave out, as the idea has it. */
+  name: string;
+  what: string;
+  /** What it is good for, in this project. */
+  why: string;
+}
+
+/** Something asked about the idea, and what came back. */
+export interface IdeaTurn {
+  question: string;
+  answer: string;
+  suggestions: IdeaSuggestion[];
+  by: { provider: string; model: string };
+}
+
 /** A Markdown file worth writing for this project. */
 export interface IdeaFile {
   path: string;
@@ -51,6 +69,8 @@ export interface IdeaForm {
   parts: IdeaPart[];
   questions: IdeaQuestion[];
   files: IdeaFile[];
+  /** Worth adding, though the idea doesn't ask for it. Not in a form from before there were any. */
+  suggestions?: IdeaSuggestion[];
   /** The model that shaped it, or null for Forma's own rules. */
   by: { provider: string; model: string } | null;
   /** Why a connected model did not shape it. */
@@ -61,3 +81,5 @@ export interface IdeaForm {
 export const MAX_IDEA = 4000;
 export const MAX_ANSWER = 500;
 export const MAX_ANSWERS = 20;
+/** Longest question taken, about an idea or a project. */
+export const MAX_QUESTION = 500;

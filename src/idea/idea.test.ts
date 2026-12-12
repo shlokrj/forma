@@ -7,10 +7,11 @@ import type { ReadyModel } from "../agent/pool.js";
 import { scan, type ScanResult } from "../scan.js";
 import { buildPrompt } from "./brief.js";
 import { FILES } from "./files.js";
-import { checkForm } from "./prompt.js";
+import { askAbout, checkForm, checkTurn, type IdeaQuery } from "./prompt.js";
 import { featuresIn, nameIn, shapeByRules } from "./rules.js";
-import { shapeIdea } from "./shape.js";
+import { askIdea, shapeIdea } from "./shape.js";
 import { findSignals, ruledOut } from "./signals.js";
+import { suggestByRules } from "./suggest.js";
 
 const CHORES =
   "A phone app called Fairshare for roommates to split chores. People can add a chore, swap turns with someone and see who is behind. It reminds whoever is next.";
@@ -251,6 +252,94 @@ describe("checkForm", () => {
   it("refuses an answer with nothing in it", () => {
     expect(() => checkForm({ summary: "x" }, CHORES, [])).toThrow();
     expect(() => checkForm("no", CHORES, [])).toThrow();
+  });
+});
+
+const QUERY: IdeaQuery = {
+  text: CHORES,
+  answers: [{ ask: "Who is it for?", answer: "My flat" }],
+  features: [
+    { name: "Swap turns", what: "Trade a chore." },
+    { name: "See who is behind", what: "" },
+  ],
+  parts: [{ name: "App", what: "It.", uses: ["Server"] }],
+  question: "What should the first version leave out?",
+  earlier: [{ question: "Is it simple?", answer: "Yes." }],
+};
+
+describe("suggestions", () => {
+  it("offers what fits the idea, and nothing it already has", () => {
+    const names = suggestByRules(CHORES, []).map((s) => s.name);
+    expect(names).toContain("Choose when it reminds you");
+    expect(names).toHaveLength(4);
+    expect(
+      suggestByRules(CHORES, [{ name: "choose when it reminds you", what: "" }]).map((s) => s.name),
+    ).not.toContain("Choose when it reminds you");
+    // Even an idea that names nothing gets some.
+    expect(suggestByRules("something nice for me", []).length).toBeGreaterThan(2);
+  });
+
+  it("come with the form, from the model when it has any", () => {
+    const base = {
+      summary: "Splits chores.",
+      features: [{ name: "swap turns", what: "Trade." }],
+      parts: [{ name: "client app", what: "It." }],
+    };
+    const form = checkForm(
+      {
+        ...base,
+        suggestions: [
+          { name: "Swap Turns", what: "Already there.", why: "" },
+          { name: "points for chores", what: "Count who did what.", why: "It settles arguments." },
+          { do: "drop", name: "Swap turns", why: "Not here." },
+        ],
+      },
+      CHORES,
+      [],
+    );
+    expect(form.suggestions).toEqual([
+      {
+        do: "add",
+        name: "Points for chores",
+        what: "Count who did what.",
+        why: "It settles arguments.",
+      },
+    ]);
+    expect(form.parts[0]!.name).toBe("Client app");
+    expect(checkForm(base, CHORES, []).suggestions).toHaveLength(4);
+  });
+});
+
+describe("asking about an idea", () => {
+  it("sends the idea as it is now, and what was asked before", () => {
+    const text = askAbout(QUERY);
+    for (const x of ["Fairshare", "My flat", "Swap turns: Trade", "uses Server", "Is it simple?"])
+      expect(text).toContain(x);
+    expect(text.trim().endsWith(QUERY.question)).toBe(true);
+  });
+
+  it("keeps only suggestions that can be made", () => {
+    const turn = checkTurn(
+      {
+        answer: "Leave out **swapping**.",
+        suggestions: [
+          { do: "drop", name: "swap turns", why: "It needs two people." },
+          { do: "drop", name: "Something else", why: "Not theirs." },
+          { do: "add", name: "See who is behind", what: "Has it.", why: "" },
+        ],
+      },
+      QUERY,
+    );
+    expect(turn.answer).toBe("Leave out swapping.");
+    expect(turn.suggestions).toEqual([
+      { do: "drop", name: "Swap turns", what: "Trade a chore.", why: "It needs two people." },
+    ]);
+    expect(() => checkTurn({ suggestions: [] }, QUERY)).toThrow();
+  });
+
+  it("says why when no model can answer", async () => {
+    const pool = { pick: async () => ({ config: null }), spend: () => {} };
+    await expect(askIdea({ query: QUERY, pool })).rejects.toThrow("No model is connected");
   });
 });
 

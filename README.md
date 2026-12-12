@@ -6,7 +6,7 @@
 
 Forma is where a project's idea takes form, and where you can see the form of a project you already have.
 
-**Start from an idea.** Describe what you want to make. Forma shows what it's made of, asks what you haven't decided, suggests the Markdown files worth writing, and gives you one prompt for your coding agent (Claude Code, Cursor or any other) to write them. Open the result in Forma to see it drawn. From the terminal: `claude "$(forma idea 'A phone app for roommates to split chores')"`.
+**Start from an idea.** Describe what you want to make. Forma shows what it's made of, asks what you haven't decided, offers what might be worth adding, suggests the Markdown files worth writing, and gives you one prompt for your coding agent (Claude Code, Cursor or any other) to write them. Open the result in Forma to see it drawn. From the terminal: `claude "$(forma idea 'A phone app for roommates to split chores')"`.
 
 **Start from a repo.** Forma reads its Markdown docs and draws them as a model of the project you can explore. Paste a GitHub link (a repo, a folder in it, or a single commit) and it shows:
 

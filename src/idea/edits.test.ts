@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { addedKey, applyEdits, hasEdits, keyed, NO_EDITS, withEdit } from "./edits.js";
-import type { IdeaForm, IdeaPart } from "./types.js";
+import {
+  addedKey,
+  applyEdits,
+  followed,
+  follows,
+  hasEdits,
+  keyed,
+  NO_EDITS,
+  withEdit,
+} from "./edits.js";
+import type { IdeaForm, IdeaPart, IdeaSuggestion } from "./types.js";
 
 const part = (name: string, ...uses: string[]): IdeaPart => ({ name, what: `${name} job`, uses });
 const form: IdeaForm = {
@@ -74,5 +83,40 @@ describe("changing an idea's form by hand", () => {
     expect(out.features.map((f) => f.name)).toEqual(["Lend a book", "Scan"]);
     expect(keyed(form.features, edits.features).map((f) => f.key)).toEqual(["Lend a book", "+1"]);
     expect(applyEdits(form, { name: "", features: {}, parts: {} }).name).toBeNull();
+  });
+});
+
+describe("taking up a suggestion", () => {
+  const take = (s: IdeaSuggestion, on: boolean, edits = NO_EDITS) => followed(form, edits, s, on);
+  const names = (edits = NO_EDITS) => applyEdits(form, edits).features.map((f) => f.name);
+
+  it("adds a feature, and takes it back without a trace", () => {
+    const s: IdeaSuggestion = { do: "add", name: "Undo", what: "Put it back.", why: "" };
+    expect(follows(form, s)).toBe(false);
+    const on = take(s, true);
+    expect(names(on)).toEqual(["Lend a book", "Remind", "Undo"]);
+    expect(follows(applyEdits(form, on), s)).toBe(true);
+    // Twice is once.
+    expect(take(s, true, on)).toBe(on);
+    expect(hasEdits(take(s, false, on))).toBe(false);
+  });
+
+  it("leaves out one of its own, and puts it back as it was", () => {
+    const s: IdeaSuggestion = { do: "drop", name: "Remind", what: "", why: "It can wait." };
+    const on = take(s, true);
+    expect(names(on)).toEqual(["Lend a book"]);
+    expect(follows(applyEdits(form, on), s)).toBe(true);
+    expect(hasEdits(take(s, false, on))).toBe(false);
+  });
+
+  it("leaves out one the user added or renamed", () => {
+    const edits = {
+      ...NO_EDITS,
+      features: { "+1": { name: "Undo", what: "Back." }, Remind: { name: "Nudge", what: "" } },
+    };
+    const s = (name: string, what = ""): IdeaSuggestion => ({ do: "drop", name, what, why: "" });
+    const gone = take(s("Nudge"), true, take(s("Undo", "Back."), true, edits));
+    expect(names(gone)).toEqual(["Lend a book"]);
+    expect(names(take(s("Undo", "Back."), false, gone))).toEqual(["Lend a book", "Undo"]);
   });
 });

@@ -2,17 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { buildPrompt } from "../../../src/idea/brief";
 import { applyEdits, hasEdits, keyed, NO_EDITS } from "../../../src/idea/edits";
 import { MAX_IDEA } from "../../../src/idea/types";
-import {
-  fetchAgentStatus,
-  fetchInfo,
-  type AgentStatus,
-  type IdeaForm,
-  type ScanPayload,
-} from "../api";
+import { useAgentStatus } from "../agentStatus";
+import { askIdea, fetchInfo, type IdeaForm, type ScanPayload } from "../api";
 import {
   answerTo,
   draftName,
   loadDrafts,
+  MAX_TURNS,
   newDraft,
   pickedFiles,
   questionsToShow,
@@ -27,11 +23,12 @@ import {
 import { swatchVars } from "../kinds";
 import { useMedia } from "../narrow";
 import { HOME_HASH, IDEA_HASH, ideaHash, type IdeaTab } from "../route";
-import { useShaping } from "../shaping";
+import { useRequest, useShaping } from "../shaping";
 import { withTransition } from "../transition";
 import { promptChange } from "../promptDiff";
 import { cx, reduceMotion } from "./DocMapView";
 import { EditIdea, type Editing } from "./EditIdea";
+import { IdeaAsk } from "./IdeaAsk";
 import { IdeaFiles } from "./IdeaFiles";
 import { IdeaMap } from "./IdeaMap";
 import { IdeaQuestions } from "./IdeaQuestions";
@@ -132,6 +129,7 @@ export function IdeaPage({
         about: "The docs your agent will write",
         count: pickedFiles(shaped, draft.choices).length,
       },
+      { id: "ask", label: "Ask", about: "Suggestions, and answers about your idea" },
       ...(beside
         ? []
         : [{ id: "prompt" as const, label: "Prompt", about: "What to give your agent" }]),
@@ -349,18 +347,8 @@ function useHosted(): boolean | null {
 
 /** Who will read the idea, said before it is sent. Its line is kept from the start. */
 function ReaderNote() {
-  const [status, setStatus] = useState<AgentStatus | null>(null);
+  const status = useAgentStatus();
   const hosted = useHosted();
-  useEffect(() => {
-    let live = true;
-    fetchAgentStatus().then(
-      (s) => live && setStatus(s),
-      () => {},
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
   return (
     <p className="idea-reader">
       {status && hosted !== null && (
@@ -407,9 +395,29 @@ function Shaped({
   onShape: () => void;
   onOpen: () => void;
 }) {
-  const { text, answers, choices, edits, shapedFrom } = draft;
+  const { text, answers, choices, edits, turns, shapedFrom } = draft;
   const form = useMemo(() => applyEdits(read, edits), [read, edits]);
   const [editing, setEditing] = useState<Editing | null>(null);
+  // Held here, so an answer still comes when the tab is left while it is being written.
+  const asking = useRequest();
+  const [question, setQuestion] = useState("");
+  const ask = async (q: string) => {
+    setQuestion(q);
+    const turn = await asking.run((signal) =>
+      askIdea(
+        {
+          text,
+          answers: settled(answers),
+          features: form.features,
+          parts: form.parts,
+          question: q,
+          earlier: turns.slice(-3),
+        },
+        signal,
+      ),
+    );
+    if (turn) change({ turns: [...turns, turn].slice(-MAX_TURNS) });
+  };
   const hosted = useHosted();
   const picked = useMemo(() => pickedFiles(form, choices), [form, choices]);
   const prompt = useMemo(
@@ -518,13 +526,18 @@ function Shaped({
           <section className="ws-section">
             <div className="idea-section-head">
               <h2>What it does</h2>
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setEditing({ kind: "feature", key: null })}
-              >
-                Add a feature
-              </button>
+              <div>
+                <button type="button" className="btn" onClick={() => onTab("ask")}>
+                  See suggestions
+                </button>
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => setEditing({ kind: "feature", key: null })}
+                >
+                  Add a feature
+                </button>
+              </div>
             </div>
             {form.features.length > 0 ? (
               <ul className="req-list">
@@ -623,6 +636,22 @@ function Shaped({
         </div>
       )}
 
+      {tab === "ask" && (
+        <div key="ask" className="idea-main">
+          <IdeaAsk
+            text={text}
+            form={read}
+            edits={edits}
+            onEdits={(next) => change({ edits: next })}
+            turns={turns}
+            onAsk={(q) => void ask(q)}
+            asking={asking.busy ? question : null}
+            error={asking.error}
+            onStop={asking.stop}
+          />
+        </div>
+      )}
+
       {(beside || tab === "prompt") && (
         <aside className="idea-prompt" aria-labelledby="idea-prompt-title">
           <header>
@@ -653,8 +682,11 @@ function Shaped({
         </aside>
       )}
 
-      {/* Without room for the prompt beside the rest, copying it is still always in reach. */}
-      {!beside && tab !== "prompt" && (
+      {/*
+       * Without room for the prompt beside the rest, copying it is still in reach. Not over an
+       * answer, whose buttons it would cover; the prompt is the next tab there.
+       */}
+      {!beside && tab !== "prompt" && tab !== "ask" && (
         <div className="idea-copybar glass">
           <span>{picked.length ? `Prompt for ${count}` : "Pick a file to write"}</span>
           <CopyButton text={prompt} disabled={!picked.length} />

@@ -4,6 +4,7 @@
  */
 import { suggestFiles } from "./files.js";
 import { findSignals, ruledOut, type Signal } from "./signals.js";
+import { suggestByRules } from "./suggest.js";
 import type { IdeaAnswer, IdeaFeature, IdeaForm, IdeaPart, IdeaQuestion } from "./types.js";
 
 const FIRST = "What is the one thing the first version has to do well?";
@@ -19,14 +20,16 @@ export function shapeByRules(text: string, answers: IdeaAnswer[] = []): IdeaForm
   if (account && /^\s*no\b/i.test(account)) signals.delete("accounts");
   else if (account && /^\s*yes\b/i.test(account)) signals.add("accounts");
 
+  const features = featuresIn(text);
   const answered = new Set(answers.filter((a) => a.answer.trim()).map((a) => a.ask));
   return {
     name: nameIn(text),
     summary: firstSentence(text),
-    features: featuresIn(text),
+    features,
     parts: partsFor(signals),
     questions: questionsFor(signals, out).filter((q) => !answered.has(q.ask)),
     files: suggestFiles(signals),
+    suggestions: suggestByRules(all, features),
     by: null,
   };
 }

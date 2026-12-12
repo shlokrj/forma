@@ -2,7 +2,7 @@
  * What the user changed in an idea's form by hand. Kept apart from the form and laid over it, so
  * their corrections are still there after the idea is shaped again.
  */
-import type { IdeaFeature, IdeaForm, IdeaPart } from "./types.js";
+import type { IdeaFeature, IdeaForm, IdeaPart, IdeaSuggestion } from "./types.js";
 
 /**
  * Changed items by key: the name Forma gave it, or "+…" for one the user added. Null is one they
@@ -81,4 +81,31 @@ export function withEdit<T>(
   const { [key]: _was, ...rest } = edits;
   // Nothing remembers an added item that was dropped again.
   return item === null && isAdded(key) ? rest : { ...rest, [key]: item };
+}
+
+const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+
+/** Whether the idea, as it is now, already follows a suggestion. */
+export const follows = (form: IdeaForm, s: IdeaSuggestion) =>
+  form.features.some((f) => sameName(f.name, s.name)) === (s.do === "add");
+
+/** The edits after taking up a suggestion, or taking it back. `form` is without any edits. */
+export function followed(
+  form: IdeaForm,
+  edits: IdeaEdits,
+  s: IdeaSuggestion,
+  on: boolean,
+): IdeaEdits {
+  const there = (s.do === "add") === on;
+  const key = keyed(form.features, edits.features).find((f) => sameName(f.item.name, s.name))?.key;
+  if (there === (key !== undefined)) return edits;
+  if (key !== undefined) return { ...edits, features: withEdit(edits.features, key, null) };
+  // One of Forma's own that was dropped comes back as it was.
+  const own = form.features.find((f) => sameName(f.name, s.name));
+  if (own) {
+    const { [own.name]: _dropped, ...rest } = edits.features;
+    return { ...edits, features: rest };
+  }
+  const item = { name: s.name, what: s.what };
+  return { ...edits, features: withEdit(edits.features, addedKey(edits.features), item) };
 }

@@ -52,7 +52,7 @@ export const EMPTY_ROUTE: Route = {
 
 export const HOME_HASH = "#/";
 /** What an idea's page shows, beside its prompt; `prompt` is a tab only where there is no room. */
-export const IDEA_TABS = ["overview", "questions", "files", "prompt"] as const;
+export const IDEA_TABS = ["overview", "questions", "files", "ask", "prompt"] as const;
 export type IdeaTab = (typeof IDEA_TABS)[number];
 
 /** A new idea. `ideaHash(id)` is one begun before. */

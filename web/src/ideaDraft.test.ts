@@ -52,8 +52,15 @@ describe("an idea being worked on", () => {
     const draft = { ...newDraft("An app"), form };
     expect(readDraft(JSON.parse(JSON.stringify(draft)))).toEqual(draft);
     expect(readDraft({ text: "An app", form: { files: 3 } })?.form).toBeNull();
-    const { edits: _none, ...before } = draft;
+    const { edits: _none, turns: _neither, ...before } = draft;
     expect(readDraft(before)).toEqual(draft);
+    const turn = {
+      question: "Why?",
+      answer: "So.",
+      suggestions: [],
+      by: { provider: "G", model: "m" },
+    };
+    expect(readDraft({ ...draft, turns: [turn, null, { question: "x" }] })?.turns).toEqual([turn]);
     for (const bad of [null, 3, {}, { text: "  " }]) expect(readDraft(bad)).toBeNull();
   });
 

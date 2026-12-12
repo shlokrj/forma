@@ -9,13 +9,15 @@ import { runAgent, type ChatFn, type Turn } from "../agent/agent.js";
 import { localAnswer } from "../agent/local.js";
 import { createPool, modelKey, type ReadyModel } from "../agent/pool.js";
 import type { ConfigSource, listModels } from "../agent/provider.js";
-import { shapeIdea } from "../idea/shape.js";
+import { askIdea, shapeIdea } from "../idea/shape.js";
 import {
   MAX_ANSWER,
   MAX_ANSWERS,
   MAX_IDEA,
+  MAX_QUESTION,
   type IdeaAnswer,
   type IdeaForm,
+  type IdeaTurn,
 } from "../idea/types.js";
 import { ask, contextOf, suggest, type AskResult, type QueryContext } from "../query/index.js";
 import { remodel, scan, type ScanOptions, type ScanResult, type ScannedDoc } from "../scan.js";
@@ -68,7 +70,7 @@ export interface QuestionsPayload {
   questions: string[];
 }
 
-export type { AskResult, IdeaAnswer, IdeaForm };
+export type { AskResult, IdeaAnswer, IdeaForm, IdeaTurn };
 export type { AgentEvent } from "../agent/agent.js";
 
 /** GET /api/agent: whether a language model answers Ask, or Forma's own reader. */
@@ -81,9 +83,6 @@ export interface AgentStatus {
   /** Why a model that was found does not answer. */
   error?: string;
 }
-
-/** Questions longer than this are refused. */
-const MAX_QUESTION = 500;
 
 /** A source file, for showing code that verification points at. */
 export interface FilePayload {
@@ -254,6 +253,13 @@ async function readJson(req: IncomingMessage, limit = 4096): Promise<unknown> {
   }
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
+
+/** What was sent, as the text and the records it should be: anything else counts as nothing. */
+const textOf = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+const recordsOf = (v: unknown, max: number) =>
+  (Array.isArray(v) ? v : [])
+    .filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object")
+    .slice(0, max);
 
 /** Start the forma server: scans once (if given a project), then serves the api and the web app. */
 export async function serve(options: ServeOptions): Promise<RunningServer> {
@@ -632,27 +638,20 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         }
       }
       // An idea needs no project: nothing is open yet when someone is only starting (decision 021).
-      if (pathname === "/api/idea" && req.method === "POST") {
+      const aboutIdea = pathname === "/api/idea/ask";
+      if ((pathname === "/api/idea" || aboutIdea) && req.method === "POST") {
         if (!fromThisApp(req, res)) return;
-        let text = "";
-        let answers: IdeaAnswer[] = [];
+        let body: Record<string, unknown>;
         try {
-          const body = (await readJson(req, 64 * 1024)) as { text?: unknown; answers?: unknown };
-          text = typeof body.text === "string" ? body.text.trim() : "";
-          if (Array.isArray(body.answers)) {
-            answers = body.answers
-              .filter(
-                (a): a is IdeaAnswer => typeof a?.ask === "string" && typeof a?.answer === "string",
-              )
-              .slice(0, MAX_ANSWERS)
-              .map((a) => ({
-                ask: a.ask.slice(0, MAX_ANSWER),
-                answer: a.answer.slice(0, MAX_ANSWER),
-              }));
-          }
+          body = (await readJson(req, 64 * 1024)) as Record<string, unknown>;
         } catch {
           return sendJson(res, 400, { error: 'Send the idea as JSON: {"text": "…"}.' });
         }
+        const text = textOf(body?.text, Infinity);
+        const answers = recordsOf(body?.answers, MAX_ANSWERS).map((a) => ({
+          ask: textOf(a.ask, MAX_ANSWER),
+          answer: textOf(a.answer, MAX_ANSWER),
+        }));
         if (text.split(/\s+/).length < 3) {
           return sendJson(res, 400, { error: "Say a little more: a sentence is enough." });
         }
@@ -661,21 +660,51 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
             error: `An idea can be up to ${MAX_IDEA.toLocaleString("en")} characters.`,
           });
         }
+        const question = textOf(body.question, Infinity);
+        if (aboutIdea && !question) return sendJson(res, 400, { error: "Ask a question." });
+        if (aboutIdea && question.length > MAX_QUESTION) {
+          return sendJson(res, 413, {
+            error: `Questions can be up to ${MAX_QUESTION} characters.`,
+          });
+        }
         const stop = new AbortController();
         res.on("close", () => stop.abort());
+        const by = {
+          pool,
+          signal: stop.signal,
+          ...(agentOpts.chat ? { chat: agentOpts.chat } : {}),
+        };
         asking++;
         try {
-          const form = await shapeIdea({
+          if (!aboutIdea)
+            return sendJson(
+              res,
+              200,
+              (await shapeIdea({ text, answers, ...by })) satisfies IdeaForm,
+            );
+          const item = (f: Record<string, unknown>) => ({
+            name: textOf(f.name, 60),
+            what: textOf(f.what, 240),
+          });
+          const query = {
             text,
             answers,
-            pool,
-            signal: stop.signal,
-            ...(agentOpts.chat ? { chat: agentOpts.chat } : {}),
-          });
-          return sendJson(res, 200, form satisfies IdeaForm);
+            question,
+            features: recordsOf(body.features, 30).map(item),
+            parts: recordsOf(body.parts, 20).map((p) => ({
+              ...item(p),
+              uses: (Array.isArray(p.uses) ? p.uses : []).slice(0, 10).map((u) => textOf(u, 60)),
+            })),
+            earlier: recordsOf(body.earlier, 3).map((t) => ({
+              question: textOf(t.question, MAX_QUESTION),
+              answer: textOf(t.answer, 900),
+            })),
+          };
+          return sendJson(res, 200, (await askIdea({ query, ...by })) satisfies IdeaTurn);
         } catch (err) {
           if (stop.signal.aborted) return;
-          throw err;
+          if (!aboutIdea) throw err;
+          return sendJson(res, 503, { error: err instanceof Error ? err.message : String(err) });
         } finally {
           if (--asking === 0) for (const go of askDone.splice(0)) go();
         }

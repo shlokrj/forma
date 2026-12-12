@@ -7,6 +7,7 @@ import type {
   FilePayload,
   IdeaAnswer,
   IdeaForm,
+  IdeaTurn,
   InfoPayload,
   QuestionsPayload,
   ReadingStatus,
@@ -28,7 +29,13 @@ export type {
   ScanEvent,
   ScanPayload,
 };
-export type { IdeaFile, IdeaPart, IdeaQuestion } from "../../src/idea/types";
+export type {
+  IdeaFile,
+  IdeaPart,
+  IdeaQuestion,
+  IdeaSuggestion,
+  IdeaTurn,
+} from "../../src/idea/types";
 export type { Answer, AnswerGroup, AnswerItem, Query, Target } from "../../src/query/types";
 export type { Evidence, Finding, VerifyStatus } from "../../src/verify/types";
 export type { DocKind } from "../../src/classify/classify";
@@ -117,6 +124,25 @@ export const shapeIdea = (text: string, answers: IdeaAnswer[], signal: AbortSign
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ text, answers }),
+    signal,
+  });
+
+/** Ask about an idea, as it is now. */
+export const askIdea = (
+  about: {
+    text: string;
+    answers: IdeaAnswer[];
+    features: IdeaForm["features"];
+    parts: IdeaForm["parts"];
+    question: string;
+    earlier: Pick<IdeaTurn, "question" | "answer">[];
+  },
+  signal: AbortSignal,
+) =>
+  request<IdeaTurn>("/api/idea/ask", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(about),
     signal,
   });
 
