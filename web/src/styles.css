@@ -5253,15 +5253,42 @@ code {
 .is-touring [data-tour]:not(.is-tour-focus) {
   opacity: 0.38;
 }
+/* The part being explained gets a frame with room around it: drawn outside its box, so nothing
+   moves and its text never touches the line. */
 .is-touring .is-tour-focus {
-  border-radius: 14px;
-  box-shadow:
-    0 0 0 2px var(--card),
-    0 0 0 4px var(--highlighter);
+  position: relative;
+  isolation: isolate;
 }
-/* The roadmap track scrolls sideways and would clip a ring: dimming the rest says enough. */
-.tl.is-touring .is-tour-focus {
-  box-shadow: none;
+.is-touring .is-tour-focus::after {
+  content: "";
+  position: absolute;
+  inset: -12px -16px;
+  z-index: -1;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--highlighter) 16%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--highlighter);
+  pointer-events: none;
+  animation: fade-in 300ms var(--ease) both;
+}
+/* A card already has its own edge: the frame goes around it, a little further out. */
+.is-touring .ws-head.is-tour-focus::after {
+  inset: -8px;
+  border-radius: 34px;
+  background: none;
+}
+/* A box inside the header (its discrepancies) is framed close: the header's own edge is near. */
+.is-touring .ws-alerts.is-tour-focus::after {
+  inset: -6px;
+  border-radius: 16px;
+  background: none;
+}
+/* A part that holds the focused one stays lit around it. */
+.is-touring [data-tour]:not(.is-tour-focus):has(.is-tour-focus) {
+  opacity: 1;
+}
+/* The roadmap track scrolls sideways and would clip a frame: dimming the rest says enough. */
+.tl.is-touring .is-tour-focus::after {
+  display: none;
 }
 @media (max-width: 760px) {
   .feature-tour {
@@ -5270,6 +5297,29 @@ code {
     bottom: 8px;
     width: auto;
     max-height: 50vh;
+  }
+  /* A phone has no room for the list during a tour: the feature takes the screen, and each stop
+     scrolls to the top, clear of the bar, so the card below never covers it. */
+  .split:has(.ws.is-touring) > .entity-list {
+    display: none;
+  }
+  .split:has(.ws.is-touring) > .entity-list ~ .entity-main::before {
+    height: var(--chrome);
+  }
+  .is-touring [data-tour] {
+    scroll-margin-top: calc(var(--chrome) + 20px);
+  }
+  /* Room under the last part, so it too can scroll up above the card. */
+  .ws.is-touring {
+    padding-bottom: 55vh;
+  }
+  .is-touring .is-tour-focus::after {
+    inset: -10px -8px;
+    border-radius: 14px;
+  }
+  .is-touring .ws-head.is-tour-focus::after {
+    inset: -6px;
+    border-radius: 30px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

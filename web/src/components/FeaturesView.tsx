@@ -697,7 +697,7 @@ function FeatureAlerts({
   if (alerts.length === 0) return null;
   const shown = alerts.slice(0, 3);
   return (
-    <section className="ws-alerts" aria-label="Discrepancies with the code">
+    <section className="ws-alerts" aria-label="Discrepancies with the code" data-tour="alerts">
       <h2>
         {alerts.length === 1
           ? "1 discrepancy with the code"

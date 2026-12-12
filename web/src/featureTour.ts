@@ -4,7 +4,7 @@ import type { FeatureWorkspace } from "./model";
 import type { TourStep } from "./tour";
 
 /** The part of the feature page a stop is about; the page marks each with `data-tour`. */
-export type FeatureStop = "head" | "req" | "design" | "deps" | "plan" | "log";
+export type FeatureStop = "head" | "alerts" | "req" | "design" | "deps" | "plan" | "log";
 
 /** Stops in the page's right-hand rail: the caption moves left so it doesn't cover them. */
 export const RAIL_STOPS: readonly string[] = ["design", "deps"];
@@ -129,7 +129,7 @@ export function featureTour(
       "alerts",
       "Where the docs and the code disagree",
       `${n(alerts.length, "thing")} to look at. ${alerts[0]!.message}`,
-      "head",
+      "alerts",
       alerts.map((a) => a.claim.anchor),
     );
   }

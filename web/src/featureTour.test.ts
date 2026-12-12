@@ -46,7 +46,7 @@ describe("the tour of a feature", () => {
       "head",
       "req",
       "req",
-      "head",
+      "alerts",
       "design",
       "deps",
       "plan",
