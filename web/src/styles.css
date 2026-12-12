@@ -4467,9 +4467,6 @@ code {
   .stack-tile {
     transition: none;
   }
-  .layers-view .stack-layer {
-    animation: none;
-  }
   .reveal,
   .ws-section,
   .ws-rail > *,
@@ -4722,13 +4719,37 @@ code {
 }
 .layers-view .stack-layer {
   cursor: pointer;
-  animation: plate-in 800ms var(--ease) calc(var(--i) * 80ms) backwards;
 }
-@keyframes plate-in {
-  from {
-    opacity: 0;
-    transform: translateZ(calc(var(--z) * var(--gap) + 320px));
+/* The entrance: plates wait above their places, then fall into them from the bottom one up, each
+   slowing as it lands. The top plate's tiles and the names come up once it is down. */
+@media (prefers-reduced-motion: no-preference) {
+  .stack-scene.is-waiting {
+    --spin: -50deg !important;
   }
+  .stack-scene.is-waiting .stack-layer {
+    opacity: 0;
+    transform: translateZ(calc(var(--z) * var(--gap) + 280px));
+    transition: none;
+  }
+  .stack-scene.is-waiting :is(.stack-tiles, .stack-layer-label) {
+    opacity: 0;
+    transition: none;
+  }
+  .stack-scene.is-falling {
+    transition-duration: calc(var(--fall) + var(--stagger) * var(--count));
+  }
+  .stack-scene.is-falling .stack-layer {
+    transition:
+      transform var(--fall) cubic-bezier(0.22, 1, 0.36, 1) calc(var(--z) * var(--stagger)),
+      opacity 320ms ease-out calc(var(--z) * var(--stagger));
+  }
+  .stack-scene.is-falling :is(.stack-tiles, .stack-layer-label) {
+    transition-delay: calc(var(--z) * var(--stagger) + 420ms);
+  }
+}
+.stack-tiles,
+.stack-layer-label {
+  transition: opacity 360ms ease-out;
 }
 
 @media (max-width: 760px) {

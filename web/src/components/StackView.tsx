@@ -14,6 +14,10 @@ interface Props {
 /** Tiles a plate holds; past this, the last one says how many more the layer has. */
 const TILES = 8;
 
+/** The entrance: how long one plate falls, and how far apart they start. */
+const FALL_MS = 900;
+const STAGGER_MS = 90;
+
 interface Hover {
   entity: Entity;
   x: number;
@@ -30,14 +34,27 @@ export function StackView({ ix, onOpen }: Props) {
   const n = layers.length;
   // 0 is the whole stack; 1..n lift one layer.
   const [step, setStep] = useState(0);
-  // The plates arrive closed, then fan open.
-  const [open, setOpen] = useState(false);
+  // The plates wait above their places, then fall one after another, the bottom one first. The
+  // stagger is only for the entrance: picking a layer mid-fall ends it and they move from there.
+  const [phase, setPhase] = useState<"waiting" | "falling" | "landed">("waiting");
   useEffect(() => {
-    const t = setTimeout(() => setOpen(true), 650);
-    return () => clearTimeout(t);
-  }, []);
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => setPhase((p) => (p === "waiting" ? "falling" : p)));
+    });
+    const t = setTimeout(() => setPhase("landed"), FALL_MS + STAGGER_MS * n);
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(t);
+    };
+  }, [n]);
 
-  const go = useCallback((next: number) => setStep(Math.max(0, Math.min(n, next))), [n]);
+  const go = useCallback(
+    (next: number) => {
+      setPhase("landed");
+      setStep(Math.max(0, Math.min(n, next)));
+    },
+    [n],
+  );
 
   // Pointing at a tile names it in a card by the pointer and rings what it is connected to.
   const [hover, setHover] = useState<Hover | null>(null);
@@ -135,10 +152,13 @@ export function StackView({ ix, onOpen }: Props) {
 
       <div className="layers-stage" onWheel={onWheel}>
         <div
-          className={cx("stack-scene", open && "is-open", active && "has-active")}
+          className={cx("stack-scene", phase !== "landed" && `is-${phase}`, active && "has-active")}
           style={
             {
-              "--gap": `${open ? gap : 14}px`,
+              "--gap": `${gap}px`,
+              "--count": n,
+              "--fall": `${FALL_MS}ms`,
+              "--stagger": `${STAGGER_MS}ms`,
               "--spin": `${-38 + step * 2}deg`,
             } as React.CSSProperties
           }
