@@ -2,6 +2,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ingestGithub, parseGithubUrl } from "./github.js";
@@ -132,13 +134,34 @@ describe("ingestGithub", () => {
     ).rejects.toThrow(/Commit 0123456789ab was not found/);
   });
 
+  it("ends the download when whoever asked stops", async () => {
+    // A remote that takes the request and never answers.
+    let reached = () => {};
+    const asked = new Promise<void>((go) => (reached = go));
+    const silent = createServer(() => reached());
+    await new Promise<void>((go) => silent.listen(0, "127.0.0.1", go));
+    const { port } = silent.address() as AddressInfo;
+    const stop = new AbortController();
+    try {
+      const opening = ingestGithub("https://github.com/acme/docs", {
+        remoteUrl: `http://127.0.0.1:${port}/docs.git`,
+        signal: stop.signal,
+      });
+      void asked.then(() => stop.abort());
+      await expect(opening).rejects.toMatchObject({ name: "AbortError" });
+    } finally {
+      silent.closeAllConnections();
+      silent.close();
+    }
+  });
+
   it("fails cleanly for a missing subpath or ref", async () => {
     await expect(
       ingestGithub("https://github.com/acme/docs/tree/main/nope", { remoteUrl: remoteUrl() }),
     ).rejects.toThrow("Folder not found");
     await expect(
       ingestGithub("github:acme/docs#no-such-branch", { remoteUrl: remoteUrl() }),
-    ).rejects.toThrow(/git clone failed/);
+    ).rejects.toThrow("no branch or tag called no-such-branch");
   });
 
   it("ingest() dispatches local paths and github urls", async () => {

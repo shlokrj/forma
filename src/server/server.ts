@@ -521,7 +521,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       signal.throwIfAborted();
       const again = keptFor(current ? [current, ...kept] : kept, next);
       if (again) kept = kept.filter((k) => k !== again);
-      const result = again ?? (await scan(next, scanOptions));
+      const result = again ?? (await scan(next, { ...scanOptions, signal }));
       if (signal.aborted) {
         // Read, but no longer wanted.
         await retire(result);

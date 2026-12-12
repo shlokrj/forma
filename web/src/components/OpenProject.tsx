@@ -2,7 +2,7 @@ import { useLinger } from "./Presence";
 import { useEffect, useRef, useState } from "react";
 import { fetchInfo, openProject, pickFolder, type ScanPayload } from "../api";
 import { Busy } from "./Busy";
-import { StartBox, StartList, StartTry } from "./StartBox";
+import { StartBox, StartList } from "./StartBox";
 
 const RECENT_KEY = "forma.recent";
 const MAX_RECENT = 6;
@@ -53,7 +53,7 @@ const plainName = (s: string) =>
     .slice(isGithub(s) ? -2 : -1)
     .join("/") || s;
 
-/** Forma's own repo, for someone with nothing of their own to open yet. */
+/** Forma's own repo, for someone with few or none of their own to open yet. */
 export const SAMPLE = "github.com/shlokrj/forma";
 
 interface FormProps {
@@ -64,12 +64,12 @@ interface FormProps {
 interface OpenFormProps extends FormProps {
   /** A project to open at once, as if it had been typed in. */
   start?: string | null;
-  /** How many recent projects to list. */
-  recentMax?: number;
+  /** List exactly this many lines, so the box they are in is always the same height. */
+  rows?: number;
 }
 
 /** A GitHub link or a folder path, the recent ones, and what happens while it is read. */
-export function OpenForm({ onOpened, autoFocus, start, recentMax = MAX_RECENT }: OpenFormProps) {
+export function OpenForm({ onOpened, autoFocus, start, rows }: OpenFormProps) {
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -86,7 +86,9 @@ export function OpenForm({ onOpened, autoFocus, start, recentMax = MAX_RECENT }:
     };
   }, []);
   const [allRecent] = useState(recentProjects);
-  const recent = (hosted ? allRecent.filter(isGithub) : allRecent).slice(0, recentMax);
+  const recent = (hosted ? allRecent.filter(isGithub) : allRecent).slice(0, rows ?? MAX_RECENT);
+  const sample =
+    recent.length < (rows ?? 1) && !recent.some((r) => shortName(r) === shortName(SAMPLE));
 
   useEffect(() => {
     if (autoFocus) field.current?.focus();
@@ -168,25 +170,32 @@ export function OpenForm({ onOpened, autoFocus, start, recentMax = MAX_RECENT }:
                 ? "The Markdown and the code beside it. A big repo can take a minute."
                 : "The Markdown and the code beside it."
             }
-            {...(isGithub(busy) && { slow: "Still downloading from GitHub." })}
             onStop={() => request.current?.abort()}
           />
         )
       }
     >
-      {recent.length > 0 ? (
-        <StartList
-          title="Your projects"
-          items={recent.map((r) => ({
+      <StartList
+        title={recent.length ? "Your projects" : "Or try one"}
+        items={[
+          ...recent.map((r) => ({
             key: r,
             name: shortName(r),
             note: isGithub(r) ? "GitHub" : r,
             go: () => void submit(r),
-          }))}
-        />
-      ) : (
-        <StartTry items={[{ label: "Forma's own repo", go: () => void submit(SAMPLE) }]} />
-      )}
+          })),
+          ...(sample
+            ? [
+                {
+                  key: SAMPLE,
+                  name: shortName(SAMPLE),
+                  note: "An example",
+                  go: () => void submit(SAMPLE),
+                },
+              ]
+            : []),
+        ]}
+      />
     </StartBox>
   );
 }

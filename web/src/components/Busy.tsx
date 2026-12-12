@@ -5,18 +5,7 @@ import { LogoMark } from "./Logo";
  * What is being worked on, in the card it was asked for in. One shape for an idea and a project:
  * what, one line about it, and Stop where the button that began it was.
  */
-export function Busy({
-  title,
-  note,
-  slow,
-  onStop,
-}: {
-  title: string;
-  note: string;
-  /** Said once it has taken a while: why it is not stuck. */
-  slow?: string;
-  onStop: () => void;
-}) {
+export function Busy({ title, note, onStop }: { title: string; note: string; onStop: () => void }) {
   return (
     <>
       <div className="busy" role="status">
@@ -31,7 +20,7 @@ export function Busy({
         </div>
       </div>
       <div className="start-foot">
-        <Elapsed slow={slow} />
+        <Elapsed />
         <button type="button" className="btn" onClick={onStop}>
           Stop
         </button>
@@ -40,8 +29,8 @@ export function Busy({
   );
 }
 
-/** Seconds since it began, from 3 s on, and why a long wait is not a stuck one. */
-function Elapsed({ slow }: { slow: string | undefined }) {
+/** Seconds since it began, from 3 s on: a long wait is not a stuck one. */
+function Elapsed() {
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
     const start = Date.now();
@@ -50,12 +39,7 @@ function Elapsed({ slow }: { slow: string | undefined }) {
   }, []);
   return (
     <p className="start-hint busy-elapsed">
-      {seconds >= 3 && (
-        <span>
-          {seconds} seconds so far.
-          {slow && seconds >= 15 && ` ${slow}`}
-        </span>
-      )}
+      {seconds >= 3 && <span>{seconds} seconds so far</span>}
     </p>
   );
 }

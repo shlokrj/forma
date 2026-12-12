@@ -6401,9 +6401,12 @@ body.is-resizing {
   line-height: 25px;
 }
 .can-shot {
+  --lift: 8px;
   position: relative;
   flex: 1;
   min-height: 0;
+  /* As far past the card's edge as it can rise, so rising never uncovers the bottom. */
+  margin-bottom: calc(var(--lift) * -1);
   border-radius: 14px 0 0;
   background: #fff;
   box-shadow: 0 16px 48px -8px rgba(23, 23, 26, 0.2);
@@ -6419,7 +6422,7 @@ body.is-resizing {
   max-width: none;
 }
 .can li:hover .can-shot {
-  transform: translateY(-8px);
+  transform: translateY(calc(var(--lift) * -1));
 }
 
 .line {
@@ -6596,8 +6599,8 @@ body.is-resizing {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 64px;
-  padding: 10px 10px 10px 24px;
+  height: 64px;
+  padding: 0 10px 0 24px;
 }
 .start-foot .btn {
   flex: none;
@@ -6616,6 +6619,13 @@ body.is-resizing {
 }
 .start-hint.is-error {
   color: var(--danger);
+}
+/* Three lines fit the foot; anything longer is cut, never grown into. */
+.start-hint.is-error span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .busy {
@@ -6746,10 +6756,16 @@ body.is-resizing {
 
 /* On the home page the box around it is the surface, over a colored field. */
 .front-panel .start-card {
+  flex: none;
+  height: 176px;
   border-color: transparent;
   box-shadow: none;
 }
-.front-panel :is(.start-list h3, .start-item-note, .start-try) {
+/* A title and two lines, however many there are to list. */
+.front-panel .start-under {
+  height: 94px;
+}
+.front-panel :is(.start-list h3, .start-item-note) {
   color: #57545f;
 }
 

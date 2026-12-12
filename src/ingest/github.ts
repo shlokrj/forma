@@ -82,6 +82,8 @@ export interface GithubIngestOptions extends LocalIngestOptions {
   remoteUrl?: string;
   /** Folder to clone into. Defaults to a new temp folder. */
   cloneDir?: string;
+  /** Ends the download when whoever asked for it stops waiting. */
+  signal?: AbortSignal;
 }
 
 export interface GithubIngestResult extends IngestResult {
@@ -89,19 +91,31 @@ export interface GithubIngestResult extends IngestResult {
   dispose(): Promise<void>;
 }
 
-async function git(args: string[], cwd?: string): Promise<string> {
+/** What git's own words come down to, for the few things that usually go wrong. */
+function plainReason(stderr: string): string | null {
+  const branch = stderr.match(/Remote branch (.+) not found/)?.[1];
+  if (branch) return `The repo has no branch or tag called ${branch}.`;
+  if (/Repository not found|could not read Username|Authentication failed/i.test(stderr))
+    return "GitHub has no public repo at that link. It may be private, or spelled differently.";
+  if (/Could not resolve host|Failed to connect|timed out/i.test(stderr))
+    return "GitHub could not be reached.";
+  return null;
+}
+
+async function git(args: string[], cwd?: string, signal?: AbortSignal): Promise<string> {
   try {
     const { stdout } = await run("git", args, {
       cwd,
       env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
       maxBuffer: 16 * 1024 * 1024,
+      signal,
     });
     return stdout.trim();
   } catch (err) {
+    signal?.throwIfAborted();
     const e = err as { stderr?: string; message: string };
-    throw new Error(`git ${args[0]} failed: ${(e.stderr || e.message).trim()}`, {
-      cause: err,
-    });
+    const said = (e.stderr || e.message).trim();
+    throw new Error(plainReason(said) ?? `git ${args[0]} failed: ${said}`, { cause: err });
   }
 }
 
@@ -126,6 +140,7 @@ export async function ingestGithub(
   const ref = parseGithubUrl(input);
   if (!ref) throw new Error(`Not a GitHub repository URL: ${input}`);
 
+  const { signal } = options;
   const remote = options.remoteUrl ?? `https://github.com/${ref.owner}/${ref.repo}.git`;
   const dir = options.cloneDir ?? (await mkdtemp(path.join(tmpdir(), "forma-gh-")));
   const ownsDir = options.cloneDir === undefined;
@@ -134,12 +149,12 @@ export async function ingestGithub(
   };
 
   try {
-    if (isCommitRef(ref.ref)) await checkoutCommit(remote, dir, ref.ref);
+    if (isCommitRef(ref.ref)) await checkoutCommit(remote, dir, ref.ref, signal);
     else {
       const args = ["clone", "--depth", "1", "--quiet"];
       if (ref.ref) args.push("--branch", ref.ref);
       args.push("--", remote, dir);
-      await git(args);
+      await git(args, undefined, signal);
     }
     const commit = await git(["rev-parse", "HEAD"], dir);
 
@@ -175,21 +190,37 @@ export async function ingestGithub(
  * history to resolve it, so the repo is cloned without file contents first. A name that only
  * looks like an id (a branch called "deadbeef") is tried as a branch last.
  */
-async function checkoutCommit(remote: string, dir: string, sha: string): Promise<void> {
+async function checkoutCommit(
+  remote: string,
+  dir: string,
+  sha: string,
+  signal?: AbortSignal,
+): Promise<void> {
   try {
     if (sha.length === 40) {
       await git(["init", "--quiet", dir]);
-      await git(["fetch", "--depth", "1", "--quiet", "--", remote, sha], dir);
+      await git(["fetch", "--depth", "1", "--quiet", "--", remote, sha], dir, signal);
       await git(["checkout", "--quiet", "FETCH_HEAD"], dir);
       return;
     }
-    await git(["clone", "--filter=blob:none", "--no-checkout", "--quiet", "--", remote, dir]);
-    await git(["checkout", "--quiet", sha], dir);
+    await git(
+      ["clone", "--filter=blob:none", "--no-checkout", "--quiet", "--", remote, dir],
+      undefined,
+      signal,
+    );
+    // This one downloads the files.
+    await git(["checkout", "--quiet", sha], dir, signal);
   } catch (err) {
+    signal?.throwIfAborted();
     await rm(dir, { recursive: true, force: true });
     try {
-      await git(["clone", "--depth", "1", "--quiet", "--branch", sha, "--", remote, dir]);
+      await git(
+        ["clone", "--depth", "1", "--quiet", "--branch", sha, "--", remote, dir],
+        undefined,
+        signal,
+      );
     } catch {
+      signal?.throwIfAborted();
       throw new Error(`Commit ${sha.slice(0, 12)} was not found in ${remote}.`, { cause: err });
     }
   }

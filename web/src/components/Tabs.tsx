@@ -6,7 +6,7 @@ export interface TabItem<T extends string> {
   label: string;
   /** What it is for, shown on hover. */
   about: string;
-  /** Shown beside the name when there are any. */
+  /** Shown beside the name. One that can fall to 0 still shows it, so the tabs stay put. */
   count?: number;
   /** Set when the count is of things that are wrong: what it counts, in words. */
   alert?: string;
@@ -69,7 +69,7 @@ export function Tabs<T extends string>({
           onClick={() => onPick(t.id)}
         >
           {t.label}
-          {!!t.count && (
+          {t.count !== undefined && (
             <span className={cx("tab-count", t.alert && "is-alert")} aria-label={t.alert}>
               {t.count}
             </span>

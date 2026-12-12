@@ -87,8 +87,8 @@ export function StartBox({
             </label>
             <div className="start-foot">
               {error ? (
-                <p className="start-hint is-error" role="alert">
-                  {error}
+                <p className="start-hint is-error" role="alert" title={error}>
+                  <span>{error}</span>
                 </p>
               ) : (
                 <p className="start-hint">{hint}</p>

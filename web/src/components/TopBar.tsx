@@ -230,9 +230,9 @@ export function TopBar({
           id: t.view,
           label: t.label,
           about: t.about,
-          ...(t.view === "features" && { count: featureCount }),
+          ...(t.view === "features" && { count: featureCount || undefined }),
           ...(t.view === "checks" && {
-            count: alertCount,
+            count: alertCount || undefined,
             alert: `${alertCount} ${alertCount === 1 ? "discrepancy" : "discrepancies"}`,
           }),
           digit: i + 1,

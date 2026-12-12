@@ -11,7 +11,7 @@ import { enoughWords, EXAMPLES } from "./IdeaPage";
 import { OpenForm, recentProjects, SAMPLE, shortName } from "./OpenProject";
 import { Lines } from "./Lines";
 import { Showcase } from "./Showcase";
-import { StartBox, StartList, StartTry } from "./StartBox";
+import { StartBox, StartList } from "./StartBox";
 import { Busy } from "./Busy";
 import { SiteBar, SiteFoot } from "./SiteBar";
 import { sourceName } from "./TopBar";
@@ -93,7 +93,7 @@ export function HomePage({
                 <IdeaDoor />
               </div>
               <div className={cx("front-panel", door === "project" && "is-open")}>
-                <OpenForm onOpened={onOpened} start={sample} recentMax={2} />
+                <OpenForm onOpened={onOpened} start={sample} rows={LINES} />
               </div>
             </div>
           </div>
@@ -131,10 +131,13 @@ function useCurrent(scan: ScanPayload | null): string | null {
   return hosted && !mine ? null : name;
 }
 
+/** Lines listed under each card: always this many, so the box is one size for everyone. */
+const LINES = 2;
+
 /** Write an idea here and it is given form in the same box, then opened. */
 function IdeaDoor() {
   const [text, setText] = useState("");
-  const [ideas] = useState(() => loadDrafts().slice(0, 2));
+  const [ideas] = useState(() => loadDrafts().slice(0, LINES));
   const field = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
   const { busy, error, run, stop } = useShaping();
   const start = async () => {
@@ -161,29 +164,28 @@ function IdeaDoor() {
       ready={enoughWords(text)}
       busy={busy && <Busy title="Giving your idea form" note={text} onStop={stop} />}
     >
-      {ideas.length > 0 ? (
-        <StartList
-          title="Your ideas"
-          items={ideas.map((d) => ({
+      <StartList
+        title={ideas.length ? "Your ideas" : "Or try one"}
+        items={[
+          ...ideas.map((d) => ({
             key: d.id,
             name: draftName(d),
             note: d.form
               ? `${pickedFiles(d.form, d.choices).length} files to write`
               : "Not started",
             go: ideaHash(d.id),
-          }))}
-        />
-      ) : (
-        <StartTry
-          items={EXAMPLES.map((e) => ({
-            label: e.label,
+          })),
+          ...EXAMPLES.slice(0, LINES - ideas.length).map((e) => ({
+            key: e.label,
+            name: e.label,
+            note: "An example",
             go: () => {
               setText(e.text);
               field.current?.focus();
             },
-          }))}
-        />
-      )}
+          })),
+        ]}
+      />
     </StartBox>
   );
 }
