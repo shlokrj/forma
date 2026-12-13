@@ -25,11 +25,12 @@ export const SHORTCUTS: Record<"project" | "idea", Keys[]> = {
       keys: [
         {
           keys: [["1"], ["7"]],
-          does: "Overview, Docs, Features, Architecture, Timeline, Checks, Ask",
+          does: "Overview, Docs, Features, Architecture, Timeline, Checks, Amro",
         },
         { keys: [["j"], ["k"]], does: "Next or previous item in a list of features or checks" },
         { keys: [["←"], ["→"]], does: "Back or on in a tour" },
         { keys: TWICE, does: "See a part of the architecture up close" },
+        { keys: [["a"]], does: "Ask Amro about what is on screen" },
       ],
     },
     {

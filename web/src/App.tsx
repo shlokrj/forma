@@ -13,6 +13,8 @@ import { Presence } from "./components/Presence";
 import { clearDocCache, DocPanel } from "./components/DocPanel";
 import { ArchitectureView } from "./components/ArchitectureView";
 import { AskView } from "./components/AskView";
+import { Amro } from "./components/Amro";
+import { forgetAmro } from "./amro";
 import { ChecksView } from "./components/ChecksView";
 import { CodePanel } from "./components/CodePanel";
 import { cx, DocMapView } from "./components/DocMapView";
@@ -381,6 +383,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         onOpened={(next) => {
           setSwitching(false);
           clearDocCache();
+          forgetAmro();
           setQuery("");
           onScan(next);
           navigate(
@@ -405,6 +408,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
             navigate={navigate}
             onOpened={(next) => {
               clearDocCache();
+              forgetAmro();
               setQuery("");
               onScan(next);
             }}
@@ -447,6 +451,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
             ))}
         </Presence>
       </div>
+      <Amro route={route} ix={ix} codeIx={codeIx} navigate={navigate} />
     </div>
   );
 }

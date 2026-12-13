@@ -1,0 +1,128 @@
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { askAgent } from "./api";
+import type { AgentRun } from "./components/AgentAnswer";
+import type { Screen } from "./onScreen";
+
+/**
+ * Amro's conversation (decision 030): one for the open project, shared by the corner panel and
+ * the Ask page, so a question asked in one is answered in the other.
+ */
+export interface AmroTurn {
+  id: number;
+  question: string;
+  /** What was on screen when it was asked: "Core scanner and CLI". */
+  about: string | null;
+  run: AgentRun;
+}
+
+let turns: AmroTurn[] = [];
+let nextId = 1;
+const running = new Map<number, AbortController>();
+const listeners = new Set<() => void>();
+const tell = () => {
+  for (const l of listeners) l();
+};
+
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+export const useAmro = () => useSyncExternalStore(subscribe, () => turns);
+
+function update(id: number, change: (r: AgentRun) => AgentRun) {
+  turns = turns.map((t) => (t.id === id ? { ...t, run: change(t.run) } : t));
+  tell();
+}
+
+/**
+ * Ask Amro. The same question asked again right after, as when the panel opens the Ask page,
+ * gets the answer already there rather than a second one.
+ */
+export function askAmro(question: string, screen: Screen | null, about: string | null): AmroTurn {
+  const last = turns.at(-1);
+  if (last && last.question === question && last.run.status !== "error") return last;
+  const turn: AmroTurn = {
+    id: nextId++,
+    question,
+    about,
+    run: { status: "running", steps: [] },
+  };
+  const history = turns
+    .filter((t) => t.run.status === "done" && t.run.answer)
+    .slice(-3)
+    .map((t) => ({ question: t.question, answer: t.run.answer! }));
+  turns = [...turns, turn].slice(-20);
+  tell();
+
+  const stop = new AbortController();
+  running.set(turn.id, stop);
+  const steps: string[] = [];
+  askAgent(
+    question,
+    history,
+    (e) => {
+      if (e.type === "start")
+        update(turn.id, (r) => ({ ...r, model: e.model, provider: e.provider }));
+      else if (e.type === "step") {
+        steps.push(e.label);
+        update(turn.id, (r) => ({ ...r, steps: [...steps] }));
+      } else if (e.type === "answer") {
+        update(turn.id, (r) => ({ ...r, status: "done", answer: e.text }));
+      } else update(turn.id, (r) => ({ ...r, status: "error", error: e.message }));
+    },
+    stop.signal,
+    screen,
+  )
+    .catch((err: Error) => {
+      if (!stop.signal.aborted)
+        update(turn.id, (r) => ({ ...r, status: "error", error: err.message }));
+    })
+    .finally(() => {
+      running.delete(turn.id);
+      // The stream can end without an answer, as when the server stops halfway.
+      const t = turns.find((x) => x.id === turn.id);
+      if (t?.run.status === "running" && !stop.signal.aborted)
+        update(turn.id, (r) => ({
+          ...r,
+          status: "error",
+          error: "The answer stopped halfway. Ask again.",
+        }));
+    });
+  return turn;
+}
+
+/** Start over: a new project, or the person asks for a clean slate. */
+export function forgetAmro() {
+  for (const stop of running.values()) stop.abort();
+  running.clear();
+  turns = [];
+  tell();
+}
+
+export type Mood = "idle" | "listening" | "thinking" | "happy" | "puzzled";
+
+/** How Amro looks: thinking while it answers, pleased just after, puzzled when it couldn't. */
+export function moodOf(all: AmroTurn[], justDone: boolean): Mood {
+  const last = all.at(-1);
+  if (!last) return "idle";
+  if (last.run.status === "running") return "thinking";
+  if (last.run.status === "error") return "puzzled";
+  return justDone ? "happy" : "idle";
+}
+
+/** Amro's mood now: pleased for a moment after each answer lands. */
+export function useAmroMood(all: AmroTurn[]): Mood {
+  const last = all.at(-1);
+  const [beaming, setBeaming] = useState<number | null>(null);
+  useEffect(() => {
+    if (!last || last.run.status !== "done") return;
+    setBeaming(last.id);
+    const t = setTimeout(() => setBeaming(null), 2400);
+    return () => clearTimeout(t);
+  }, [last?.id, last?.run.status]);
+  return moodOf(all, beaming !== null && beaming === last?.id);
+}
+
+/** The turn that asked this question, unless it failed. */
+export const turnFor = (question: string) =>
+  turns.findLast((t) => t.question === question && t.run.status !== "error");

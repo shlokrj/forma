@@ -1,3 +1,4 @@
+import { setShown } from "../onScreen";
 import {
   Background,
   BackgroundVariant,
@@ -191,6 +192,8 @@ function ArchitectureMap({
   const pane = useRef<HTMLElement>(null);
   const graph = useMemo(() => architectureGraph(ix), [ix]);
   const [mode, setModeNow] = useState<Mode>(lastMode);
+  // Amro is told which side and mode are on screen (decision 030).
+  useEffect(() => setShown({ from, mode }), [from, mode]);
   const setMode = (m: Mode) => {
     lastMode = m;
     setModeNow(m);

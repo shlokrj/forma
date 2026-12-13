@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { askAmro, turnFor, useAmro, useAmroMood } from "../amro";
 import {
-  askAgent,
   fetchAnswer,
   fetchQuestions,
   type Answer,
@@ -15,6 +15,7 @@ import { ENTITY_LABELS, ENTITY_SWATCH, swatchVars } from "../kinds";
 import { displayName, entityRoute, type ModelIndex } from "../model";
 import { VIEW_LABELS, type Route } from "../route";
 import { AgentAnswer, type AgentRun } from "./AgentAnswer";
+import { AmroBlob } from "./AmroBlob";
 import { Lines } from "./Lines";
 import { cx } from "./DocMapView";
 import { SourceLink } from "./SourceLink";
@@ -39,45 +40,19 @@ export function AskView({ scan, ix, route, navigate }: Props) {
   const [state, setState] = useState<State>({ status: "idle" });
   const [questions, setQuestions] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
-  const [run, setRun] = useState<AgentRun | null>(null);
-  /** Earlier questions and answers, so a follow-up can say "and what about…". */
-  const turns = useRef<{ question: string; answer: string }[]>([]);
+  // Amro answers every question: Forma's own reader, or a model the server found. The rules'
+  // structured answer shows below it. The conversation is the corner panel's too (decision 030).
+  const turns = useAmro();
+  const mood = useAmroMood(turns);
+  useEffect(() => {
+    if (asked && !turnFor(asked)) askAmro(asked, { view: "ask" }, null);
+  }, [asked]);
+  const run: AgentRun | null = asked
+    ? (turns.findLast((t) => t.question === asked)?.run ?? null)
+    : null;
+  const earlier = turns.filter((t) => t.question !== asked && t.run.status === "done").slice(-4);
 
   useEffect(() => setDraft(asked), [asked]);
-
-  // The agent answers every question: Forma's own reader, or a model the server found. The
-  // rules' structured answer shows below it.
-  useEffect(() => {
-    if (!asked) {
-      setRun(null);
-      return;
-    }
-    const stop = new AbortController();
-    const steps: string[] = [];
-    setRun({ status: "running", steps: [] });
-    askAgent(
-      asked,
-      turns.current.filter((t) => t.question !== asked).slice(-3),
-      (e) => {
-        if (e.type === "start") {
-          setRun((r) => r && { ...r, model: e.model, provider: e.provider });
-        } else if (e.type === "step") {
-          steps.push(e.label);
-          setRun((r) => r && { ...r, steps: [...steps] });
-        } else if (e.type === "answer") {
-          turns.current = [...turns.current, { question: asked, answer: e.text }].slice(-6);
-          setRun((r) => r && { ...r, status: "done", answer: e.text });
-        } else {
-          setRun((r) => r && { ...r, status: "error", error: e.message });
-        }
-      },
-      stop.signal,
-    ).catch((err: Error) => {
-      if (stop.signal.aborted) return;
-      setRun((r) => r && { ...r, status: "error", error: err.message });
-    });
-    return () => stop.abort();
-  }, [asked]);
 
   // Ask again after every scan: the answer is about the docs as they are now.
   useEffect(() => {
@@ -136,18 +111,23 @@ export function AskView({ scan, ix, route, navigate }: Props) {
   const answer = result && !("error" in result) ? result : null;
 
   return (
-    <main className="ask" aria-label="Ask">
+    <main className="ask" aria-label="Amro">
       <div className="ask-col">
-        <header className="checks-head">
-          <h1>Ask about {scan.source.type === "github" ? scan.source.repo : "this project"}</h1>
-          <p>
-            <Lines
-              of={[
-                "Ask in your own words.",
-                "The answer says which lines of the docs it comes from.",
-              ]}
-            />
-          </p>
+        <header className="checks-head amro-page-head">
+          <AmroBlob size={88} mood={mood} named />
+          <div>
+            <h1>
+              Ask Amro about {scan.source.type === "github" ? scan.source.repo : "this project"}
+            </h1>
+            <p>
+              <Lines
+                of={[
+                  "Ask in your own words.",
+                  "Amro says which lines of the docs and code each answer comes from.",
+                ]}
+              />
+            </p>
+          </div>
         </header>
         <form
           className="ask-form"
@@ -166,7 +146,7 @@ export function AskView({ scan, ix, route, navigate }: Props) {
               type="text"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="Ask a question"
+              placeholder="Ask Amro"
               autoComplete="off"
               maxLength={500}
             />
@@ -207,6 +187,13 @@ export function AskView({ scan, ix, route, navigate }: Props) {
             ix={ix}
             navigate={navigate}
             onOpen={open}
+          />
+        )}
+        {earlier.length > 0 && (
+          <Suggestions
+            questions={earlier.map((t) => t.question).reverse()}
+            onAsk={ask}
+            lead="Asked earlier"
           />
         )}
       </div>

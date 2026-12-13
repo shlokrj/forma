@@ -24,7 +24,7 @@ export const VIEW_LABELS: Record<View, string> = {
   architecture: "Architecture",
   timeline: "Timeline",
   checks: "Checks",
-  ask: "Ask",
+  ask: "Amro",
 };
 
 export interface Route {

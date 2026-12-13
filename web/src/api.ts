@@ -1,3 +1,4 @@
+import type { Screen } from "./onScreen";
 import type {
   AgentEvent,
   AgentStatus,
@@ -152,13 +153,15 @@ export async function askAgent(
   history: { question: string; answer: string }[],
   onEvent: (e: AgentEvent) => void,
   signal: AbortSignal,
+  /** What is on screen, so "explain this" means it (decision 030). */
+  screen?: Screen | null,
 ): Promise<void> {
   let res: Response;
   try {
     res = await fetch("/api/agent/ask", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ question, history }),
+      body: JSON.stringify({ question, history, ...(screen ? { screen } : {}) }),
       signal,
     });
   } catch (err) {

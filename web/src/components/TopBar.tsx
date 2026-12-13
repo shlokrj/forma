@@ -71,7 +71,7 @@ export const TAB_VIEWS: readonly View[] = [
 export function tabViews(scan: ScanPayload): readonly View[] {
   return scan.docs.length ? TAB_VIEWS : CODE_TAB_VIEWS;
 }
-const CODE_TAB_VIEWS: readonly View[] = ["overview", "architecture"];
+const CODE_TAB_VIEWS: readonly View[] = ["overview", "architecture", "ask"];
 
 /** Each view's tab, and what its search box finds. The ask view has its own question box. */
 const TABS: {
@@ -119,8 +119,8 @@ const TABS: {
   },
   {
     view: "ask",
-    label: "Ask",
-    about: "Ask about the project in your own words",
+    label: "Amro",
+    about: "Ask Amro about the project, or about what is on your screen",
     placeholder: null,
   },
 ];
