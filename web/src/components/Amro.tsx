@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { askAmro, forgetAmro, useAmro, useAmroMood } from "../amro";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { askAmro, forgetAmro, useAmro, useAmroMood, type Mood } from "../amro";
 import type { ModelIndex } from "../model";
 import { onScreen, useShown } from "../onScreen";
 import type { Route } from "../route";
@@ -8,35 +8,61 @@ import { AmroBlob } from "./AmroBlob";
 import { cx } from "./DocMapView";
 import { isTyping } from "./Shortcuts";
 
-interface Props {
-  route: Route;
-  ix: ModelIndex;
-  codeIx: ModelIndex | null;
-  navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
-}
-
 const icon = (d: string) => (
   <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
     <path d={d} stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" />
   </svg>
 );
 
+/** One question and its answer, as the panel shows them. */
+export interface DockTurn {
+  key: string | number;
+  question: string;
+  /** What was on screen when it was asked, when the question doesn't name it. */
+  about?: string | null;
+  answer: ReactNode;
+}
+
 /**
- * Amro in the corner of every project view (decision 030): ask about the project, or about what is
- * on screen. The panel opens out of the blob and keeps its size, so nothing on the page moves.
+ * Amro in the corner (decision 030): the blob, and the panel that opens out of it at a size that
+ * never changes, so nothing on the page moves. What it is asked about, and how, is up to the page
+ * it is on: a project or an idea.
  */
-export function Amro({ route, ix, codeIx, navigate }: Props) {
+export function AmroDock({
+  mood,
+  seeing,
+  hint,
+  suggestions,
+  turns,
+  busy,
+  disabled,
+  note,
+  onAsk,
+  onPage,
+  onClear,
+  hello,
+}: {
+  mood: Mood;
+  /** "Looking at …" */
+  seeing: ReactNode;
+  /** What the input and the blob's tip say: "Ask about Core scanner and CLI". */
+  hint: { text: string; strong?: string };
+  suggestions: string[];
+  turns: DockTurn[];
+  busy: boolean;
+  /** Nothing can be asked: no model for an idea. */
+  disabled?: boolean;
+  note?: ReactNode;
+  onAsk: (question: string) => void;
+  onPage: () => void;
+  onClear?: () => void;
+  hello: string;
+}) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState("");
-  const turns = useAmro();
-  const shown = useShown();
-  const here = useMemo(() => onScreen(route, shown, ix, codeIx), [route, shown, ix, codeIx]);
   const input = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const launch = useRef<HTMLButtonElement>(null);
-
-  const last = turns.at(-1);
-  const mood = useAmroMood(turns);
 
   // "a" calls Amro from anywhere; Esc sends it back.
   useEffect(() => {
@@ -60,20 +86,17 @@ export function Amro({ route, ix, codeIx, navigate }: Props) {
     if (el && open) el.scrollTop = el.scrollHeight;
   }, [turns, open]);
 
-  // The Ask page is Amro, whole: the corner gives way to it.
-  if (route.view === "ask") return null;
-
   const ask = (q: string) => {
     const text = q.trim();
-    if (!text) return;
+    if (!text || busy || disabled) return;
     setDraft("");
-    askAmro(text, here.screen, here.subject);
+    onAsk(text);
   };
-
   const close = () => {
     setOpen(false);
     launch.current?.focus({ preventScroll: true });
   };
+  const placeholder = hint.strong ? `${hint.text} ${hint.strong}` : hint.text;
 
   return (
     <div className={cx("amro-dock", open && "is-open")}>
@@ -93,34 +116,25 @@ export function Amro({ route, ix, codeIx, navigate }: Props) {
           <AmroBlob size={30} mood={mood} />
           <div className="amro-who">
             <h2>Amro</h2>
-            <p className="amro-seeing" title={here.place}>
-              {here.subject ? (
-                <>
-                  Looking at <b>{here.subject}</b>
-                </>
-              ) : (
-                <>Looking at {here.place}</>
-              )}
-            </p>
+            <p className="amro-seeing">{seeing}</p>
           </div>
           <button
             type="button"
             className="amro-icon"
             onClick={() => {
-              const q = last?.question;
               setOpen(false);
-              navigate({ view: "ask", q: q ?? null, entity: null });
+              onPage();
             }}
             title="Open Amro's page"
             aria-label="Open Amro's page"
           >
             {icon("M9.5 3.5h3v3M12.5 3.5 8 8M6.5 4.5h-3v8h8v-3")}
           </button>
-          {turns.length > 0 && (
+          {onClear && turns.length > 0 && (
             <button
               type="button"
               className="amro-icon"
-              onClick={forgetAmro}
+              onClick={onClear}
               title="Start over"
               aria-label="Start over"
             >
@@ -135,22 +149,19 @@ export function Amro({ route, ix, codeIx, navigate }: Props) {
         <div className="amro-body-scroll" ref={body}>
           {!turns.length ? (
             <div className="amro-hello">
-              <p>
-                I'm Amro. Ask me about this project, or about what's on your screen and I'll explain
-                it with the lines it comes from.
-              </p>
+              <p>{hello}</p>
             </div>
           ) : (
             <ol className="amro-turns">
               {turns.map((t) => (
-                <li key={t.id} className="amro-turn">
+                <li key={t.key} className="amro-turn">
                   <p className="amro-q">
                     {t.question}
                     {t.about && !t.question.toLowerCase().includes(t.about.toLowerCase()) && (
                       <span className="amro-about">about {t.about}</span>
                     )}
                   </p>
-                  <AgentAnswer run={t.run} onOpen={(doc, line) => navigate({ doc, line })} />
+                  {t.answer}
                 </li>
               ))}
             </ol>
@@ -158,14 +169,15 @@ export function Amro({ route, ix, codeIx, navigate }: Props) {
         </div>
 
         <div className="amro-foot">
+          {note && <p className="amro-note">{note}</p>}
           <ul className="amro-chips" aria-label="Try asking">
-            {here.suggestions.slice(0, 3).map((q) => (
+            {suggestions.slice(0, 3).map((q) => (
               <li key={q}>
                 <button
                   type="button"
                   className="idea-chip"
                   onClick={() => ask(q)}
-                  disabled={last?.run.status === "running"}
+                  disabled={busy || disabled}
                 >
                   {q}
                 </button>
@@ -183,16 +195,17 @@ export function Amro({ route, ix, codeIx, navigate }: Props) {
               ref={input}
               className="amro-input"
               aria-label="Ask Amro"
-              placeholder={here.subject ? `Ask about ${here.subject}` : "Ask Amro"}
+              placeholder={placeholder}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               maxLength={500}
               autoComplete="off"
+              disabled={disabled}
             />
             <button
               type="submit"
               className="amro-send"
-              disabled={!draft.trim() || last?.run.status === "running"}
+              disabled={!draft.trim() || busy || disabled}
               aria-label="Send"
             >
               {icon("M8 13V3.5M3.5 8 8 3.5 12.5 8")}
@@ -211,16 +224,66 @@ export function Amro({ route, ix, codeIx, navigate }: Props) {
       >
         <AmroBlob size={56} mood={open && mood === "idle" ? "listening" : mood} named />
         <span className="amro-tip" aria-hidden="true">
-          {here.subject ? (
+          {hint.strong ? (
             <>
-              Ask about <b>{here.subject}</b>
+              {hint.text} <b>{hint.strong}</b>
             </>
           ) : (
-            "Ask Amro"
+            hint.text
           )}
           <kbd>A</kbd>
         </span>
       </button>
     </div>
+  );
+}
+
+/** Amro in a project: it asks about the project, and about what is on screen. */
+export function Amro({
+  route,
+  ix,
+  codeIx,
+  navigate,
+}: {
+  route: Route;
+  ix: ModelIndex;
+  codeIx: ModelIndex | null;
+  navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
+}) {
+  const turns = useAmro();
+  const shown = useShown();
+  const here = useMemo(() => onScreen(route, shown, ix, codeIx), [route, shown, ix, codeIx]);
+  const mood = useAmroMood(turns);
+  const last = turns.at(-1);
+
+  // The Ask page is Amro, whole: the corner gives way to it.
+  if (route.view === "ask") return null;
+
+  return (
+    <AmroDock
+      mood={mood}
+      seeing={
+        here.subject ? (
+          <>
+            Looking at <b>{here.subject}</b>
+          </>
+        ) : (
+          <>Looking at {here.place}</>
+        )
+      }
+      hint={here.subject ? { text: "Ask about", strong: here.subject } : { text: "Ask Amro" }}
+      suggestions={here.suggestions}
+      busy={last?.run.status === "running"}
+      turns={turns.map((t) => ({
+        key: t.id,
+        question: t.question,
+        about: t.about,
+        answer: <AgentAnswer run={t.run} onOpen={(doc, line) => navigate({ doc, line })} />,
+      }))}
+      onAsk={(q) => askAmro(q, here.screen, here.subject)}
+      onPage={() => navigate({ view: "ask", q: last?.question ?? null, entity: null })}
+      onClear={forgetAmro}
+      hello="I'm Amro. Ask me about this project, or about what's on your screen and I'll explain it with the lines it comes from."
+    />
   );
 }

@@ -4,6 +4,8 @@ import { suggestByRules } from "../../../src/idea/suggest";
 import { MAX_QUESTION } from "../../../src/idea/types";
 import type { IdeaForm, IdeaSuggestion, IdeaTurn } from "../api";
 import { useAgentStatus } from "../agentStatus";
+import { useIdeaMood } from "../amro";
+import { AmroBlob } from "./AmroBlob";
 import { Busy } from "./Busy";
 import { Lines } from "./Lines";
 
@@ -47,6 +49,7 @@ export function IdeaAsk({
   const [draft, setDraft] = useState("");
   const status = useAgentStatus();
   const noModel = status !== null && !status.ready;
+  const mood = useIdeaMood(!!asking, error, turns.length);
   // The first page is what Forma offers unasked; each answer is a page after it.
   const [at, setAt] = useState(turns.length);
   const [seen, setSeen] = useState(turns);
@@ -69,16 +72,19 @@ export function IdeaAsk({
 
   return (
     <>
-      <header className="checks-head">
-        <h1>Ask about your idea</h1>
-        <p>
-          <Lines
-            of={[
-              "Add what fits, and the prompt has it at once.",
-              "Ask about anything you're unsure of.",
-            ]}
-          />
-        </p>
+      <header className="checks-head amro-page-head">
+        <AmroBlob size={88} mood={mood} named />
+        <div>
+          <h1>Ask Amro about your idea</h1>
+          <p>
+            <Lines
+              of={[
+                "Add what fits, and the prompt has it at once.",
+                "Ask about anything you're unsure of.",
+              ]}
+            />
+          </p>
+        </div>
       </header>
       <form
         className="ask-form"
@@ -94,7 +100,7 @@ export function IdeaAsk({
             aria-label="Your question"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Ask a question"
+            placeholder="Ask Amro"
             autoComplete="off"
             maxLength={MAX_QUESTION}
           />

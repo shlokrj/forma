@@ -110,17 +110,33 @@ export function moodOf(all: AmroTurn[], justDone: boolean): Mood {
   return justDone ? "happy" : "idle";
 }
 
+/** True for a moment after `done` names a new answer: Amro beams. */
+export function useBeaming(done: string | number | null): boolean {
+  const [beaming, setBeaming] = useState<string | number | null>(null);
+  useEffect(() => {
+    if (done === null) return;
+    setBeaming(done);
+    const t = setTimeout(() => setBeaming(null), 2400);
+    return () => clearTimeout(t);
+  }, [done]);
+  return done !== null && beaming === done;
+}
+
 /** Amro's mood now: pleased for a moment after each answer lands. */
 export function useAmroMood(all: AmroTurn[]): Mood {
   const last = all.at(-1);
-  const [beaming, setBeaming] = useState<number | null>(null);
-  useEffect(() => {
-    if (!last || last.run.status !== "done") return;
-    setBeaming(last.id);
-    const t = setTimeout(() => setBeaming(null), 2400);
-    return () => clearTimeout(t);
-  }, [last?.id, last?.run.status]);
-  return moodOf(all, beaming !== null && beaming === last?.id);
+  const beaming = useBeaming(last?.run.status === "done" ? last.id : null);
+  return moodOf(all, beaming);
+}
+
+/** Amro's mood over an idea, whose answers come whole rather than as steps. */
+export function useIdeaMood(busy: boolean, error: string | null, answers: number): Mood {
+  // The count is only an answer once one has come while this page was open.
+  const [first] = useState(answers);
+  const beaming = useBeaming(answers > first ? answers : null);
+  if (busy) return "thinking";
+  if (error) return "puzzled";
+  return beaming ? "happy" : "idle";
 }
 
 /** The turn that asked this question, unless it failed. */

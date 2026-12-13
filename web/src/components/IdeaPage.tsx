@@ -27,6 +27,7 @@ import { withTransition } from "../transition";
 import { promptChange } from "../promptDiff";
 import { cx } from "./DocMapView";
 import { EditIdea, type Editing } from "./EditIdea";
+import { IdeaAmro } from "./IdeaAmro";
 import { IdeaAsk } from "./IdeaAsk";
 import { IdeaFiles } from "./IdeaFiles";
 import { IdeaMap } from "./IdeaMap";
@@ -89,7 +90,8 @@ function Idea({ start, show, project, onOpened }: Props & { start: ShapedDraft }
   /** Each tab is a step back for the browser, as a project's views are. */
   const go = useCallback((to: IdeaTab) => {
     history.pushState(null, "", location.hash);
-    setPicked(to);
+    // A crossfade, in which Amro flies from the corner to its page and back (decision 030).
+    withTransition(() => setPicked(to));
     page.current?.scrollTo(0, 0);
   }, []);
 
@@ -137,7 +139,7 @@ function Idea({ start, show, project, onOpened }: Props & { start: ShapedDraft }
         about: "The docs your agent will write",
         count: pickedFiles(form, draft.choices).length,
       },
-      { id: "ask", label: "Ask", about: "Suggestions, and answers about your idea" },
+      { id: "ask", label: "Amro", about: "Ask Amro about your idea, and add what it suggests" },
       ...(beside
         ? []
         : [{ id: "prompt" as const, label: "Prompt", about: "What to give your agent" }]),
@@ -534,6 +536,15 @@ function Shaped({
         </div>
       )}
 
+      <IdeaAmro
+        tab={tab}
+        turns={turns}
+        asking={asking.busy ? question : null}
+        busy={asking.busy}
+        error={asking.error}
+        onAsk={(q) => void ask(q)}
+        onTab={onTab}
+      />
       {tab === "ask" && (
         <div key="ask" className="idea-main">
           <IdeaAsk

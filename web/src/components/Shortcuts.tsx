@@ -54,8 +54,9 @@ export const SHORTCUTS: Record<"project" | "idea", Keys[]> = {
     {
       title: "Moving around",
       keys: [
-        { keys: [["1"], ["4"]], does: "Overview, Questions, Files, Ask" },
+        { keys: [["1"], ["4"]], does: "Overview, Questions, Files, Amro" },
         { keys: [["←"], ["→"]], does: "Previous or next question" },
+        { keys: [["a"]], does: "Ask Amro about your idea" },
       ],
     },
     {
