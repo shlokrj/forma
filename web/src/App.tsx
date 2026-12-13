@@ -66,8 +66,11 @@ export function App() {
       setNoProject(false);
       return true;
     } catch (err) {
-      if (err instanceof ApiError && err.code === "no-project") setNoProject(true);
-      else setError((err as Error).message);
+      if (err instanceof ApiError && err.code === "no-project") {
+        // Nothing open any more (closed when its GitHub sign-in went, say): nothing to go back to.
+        setScan(null);
+        setNoProject(true);
+      } else setError((err as Error).message);
       return false;
     }
   }, []);
@@ -273,6 +276,10 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         },
         (err: Error) => setRescanError(err.message),
       );
+    });
+    // The project was closed, as when the GitHub sign-in it was read with ended: back home.
+    events.addEventListener("closed", () => {
+      location.hash = HOME_HASH;
     });
     events.addEventListener("scan-error", (e) => {
       const { message } = JSON.parse((e as MessageEvent<string>).data) as { message: string };

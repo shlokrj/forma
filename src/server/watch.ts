@@ -19,6 +19,8 @@ export interface WatchOptions {
   pollMs?: number;
   /** For tests: the remote to ask instead of github.com. */
   remoteUrl?: string;
+  /** For a private repo: the token to ask GitHub with. */
+  token?: string;
 }
 
 const DEFAULT_DIRS = new Set(DEFAULT_IGNORED_DIRS);

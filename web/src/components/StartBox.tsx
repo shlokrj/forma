@@ -37,7 +37,7 @@ export function StartBox({
   field?: Ref<HTMLTextAreaElement & HTMLInputElement>;
   hint?: ReactNode;
   /** What went wrong, in the hint's place. */
-  error?: string | null;
+  error?: ReactNode;
   action: string;
   ready: boolean;
   /** Another button, before the main one. */
@@ -87,7 +87,11 @@ export function StartBox({
             </label>
             <div className="start-foot">
               {error ? (
-                <p className="start-hint is-error" role="alert" title={error}>
+                <p
+                  className="start-hint is-error"
+                  role="alert"
+                  {...(typeof error === "string" && { title: error })}
+                >
                   <span>{error}</span>
                 </p>
               ) : (

@@ -18,6 +18,8 @@ import { cx } from "./DocMapView";
 import { Dialog } from "./Dialog";
 import { clearProjects, recentProjects } from "./OpenProject";
 import { isTyping, ShortcutList, type KeysOf } from "./Shortcuts";
+import { PrivateRepos } from "./PrivateRepos";
+import { signOut, useGithub } from "../github";
 
 const PAGES = [
   { id: "general", label: "General" },
@@ -172,6 +174,7 @@ function General({ project }: { project?: OpenNow }) {
               : "None is connected, so Forma's own rules read ideas and docs."
         }
       />
+      <GithubRow />
       {project && (
         <Row
           title={project.name}
@@ -310,5 +313,36 @@ function Sure({ word, go, disabled }: { word: string; go: () => void; disabled?:
     >
       {asked ? "Are you sure?" : word}
     </button>
+  );
+}
+
+/** Private repos (decision 033): who is signed in to GitHub here, to sign out; or how to sign in. */
+function GithubRow() {
+  const github = useGithub();
+  const hosted = useHosted();
+  const [signing, setSigning] = useState(false);
+  if (!github || (!hosted && !github.connected)) return null;
+  return (
+    <>
+      <Row
+        title="GitHub"
+        about={
+          github.connected
+            ? `Signed in as ${github.login}, for private repos. Only you see what you open.`
+            : "Sign in to open private repos. Read-only, and only you see them."
+        }
+      >
+        {github.connected ? (
+          <button type="button" className="btn settings-wide" onClick={() => void signOut()}>
+            Sign out
+          </button>
+        ) : (
+          <button type="button" className="btn settings-wide" onClick={() => setSigning(true)}>
+            Sign in
+          </button>
+        )}
+      </Row>
+      <PrivateRepos open={signing} onClose={() => setSigning(false)} />
+    </>
   );
 }

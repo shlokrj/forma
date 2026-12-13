@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { type ScanPayload } from "../api";
 import { HOME_HASH, ideaHash, placeOf } from "../route";
+import { refreshGithub } from "../github";
 import { draftName, lastIdea, lastPlace } from "../ideaDraft";
 import { useHosted } from "../useHosted";
 import { Settings } from "./Settings";
@@ -32,9 +33,16 @@ export function HomePage({
   const [sample, setSample] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
   const [words, setWords] = useState<string | null>(null);
+  /** What GitHub's sign-in came to, said once over the box. */
+  const [signedIn, setSignedIn] = useState<string | null>(null);
   const [listing, setListing] = useState<Door | null>(null);
   const page = useRef<HTMLDivElement>(null);
   const current = useCurrent(scan);
+  useEffect(() => {
+    if (!signedIn) return;
+    const t = setTimeout(() => setSignedIn(null), 9000);
+    return () => clearTimeout(t);
+  }, [signedIn]);
   // The way back is to the page this tab came from: the idea, or else the project.
   const [from] = useState(() => (lastPlace() === "idea" ? lastIdea() : null));
   const back = from ? (
@@ -46,7 +54,20 @@ export function HomePage({
   useEffect(() => {
     const settle = () => {
       if (location.hash === HOME_HASH || placeOf(location.hash)?.at !== "home") return;
+      // Back from signing in to GitHub: the project side, saying how it went.
+      const github = new URLSearchParams(location.hash.split("?")[1] ?? "").get("github");
       history.replaceState(null, "", HOME_HASH);
+      if (github) {
+        void refreshGithub();
+        setDoor("project");
+        setSignedIn(
+          github === "connected"
+            ? "Signed in to GitHub. Paste a link to a private repo you let Forma read."
+            : "GitHub didn't finish signing you in. Try again from “Private repo”.",
+        );
+        focusDoor("project");
+        return;
+      }
       focusDoor("idea");
     };
     settle();
@@ -90,6 +111,11 @@ export function HomePage({
             />
           </p>
           <div className="front-start">
+            {signedIn && (
+              <p className="front-note" role="status">
+                {signedIn}
+              </p>
+            )}
             <Doors door={door} onDoor={setDoor} />
             {/* Both are always laid out, so the box is one size whichever is open. */}
             <div className="front-panels">

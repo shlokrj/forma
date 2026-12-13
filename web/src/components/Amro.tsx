@@ -202,11 +202,7 @@ export function AmroDock({
 
         <div className="amro-foot">
           {note && <p className="amro-note">{note}</p>}
-          <ul
-            ref={chips}
-            className="amro-chips"
-            aria-label="Try asking"
-          >
+          <ul ref={chips} className="amro-chips" aria-label="Try asking">
             {suggestions.slice(0, 5).map((q) => (
               <li key={q}>
                 <button

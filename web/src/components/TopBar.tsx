@@ -7,6 +7,7 @@ import type { MatchState } from "../search";
 import { Chevron, Wordmark } from "./SiteBar";
 import { Settings } from "./Settings";
 import { Tabs } from "./Tabs";
+import { LockMark } from "./PrivateRepos";
 
 interface Props {
   scan: ScanPayload;
@@ -200,6 +201,11 @@ export function TopBar({
       >
         <span className="topbar-name">
           {name}
+          {scan.source.type === "github" && scan.source.private && (
+            <span className="crumb-lock" title="Private: only you see it">
+              <LockMark />
+            </span>
+          )}
           <Chevron />
         </span>
         <span className="topbar-stats" title={liveNote ? liveTitle : undefined}>

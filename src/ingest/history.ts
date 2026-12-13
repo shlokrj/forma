@@ -9,6 +9,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { gitEnv } from "./github.js";
 import { DEFAULT_IGNORED_DIRS } from "./local.js";
 import type { SourceInfo } from "./types.js";
 
@@ -34,10 +35,10 @@ const MIN_REMOVED = 3;
 /** How far back to look: docs removed longer ago than this are not what the reader wants. */
 const HISTORY_DEPTH = 1000;
 
-async function git(args: string[], cwd?: string): Promise<string> {
+async function git(args: string[], cwd?: string, token?: string): Promise<string> {
   const { stdout } = await run("git", args, {
     cwd,
-    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    env: gitEnv(token),
     maxBuffer: 64 * 1024 * 1024,
   });
   return stdout.trim();
@@ -110,7 +111,7 @@ export async function findEarlierDocs(
  */
 export async function earlierDocs(
   source: SourceInfo,
-  options: { remoteUrl?: string } = {},
+  options: { remoteUrl?: string; token?: string } = {},
 ): Promise<EarlierDocs | null> {
   if (source.type !== "github" || source.pinned) return null;
   const remote = options.remoteUrl ?? `${source.url}.git`;
@@ -125,7 +126,7 @@ export async function earlierDocs(
       String(HISTORY_DEPTH),
     ];
     if (source.ref) args.push("--branch", source.ref);
-    await git([...args, "--", remote, dir]);
+    await git([...args, "--", remote, dir], undefined, options.token);
     const found = await findEarlierDocs(dir, source.commit ?? "HEAD", source.subpath);
     if (!found) return null;
     const where = source.subpath

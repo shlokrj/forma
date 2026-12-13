@@ -12,6 +12,8 @@ export type SourceInfo =
       pinned?: boolean;
       /** Sub-folder of the repo that was scanned, if not the whole repo. */
       subpath?: string;
+      /** Read with someone's GitHub sign-in, as GitHub said it is private (decision 033). */
+      private?: boolean;
     };
 
 /** One Markdown (or agent-instruction) file found during ingestion. */

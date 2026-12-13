@@ -4,6 +4,9 @@ import { storedChanged, useStored } from "../stored";
 import { useHosted } from "../useHosted";
 import { Busy } from "./Busy";
 import { StartBox, StartList } from "./StartBox";
+import { GithubMark, LockMark, PrivateRepos } from "./PrivateRepos";
+import { cx } from "./DocMapView";
+import { useGithub } from "../github";
 
 const RECENT_KEY = "forma.recent";
 const MAX_RECENT = 6;
@@ -103,6 +106,8 @@ export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: Op
   const request = useRef<AbortController | null>(null);
   // A hosted Forma runs on a server: it can't see folders on your computer, so it doesn't offer them.
   const hosted = useHosted();
+  const github = useGithub();
+  const [privateOpen, setPrivate] = useState(false);
   const allRecent = useStored(recentProjects);
   const mine = hosted ? allRecent.filter(isGithub) : allRecent;
   const recent = mine.slice(0, rows ?? MAX_RECENT);
@@ -153,73 +158,105 @@ export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: Op
   }, [fill]);
 
   return (
-    <StartBox
-      id={id ?? own}
-      label={hosted ? "GitHub link" : "GitHub link or folder path"}
-      value={value}
-      onChange={setValue}
-      onSubmit={() => void submit(value)}
-      placeholder="github.com/owner/repo"
-      field={field}
-      hint={
-        hosted
-          ? "A branch, folder or commit link works too."
-          : "A folder path or a commit works too."
-      }
-      error={error}
-      action="Open it"
-      ready={!!value.trim()}
-      extra={
-        hosted === false && (
-          <button
-            type="button"
-            className="btn"
-            onClick={() => void browse()}
-            disabled={picking}
-            title="Opens your computer's own folder window"
-          >
-            Choose a folder
-          </button>
-        )
-      }
-      busy={
-        busy && (
-          <Busy
-            title={`Reading ${shortName(busy)}`}
-            note={
-              isGithub(busy)
-                ? "The Markdown and the code beside it. A big repo can take a minute."
-                : "The Markdown and the code beside it."
-            }
-            onStop={() => request.current?.abort()}
-          />
-        )
-      }
-    >
-      <StartList
-        title={recent.length ? "Your projects" : "Or try one"}
-        {...(onAll && mine.length > recent.length && { all: { count: mine.length, go: onAll } })}
-        items={[
-          ...recent.map((r) => ({
-            key: r,
-            name: shortName(r),
-            note: shortName(r) === current ? "Open now" : isGithub(r) ? "GitHub" : r,
-            here: shortName(r) === current,
-            go: () => void submit(r),
-            ...(!rows && { drop: { word: "Remove", go: () => forgetProject(r) } }),
-          })),
-          ...(sample
-            ? [
-                {
-                  key: SAMPLE,
-                  name: shortName(SAMPLE),
-                  note: "An example",
-                  go: () => void submit(SAMPLE),
-                },
-              ]
-            : []),
-        ]}
-      />
-    </StartBox>
+    <>
+      <StartBox
+        id={id ?? own}
+        label={hosted ? "GitHub link" : "GitHub link or folder path"}
+        value={value}
+        onChange={setValue}
+        onSubmit={() => void submit(value)}
+        placeholder="github.com/owner/repo"
+        field={field}
+        hint={
+          hosted
+            ? "A branch, folder or commit link works too."
+            : "A folder path or a commit works too."
+        }
+        error={
+          error &&
+          (hosted && !github?.connected && /may be private/.test(error) ? (
+            <>
+              {error}{" "}
+              <button type="button" className="link-btn" onClick={() => setPrivate(true)}>
+                Connect GitHub
+              </button>
+            </>
+          ) : (
+            error
+          ))
+        }
+        action="Open it"
+        ready={!!value.trim()}
+        extra={
+          hosted === false ? (
+            <button
+              type="button"
+              className="btn"
+              onClick={() => void browse()}
+              disabled={picking}
+              title="Opens your computer's own folder window"
+            >
+              Choose a folder
+            </button>
+          ) : (
+            hosted && (
+              // A hosted Forma reads private repos with the visitor's own GitHub sign-in.
+              <button
+                type="button"
+                className={cx("btn private-btn", github?.connected && "is-on")}
+                onClick={() => setPrivate(true)}
+                title={
+                  github?.connected
+                    ? `Signed in to GitHub as ${github.login}`
+                    : "Open a private repo with your GitHub sign-in"
+                }
+              >
+                {github?.connected ? <GithubMark /> : <LockMark />}
+                {github?.connected ? github.login : "Private repo"}
+              </button>
+            )
+          )
+        }
+        busy={
+          busy && (
+            <Busy
+              title={`Reading ${shortName(busy)}`}
+              note={
+                isGithub(busy)
+                  ? "The Markdown and the code beside it. A big repo can take a minute."
+                  : "The Markdown and the code beside it."
+              }
+              onStop={() => request.current?.abort()}
+            />
+          )
+        }
+      >
+        <StartList
+          title={recent.length ? "Your projects" : "Or try one"}
+          {...(onAll && mine.length > recent.length && { all: { count: mine.length, go: onAll } })}
+          items={[
+            ...recent.map((r) => ({
+              key: r,
+              name: shortName(r),
+              note: shortName(r) === current ? "Open now" : isGithub(r) ? "GitHub" : r,
+              here: shortName(r) === current,
+              go: () => void submit(r),
+              ...(!rows && { drop: { word: "Remove", go: () => forgetProject(r) } }),
+            })),
+            ...(sample
+              ? [
+                  {
+                    key: SAMPLE,
+                    name: shortName(SAMPLE),
+                    note: "An example",
+                    go: () => void submit(SAMPLE),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </StartBox>
+      {hosted && <PrivateRepos open={privateOpen} onClose={() => setPrivate(false)} />}
+    </>
   );
 }

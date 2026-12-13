@@ -27,6 +27,25 @@ import { createReader, type Reader } from "../reader/reader.js";
 import type { DocReading, ReadingStatus } from "../reader/types.js";
 import { isCommitRef, parseGithubUrl } from "../ingest/github.js";
 import { earlierDocs, type EarlierDocs } from "../ingest/history.js";
+import {
+  exchangeCode,
+  GITHUB,
+  installationsOf,
+  revoke,
+  githubAppFrom,
+  isPrivateRepo,
+  liveToken,
+  signedOut,
+  signInUrl,
+  statusOf,
+  userOf,
+  type GithubApp,
+  type GithubEndpoints,
+  type GithubSignIn,
+  type GithubStatus,
+} from "./githubAuth.js";
+import { randomBytes } from "node:crypto";
+import { createSessions, overHttps } from "./sessions.js";
 import { pickFolder } from "./pickFolder.js";
 import { watchSource, type WatchOptions } from "./watch.js";
 
@@ -49,6 +68,8 @@ export interface InfoPayload {
   /** Started with a project (`forma serve ./repo`), so a first visit goes straight to it. */
   given: boolean;
 }
+
+export type { GithubStatus };
 
 /** GET /api/earlier-docs: for a repo with no docs now, the last commit that had them. */
 export interface EarlierPayload {
@@ -121,6 +142,13 @@ export interface ServeOptions {
   read?: boolean;
   /** Keep readings on disk between runs. Default true; tests turn it off. */
   readerCache?: boolean;
+  /**
+   * Private repos (decision 033). The GitHub App people sign in through (from FORMA_GITHUB_* in
+   * the environment by default), and where GitHub is, for tests.
+   */
+  github?: { app?: GithubApp | null; endpoints?: GithubEndpoints; publicUrl?: string };
+  /** On a hosted Forma, how many visitors have a project open at once, and for how long. */
+  sessions?: { max?: number; idleMs?: number };
 }
 
 export interface RunningServer {
@@ -342,251 +370,462 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
     };
   };
 
-  let input: string | null = options.input ?? null;
-  let current: ScanResult | null = input ? await scan(input, scanOptions) : null;
   const watching = options.watch ?? true;
-  const liveFor = (result: ScanResult): ScanPayload["live"] =>
-    !watching || (result.source.type === "github" && result.source.pinned)
-      ? "off"
-      : result.source.type === "github"
-        ? "polling"
-        : "watching";
-  let payload: ScanPayload | null = current
-    ? toPayload(current, new Date(), liveFor(current))
-    : null;
-  /** Docs the project's history had, looked for once per source. */
-  let earlier: { key: string; found: Promise<EarlierDocs | null> } | null = null;
-  /** Indexes for questions, built on the first question after each scan. */
-  let queries: QueryContext | null = null;
-  const queryContext = () => (queries ??= contextOf(current!));
-  let rescanning: Promise<void> | null = null;
-  /** Files changed while a scan was running: scan once more when it is done. */
-  let stale: string | null = null;
-  const clients = new Set<ServerResponse>();
+  const app = options.github?.app === undefined ? githubAppFrom(process.env) : options.github.app;
+  const ends = options.github?.endpoints ?? GITHUB;
 
-  const send = (event: string, data: unknown) => {
-    for (const res of clients) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
-  };
-
-  /** The open project's reading, while it runs and after. */
-  let reading: { base: ScanResult; latest: ScanResult; abort: AbortController } | null = null;
-  let readingStatus: ReadingStatus | null = null;
-  /** What a model said the open project's parts are (decision 029), for the project read. */
-  let codeWords: { input: string | null; words: CodeWords } | null = null;
-  const withReading = (p: ScanPayload): ScanPayload => {
-    const words = codeWords && codeWords.input === input ? codeWords.words : null;
-    const q = words ? { ...p, codeMap: applyWords(p.codeMap, words) } : p;
-    return readingStatus ? { ...q, reading: readingStatus } : q;
-  };
-
-  /** Ask the model that read the docs to name the code's parts too: one request, then cached. */
-  const describe = async (r: Reader, job: { abort: AbortController }) => {
-    const base = current;
-    if (!base || !base.codeMap.parts.length) return;
-    const readme = base.docs.find(
-      (d) => /(^|\/)readme\.mdx?$/i.test(d.path) && !d.path.includes("/"),
-    );
-    try {
-      await askGate();
-      const words = await describeCode({
-        config: r.config,
-        chat: agentOpts.chat ?? providerChat,
-        map: base.codeMap,
-        code: base.code,
-        readme: readme?.content ?? null,
-        signal: job.abort.signal,
-        env: agentOpts.env ?? process.env,
-        persist: options.readerCache !== false,
-      });
-      if (!words || job.abort.signal.aborted || current !== base) return;
-      codeWords = { input, words };
-      send("scan", {
-        scannedAt: new Date().toISOString(),
-        reason: "described",
-      } satisfies ScanEvent);
-    } catch {
-      // The folder names stand.
-    }
-  };
-
-  const startReading = async () => {
-    reading?.abort.abort();
-    reading = null;
-    readingStatus = null;
-    const base = current;
-    if (!base) return;
-    let r = await getReader().catch(() => null);
-    if (!r || current !== base) return;
-    const job = { base, latest: base, abort: new AbortController() };
-    reading = job;
-    const status: ReadingStatus = {
-      state: "reading",
-      provider: r.config.label,
-      model: r.config.model,
-      read: 0,
-      total: 0,
-      failed: 0,
+  /**
+   * One person's Forma (decision 033): the project they have open, its readings, its watcher and
+   * the pages listening for changes, and their GitHub sign-in. On a computer there is one; on a
+   * hosted Forma, one per visitor, so nobody sees what another opened.
+   */
+  const makeWorkspace = (first: string | null) => {
+    const auth: GithubSignIn = signedOut();
+    /** Scan options for this workspace: the shared ones, with its GitHub sign-in's token. */
+    const optionsFor = async (signal?: AbortSignal): Promise<ScanOptions> => {
+      const token = await liveToken(auth, app, ends);
+      return { ...scanOptions, ...(token ? { token } : {}), ...(signal ? { signal } : {}) };
     };
-    readingStatus = status;
-    /** Build the model again from what has been read, if this project is still the one open. */
-    const apply = (readings: ReadonlyMap<string, DocReading>) => {
-      if (current !== job.latest || job.abort.signal.aborted) return;
-      const next = remodel(job.base, readings);
-      job.latest = next;
-      current = next;
-      queries = null;
-      payload = toPayload(next, new Date(), liveFor(next));
-      send("scan", { scannedAt: payload.scannedAt, reason: "read" } satisfies ScanEvent);
-    };
-    const usedByScan = base.readBy?.docs ?? 0;
-    let applied = usedByScan;
-    let lastApply = Date.now();
-    try {
-      const have = new Map<string, DocReading>();
-      const lookup = await scanOptions.readings!();
-      for (const doc of base.docs) {
-        if (doc.content === undefined) continue;
-        const hit = await lookup?.({ ...doc, content: doc.content });
-        if (hit) have.set(doc.path, hit);
+    /** Read `target`, and mark it private when the sign-in reads it and GitHub says it is. */
+    const read = async (target: string, signal?: AbortSignal): Promise<ScanResult> => {
+      const opts = await optionsFor(signal);
+      const result = await scan(target, opts);
+      const src = result.source;
+      if (opts.token && src.type === "github") {
+        const priv = await isPrivateRepo(opts.token, src.owner, src.repo, ends);
+        if (priv) src.private = true;
       }
-      const progress: Parameters<Reader["readAll"]>[1] = ({ readings: soFar, ...p }) => {
-        delete status.error;
-        Object.assign(status, p);
-        send("reading", status);
-        // While a long read runs, show what is read so far every half minute.
-        if (soFar.size > applied && Date.now() - lastApply > 30_000) {
-          applied = soFar.size;
-          lastApply = Date.now();
-          apply(soFar);
-        }
+      return result;
+    };
+    let input: string | null = first;
+    let current: ScanResult | null = null;
+    const liveFor = (result: ScanResult): ScanPayload["live"] =>
+      !watching || (result.source.type === "github" && result.source.pinned)
+        ? "off"
+        : result.source.type === "github"
+          ? "polling"
+          : "watching";
+    let payload: ScanPayload | null = null;
+    /** Docs the project's history had, looked for once per source. */
+    let earlier: { key: string; found: Promise<EarlierDocs | null> } | null = null;
+    /** Indexes for questions, built on the first question after each scan. */
+    let queries: QueryContext | null = null;
+    const queryContext = () => (queries ??= contextOf(current!));
+    let rescanning: Promise<void> | null = null;
+    /** Files changed while a scan was running: scan once more when it is done. */
+    let stale: string | null = null;
+    const clients = new Set<ServerResponse>();
+
+    const send = (event: string, data: unknown) => {
+      for (const res of clients) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    };
+
+    /** The open project's reading, while it runs and after. */
+    let reading: { base: ScanResult; latest: ScanResult; abort: AbortController } | null = null;
+    let readingStatus: ReadingStatus | null = null;
+    /** What a model said the open project's parts are (decision 029), for the project read. */
+    let codeWords: { input: string | null; words: CodeWords } | null = null;
+    const withReading = (p: ScanPayload): ScanPayload => {
+      const words = codeWords && codeWords.input === input ? codeWords.words : null;
+      const q = words ? { ...p, codeMap: applyWords(p.codeMap, words) } : p;
+      return readingStatus ? { ...q, reading: readingStatus } : q;
+    };
+
+    /** Ask the model that read the docs to name the code's parts too: one request, then cached. */
+    const describe = async (r: Reader, job: { abort: AbortController }) => {
+      const base = current;
+      if (!base || !base.codeMap.parts.length) return;
+      const readme = base.docs.find(
+        (d) => /(^|\/)readme\.mdx?$/i.test(d.path) && !d.path.includes("/"),
+      );
+      try {
+        await askGate();
+        const words = await describeCode({
+          config: r.config,
+          chat: agentOpts.chat ?? providerChat,
+          map: base.codeMap,
+          code: base.code,
+          readme: readme?.content ?? null,
+          signal: job.abort.signal,
+          env: agentOpts.env ?? process.env,
+          persist: options.readerCache !== false,
+        });
+        if (!words || job.abort.signal.aborted || current !== base) return;
+        codeWords = { input, words };
+        send("scan", {
+          scannedAt: new Date().toISOString(),
+          reason: "described",
+        } satisfies ScanEvent);
+      } catch {
+        // The folder names stand.
+      }
+    };
+
+    const startReading = async () => {
+      reading?.abort.abort();
+      reading = null;
+      readingStatus = null;
+      const base = current;
+      if (!base) return;
+      let r = await getReader().catch(() => null);
+      if (!r || current !== base) return;
+      const job = { base, latest: base, abort: new AbortController() };
+      reading = job;
+      const status: ReadingStatus = {
+        state: "reading",
+        provider: r.config.label,
+        model: r.config.model,
+        read: 0,
+        total: 0,
+        failed: 0,
       };
-      // A model that is used up part way hands the docs left to the next one.
-      const tried = new Set<Reader>();
-      /** Why each model stopped: all of them are said, not only the last one's. */
-      const whys = new Map<string, string[]>();
-      let readings: Map<string, DocReading>;
-      for (;;) {
-        tried.add(r);
-        readings = await r.readAll(base.docs, progress, job.abort.signal, have);
+      readingStatus = status;
+      /** Build the model again from what has been read, if this project is still the one open. */
+      const apply = (readings: ReadonlyMap<string, DocReading>) => {
+        if (current !== job.latest || job.abort.signal.aborted) return;
+        const next = remodel(job.base, readings);
+        job.latest = next;
+        current = next;
+        queries = null;
+        payload = toPayload(next, new Date(), liveFor(next));
+        send("scan", { scannedAt: payload.scannedAt, reason: "read" } satisfies ScanEvent);
+      };
+      const usedByScan = base.readBy?.docs ?? 0;
+      let applied = usedByScan;
+      let lastApply = Date.now();
+      try {
+        const have = new Map<string, DocReading>();
+        const lookup = await scanOptions.readings!();
+        for (const doc of base.docs) {
+          if (doc.content === undefined) continue;
+          const hit = await lookup?.({ ...doc, content: doc.content });
+          if (hit) have.set(doc.path, hit);
+        }
+        const progress: Parameters<Reader["readAll"]>[1] = ({ readings: soFar, ...p }) => {
+          delete status.error;
+          Object.assign(status, p);
+          send("reading", status);
+          // While a long read runs, show what is read so far every half minute.
+          if (soFar.size > applied && Date.now() - lastApply > 30_000) {
+            applied = soFar.size;
+            lastApply = Date.now();
+            apply(soFar);
+          }
+        };
+        // A model that is used up part way hands the docs left to the next one.
+        const tried = new Set<Reader>();
+        /** Why each model stopped: all of them are said, not only the last one's. */
+        const whys = new Map<string, string[]>();
+        let readings: Map<string, DocReading>;
+        for (;;) {
+          tried.add(r);
+          readings = await r.readAll(base.docs, progress, job.abort.signal, have);
+          if (job.abort.signal.aborted) return;
+          if (!status.failed) break;
+          if (status.error)
+            whys.set(status.error, [...(whys.get(status.error) ?? []), status.model]);
+          const next = await getReader();
+          if (!next || tried.has(next)) break;
+          for (const [path, reading] of readings) have.set(path, reading);
+          r = next;
+          status.provider = r.config.label;
+          status.model = r.config.model;
+        }
         if (job.abort.signal.aborted) return;
-        if (!status.failed) break;
-        if (status.error) whys.set(status.error, [...(whys.get(status.error) ?? []), status.model]);
-        const next = await getReader();
-        if (!next || tried.has(next)) break;
-        for (const [path, reading] of readings) have.set(path, reading);
-        r = next;
-        status.provider = r.config.label;
-        status.model = r.config.model;
+        if (status.failed && whys.size)
+          status.error = [...whys].map(([why, models]) => `${models.join(", ")}: ${why}`).join(" ");
+        status.state = status.read === 0 && status.failed > 0 ? "failed" : "done";
+        if (readings.size !== applied || applied !== usedByScan) apply(readings);
+        send("reading", status);
+        if (status.state === "done" || !base.docs.length) await describe(r, job);
+      } catch (err) {
+        if (job.abort.signal.aborted) return;
+        status.state = "failed";
+        status.error = err instanceof Error ? err.message : String(err);
+        send("reading", status);
       }
-      if (job.abort.signal.aborted) return;
-      if (status.failed && whys.size)
-        status.error = [...whys].map(([why, models]) => `${models.join(", ")}: ${why}`).join(" ");
-      status.state = status.read === 0 && status.failed > 0 ? "failed" : "done";
-      if (readings.size !== applied || applied !== usedByScan) apply(readings);
-      send("reading", status);
-      if (status.state === "done" || !base.docs.length) await describe(r, job);
-    } catch (err) {
-      if (job.abort.signal.aborted) return;
-      status.state = "failed";
-      status.error = err instanceof Error ? err.message : String(err);
-      send("reading", status);
-    }
-  };
+    };
 
-  const rescan = (reason = "manual"): Promise<void> => {
-    if (rescanning) {
-      if (reason !== "manual") stale = reason;
+    const rescan = (reason = "manual"): Promise<void> => {
+      if (rescanning) {
+        if (reason !== "manual") stale = reason;
+        return rescanning;
+      }
+      const target = input;
+      if (!target) return Promise.resolve();
+      rescanning = read(target)
+        .then(async (result) => {
+          // Another project was opened while this one was being read.
+          if (input !== target) return void (await removeClone(result));
+          const previous = current;
+          current = result;
+          queries = null;
+          payload = toPayload(result, new Date(), liveFor(result));
+          send("scan", { scannedAt: payload.scannedAt, reason } satisfies ScanEvent);
+          void startReading();
+          if (previous) await removeClone(previous);
+        })
+        .catch((err: Error) => {
+          send("scan-error", { message: err.message, reason });
+          if (reason === "manual") throw err;
+        })
+        .finally(() => {
+          rescanning = null;
+          if (stale) {
+            const next = stale;
+            stale = null;
+            void rescan(next);
+          }
+        });
       return rescanning;
-    }
-    const target = input;
-    if (!target) return Promise.resolve();
-    rescanning = scan(target, scanOptions)
-      .then(async (result) => {
-        // Another project was opened while this one was being read.
-        if (input !== target) return void (await removeClone(result));
-        const previous = current;
+    };
+
+    let stopWatching: () => void = () => {};
+    const startWatching = async () => {
+      stopWatching();
+      stopWatching = () => {};
+      if (!watching || !input || !current) return;
+      const token = await liveToken(auth, app, ends);
+      stopWatching = await watchSource(
+        input,
+        () => current!,
+        (reason) => void rescan(reason),
+        {
+          exclude: scanOptions.exclude,
+          respectGitignore: scanOptions.respectGitignore,
+          ...(typeof watching === "object" ? watching : {}),
+          ...(token ? { token } : {}),
+        },
+      );
+    };
+
+    /** Repos read at a commit, kept after another project is opened so going back is instant. */
+    let kept: ScanResult[] = [];
+    /** Done with a project: a pinned one is kept (the oldest kept goes), anything else removed. */
+    const retire = async (result: ScanResult) => {
+      const key = pinnedKey(result);
+      if (!key) return removeClone(result);
+      kept = [result, ...kept.filter((k) => pinnedKey(k) !== key)];
+      for (const old of kept.splice(KEPT_COMMITS)) await removeClone(old);
+    };
+
+    /** Opening runs one at a time; a failed open leaves the current project as it was. */
+    let opening: Promise<unknown> = Promise.resolve();
+    /** Opens a project for whoever is looking, unless whoever asked stopped before it was read. */
+    const open = (next: string, signal: AbortSignal): Promise<ScanPayload> => {
+      const run = opening.then(async () => {
+        await rescanning?.catch(() => {});
+        signal.throwIfAborted();
+        const again = keptFor(current ? [current, ...kept] : kept, next);
+        if (again) kept = kept.filter((k) => k !== again);
+        const result = again ?? (await read(next, signal));
+        if (signal.aborted) {
+          // Read, but no longer wanted.
+          await retire(result);
+          signal.throwIfAborted();
+        }
+        const previous = current === result ? null : current;
+        input = next;
         current = result;
         queries = null;
-        payload = toPayload(result, new Date(), liveFor(result));
-        send("scan", { scannedAt: payload.scannedAt, reason } satisfies ScanEvent);
+        stale = null;
+        const opened = toPayload(result, new Date(), liveFor(result));
+        payload = opened;
+        await startWatching();
+        send("scan", { scannedAt: opened.scannedAt, reason: "opened" } satisfies ScanEvent);
         void startReading();
-        if (previous) await removeClone(previous);
-      })
-      .catch((err: Error) => {
-        send("scan-error", { message: err.message, reason });
-        if (reason === "manual") throw err;
-      })
-      .finally(() => {
-        rescanning = null;
-        if (stale) {
-          const next = stale;
-          stale = null;
-          void rescan(next);
-        }
+        if (previous) await retire(previous);
+        return opened;
       });
-    return rescanning;
-  };
+      opening = run.catch(() => {});
+      return run;
+    };
 
-  let stopWatching: () => void = () => {};
-  const startWatching = async () => {
-    stopWatching();
-    stopWatching = () => {};
-    if (!watching || !input || !current) return;
-    stopWatching = await watchSource(
-      input,
-      () => current!,
-      (reason) => void rescan(reason),
-      {
-        exclude: scanOptions.exclude,
-        respectGitignore: scanOptions.respectGitignore,
-        ...(typeof watching === "object" ? watching : {}),
-      },
-    );
-  };
-  await startWatching();
-  void startReading();
-
-  /** Repos read at a commit, kept after another project is opened so going back is instant. */
-  let kept: ScanResult[] = [];
-  /** Done with a project: a pinned one is kept (the oldest kept goes), anything else removed. */
-  const retire = async (result: ScanResult) => {
-    const key = pinnedKey(result);
-    if (!key) return removeClone(result);
-    kept = [result, ...kept.filter((k) => pinnedKey(k) !== key)];
-    for (const old of kept.splice(KEPT_COMMITS)) await removeClone(old);
-  };
-
-  /** Opening runs one at a time; a failed open leaves the current project as it was. */
-  let opening: Promise<unknown> = Promise.resolve();
-  /** Opens a project for everyone looking, unless whoever asked stopped before it was read. */
-  const open = (next: string, signal: AbortSignal): Promise<ScanPayload> => {
-    const run = opening.then(async () => {
-      await rescanning?.catch(() => {});
-      signal.throwIfAborted();
-      const again = keptFor(current ? [current, ...kept] : kept, next);
-      if (again) kept = kept.filter((k) => k !== again);
-      const result = again ?? (await scan(next, { ...scanOptions, signal }));
-      if (signal.aborted) {
-        // Read, but no longer wanted.
-        await retire(result);
-        signal.throwIfAborted();
-      }
-      const previous = current === result ? null : current;
-      input = next;
-      current = result;
+    /** Forget the open project: as when the sign-in it was read with is gone. */
+    const closeProject = async () => {
+      const was = current;
+      reading?.abort.abort();
+      reading = null;
+      readingStatus = null;
+      stopWatching();
+      stopWatching = () => {};
+      input = null;
+      current = null;
+      payload = null;
       queries = null;
-      stale = null;
-      const opened = toPayload(result, new Date(), liveFor(result));
-      payload = opened;
+      earlier = null;
+      codeWords = null;
+      send("closed", {});
+      if (was) await removeClone(was);
+    };
+    const ready: Promise<void> = (async () => {
+      if (!first) return;
+      current = await read(first);
+      payload = toPayload(current, new Date(), liveFor(current));
       await startWatching();
-      send("scan", { scannedAt: opened.scannedAt, reason: "opened" } satisfies ScanEvent);
       void startReading();
-      if (previous) await retire(previous);
-      return opened;
-    });
-    opening = run.catch(() => {});
-    return run;
+    })();
+
+    return {
+      auth,
+      ready,
+      clients,
+      open,
+      rescan,
+      closeProject,
+      withReading,
+      queryContext,
+      get current() {
+        return current;
+      },
+      get payload() {
+        return payload;
+      },
+      /** The parts as the page names them: a model's words when it gave some (decision 029). */
+      words: () => (codeWords && codeWords.input === input ? codeWords.words : null),
+      earlierDocs: async () => {
+        const source = current!.source;
+        const key = JSON.stringify(source);
+        if (earlier?.key !== key) {
+          const token = await liveToken(auth, app, ends);
+          earlier = {
+            key,
+            found: earlierDocs(source, {
+              remoteUrl: scanOptions.remoteUrl,
+              ...(token ? { token } : {}),
+            }).catch(() => null),
+          };
+        }
+        return earlier.found;
+      },
+      async close() {
+        stopWatching();
+        reading?.abort.abort();
+        for (const res of clients) res.end();
+        clients.clear();
+        await rescanning?.catch(() => {});
+        if (current) await removeClone(current);
+        for (const k of kept) await removeClone(k);
+        kept = [];
+      },
+    };
   };
+  type Workspace = ReturnType<typeof makeWorkspace>;
+
+  /** On a computer: one workspace, ready before the server answers anything. */
+  const only = shared ? null : makeWorkspace(options.input ?? null);
+  await only?.ready;
+  /** On a hosted Forma: one per visitor, each starting with the project it was started with. */
+  const sessions = createSessions<Workspace>({
+    start: () => makeWorkspace(options.input ?? null),
+    end: (ws) => ws.close(),
+    max: options.sessions?.max ?? 40,
+    idleMs: options.sessions?.idleMs ?? 45 * 60_000,
+  });
+  const sweeping = setInterval(() => void sessions.sweep(), 5 * 60_000);
+  sweeping.unref();
+  const workspaceOf = async (req: IncomingMessage, res: ServerResponse): Promise<Workspace> => {
+    const ws = only ?? sessions.of(req, res);
+    await ws.ready.catch(() => {});
+    return ws;
+  };
+
+  /** Where GitHub sends people back to after they sign in. */
+  const callbackUrl = (req: IncomingMessage) => {
+    const base =
+      options.github?.publicUrl ??
+      process.env.FORMA_PUBLIC_URL ??
+      `${overHttps(req) ? "https" : "http"}://${req.headers.host}`;
+    return `${base.replace(/\/+$/, "")}/api/github/callback`;
+  };
+  const githubStatus = (ws: Workspace): GithubStatus => statusOf(ws.auth, app, ends.web);
+  /** The sign-in changed: an open private project read with the old one goes. */
+  const signedOutOf = async (ws: Workspace) => {
+    const src = ws.current?.source;
+    if (src?.type === "github" && src.private) await ws.closeProject();
+  };
+
+  const redirect = (res: ServerResponse, to: string) => {
+    res.writeHead(302, { location: to, "cache-control": "no-store" });
+    res.end();
+  };
+
+  /** Private repos (decision 033): signing in to GitHub, and out. */
+  async function githubRoute(
+    req: IncomingMessage,
+    res: ServerResponse,
+    pathname: string,
+    url: URL,
+  ): Promise<void> {
+    const ws = await workspaceOf(req, res);
+    const auth = ws.auth;
+    if (pathname === "/api/github" && req.method === "GET") {
+      await liveToken(auth, app, ends);
+      return sendJson(res, 200, githubStatus(ws));
+    }
+    if (pathname === "/api/github/token" && req.method === "POST") {
+      if (!fromThisApp(req, res)) return;
+      let token: string;
+      try {
+        const body = (await readJson(req)) as { token?: unknown };
+        token = typeof body.token === "string" ? body.token.trim() : "";
+      } catch {
+        return sendJson(res, 400, { error: 'Send the token as JSON: {"token": "…"}.' });
+      }
+      if (!/^[A-Za-z0-9_]{20,255}$/.test(token)) {
+        return sendJson(res, 400, { error: "That doesn't look like a GitHub token." });
+      }
+      try {
+        const login = await userOf(token, ends);
+        if (auth.via === "app" && auth.token && app) await revoke(app, auth.token, ends);
+        Object.assign(auth, signedOut(), { token, login, via: "token" });
+        return sendJson(res, 200, githubStatus(ws));
+      } catch (err) {
+        return sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
+      }
+    }
+    if (pathname === "/api/github/sign-out" && req.method === "POST") {
+      if (!fromThisApp(req, res)) return;
+      if (auth.via === "app" && auth.token && app) await revoke(app, auth.token, ends);
+      Object.assign(auth, signedOut());
+      await signedOutOf(ws);
+      return sendJson(res, 200, githubStatus(ws));
+    }
+    if (pathname === "/api/github/sign-in" && req.method === "GET") {
+      if (!app)
+        return sendJson(res, 404, { error: "This Forma has no GitHub App to sign in with." });
+      auth.state = randomBytes(24).toString("base64url");
+      return redirect(res, signInUrl(app, auth.state, callbackUrl(req), ends));
+    }
+    if (pathname === "/api/github/callback" && req.method === "GET") {
+      if (!app) return redirect(res, "/#/?github=off");
+      const code = url.searchParams.get("code");
+      const state = url.searchParams.get("state");
+      // Back from picking repos, already signed in: nothing more to do.
+      if (!code && url.searchParams.get("setup_action") && auth.token) {
+        return redirect(res, "/#/?github=connected");
+      }
+      // A state is good for one answer: right or wrong, it is spent.
+      const expected = auth.state;
+      delete auth.state;
+      if (!code || !state || !expected || state !== expected) {
+        return redirect(res, "/#/?github=failed");
+      }
+      try {
+        const got = await exchangeCode(app, code, callbackUrl(req), ends);
+        const login = await userOf(got.token!, ends);
+        Object.assign(auth, signedOut(), got, { login, via: "app" });
+      } catch {
+        return redirect(res, "/#/?github=failed");
+      }
+      // Signed in, but the app reads no repos yet: pick them on GitHub, then come back here.
+      if ((await installationsOf(auth.token!, ends)) === 0) {
+        return redirect(res, `${ends.web}/apps/${app.slug}/installations/new`);
+      }
+      return redirect(res, "/#/?github=connected");
+    }
+    return sendJson(res, 404, { error: "Unknown endpoint" });
+  }
 
   async function serveStatic(req: IncomingMessage, res: ServerResponse, pathname: string) {
     if (!webDir) {
@@ -624,10 +863,14 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       const { pathname } = url;
 
       if (pathname === "/api/scan" && req.method === "GET") {
-        if (!payload) {
+        const ws = await workspaceOf(req, res);
+        if (!ws.payload) {
           return sendJson(res, 404, { error: "No project is open yet.", code: "no-project" });
         }
-        return sendJson(res, 200, withReading(payload));
+        return sendJson(res, 200, ws.withReading(ws.payload));
+      }
+      if (pathname.startsWith("/api/github")) {
+        return await githubRoute(req, res, pathname, url);
       }
       if (pathname === "/api/agent" && req.method === "GET") {
         return sendJson(res, 200, await agentStatus());
@@ -670,7 +913,8 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         const stop = new AbortController();
         res.on("close", () => stop.abort());
         try {
-          return sendJson(res, 200, withReading(await open(next, stop.signal)));
+          const ws = await workspaceOf(req, res);
+          return sendJson(res, 200, ws.withReading(await ws.open(next, stop.signal)));
         } catch (err) {
           return sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
         }
@@ -747,7 +991,16 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
           if (--asking === 0) for (const go of askDone.splice(0)) go();
         }
       }
-      if (pathname.startsWith("/api/") && pathname !== "/api/events" && !current) {
+      if (!pathname.startsWith("/api/")) {
+        if (req.method !== "GET" && req.method !== "HEAD") {
+          res.writeHead(405).end();
+          return;
+        }
+        return await serveStatic(req, res, pathname);
+      }
+      const ws = await workspaceOf(req, res);
+      const current = ws.current;
+      if (pathname !== "/api/events" && !current) {
         return sendJson(res, 409, { error: "Open a project first." });
       }
       if (pathname === "/api/events" && req.method === "GET") {
@@ -757,13 +1010,13 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
           connection: "keep-alive",
         });
         res.write(`retry: 3000\n\n`);
-        clients.add(res);
-        req.on("close", () => clients.delete(res));
+        ws.clients.add(res);
+        req.on("close", () => ws.clients.delete(res));
         return;
       }
       if (pathname === "/api/rescan" && req.method === "POST") {
-        await rescan();
-        return sendJson(res, 200, payload && withReading(payload));
+        await ws.rescan();
+        return sendJson(res, 200, ws.payload && ws.withReading(ws.payload));
       }
       if (pathname === "/api/ask" && req.method === "GET") {
         const q = (url.searchParams.get("q") ?? "").trim();
@@ -773,7 +1026,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
             error: `Questions can be up to ${MAX_QUESTION} characters.`,
           });
         }
-        return sendJson(res, 200, ask(queryContext(), q) satisfies AskResult);
+        return sendJson(res, 200, ask(ws.queryContext(), q) satisfies AskResult);
       }
       if (pathname === "/api/agent/ask" && req.method === "POST") {
         if (!fromThisApp(req, res)) return;
@@ -814,9 +1067,8 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         const stop = new AbortController();
         res.on("close", () => stop.abort());
         // The parts as the page names them: a model's words when it gave some (decision 029).
-        const words = codeWords && codeWords.input === input ? codeWords.words : null;
-        const scanNow = { ...current!, codeMap: applyWords(current!.codeMap, words) };
-        const tools = { scan: scanNow, cx: queryContext() };
+        const scanNow = { ...current!, codeMap: applyWords(current!.codeMap, ws.words()) };
+        const tools = { scan: scanNow, cx: ws.queryContext() };
         // What the person has on screen (decision 030).
         const seen = screen ? see(screen, scanNow, tools.cx, scanNow.codeMap) : null;
         const asked = new Set(model.config ? [modelKey(model.config)] : []);
@@ -861,19 +1113,11 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       }
       if (pathname === "/api/earlier-docs" && req.method === "GET") {
         // Did the repo's docs get removed at some point? Looked up once per source.
-        const source = current!.source;
-        const key = JSON.stringify(source);
-        if (earlier?.key !== key) {
-          earlier = {
-            key,
-            found: earlierDocs(source, { remoteUrl: scanOptions.remoteUrl }).catch(() => null),
-          };
-        }
-        return sendJson(res, 200, { earlier: await earlier.found } satisfies EarlierPayload);
+        return sendJson(res, 200, { earlier: await ws.earlierDocs() } satisfies EarlierPayload);
       }
       if (pathname === "/api/questions" && req.method === "GET") {
         return sendJson(res, 200, {
-          questions: suggest(queryContext()),
+          questions: suggest(ws.queryContext()),
         } satisfies QuestionsPayload);
       }
       if (pathname === "/api/doc" && req.method === "GET") {
@@ -898,12 +1142,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         const content = await readFile(abs, "utf8");
         return sendJson(res, 200, { path: filePath, content } satisfies FilePayload);
       }
-      if (pathname.startsWith("/api/")) return sendJson(res, 404, { error: "Unknown endpoint" });
-      if (req.method !== "GET" && req.method !== "HEAD") {
-        res.writeHead(405).end();
-        return;
-      }
-      await serveStatic(req, res, pathname);
+      return sendJson(res, 404, { error: "Unknown endpoint" });
     } catch (err) {
       sendJson(res, 500, { error: err instanceof Error ? err.message : String(err) });
     }
@@ -936,15 +1175,15 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
     server,
     url: `http://${host === "0.0.0.0" ? "localhost" : host}:${port}`,
     close: async () => {
-      stopWatching();
-      reading?.abort.abort();
-      for (const res of clients) res.end();
-      clients.clear();
+      clearInterval(sweeping);
+      // Pages listening for changes end first, or the server would wait on them.
+      for (const ws of only ? [only] : sessions.all()) {
+        for (const res of ws.clients) res.end();
+        ws.clients.clear();
+      }
       await new Promise<void>((resolve) => server.close(() => resolve()));
-      await rescanning?.catch(() => {});
-      if (current) await removeClone(current);
-      for (const k of kept) await removeClone(k);
-      kept = [];
+      await only?.close();
+      await sessions.clear();
     },
   };
 }

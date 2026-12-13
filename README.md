@@ -20,3 +20,11 @@ Forma is where a project's idea takes form, and where you can see the form of a 
 If a repo's docs were deleted, Forma finds the last commit that had them and offers to open that.
 
 Forma's rules understand the usual ways docs are written: spec sections and checkboxes, roadmaps, ADRs, Mermaid diagrams, spec-kit folders. Docs written any other way are read by a language model when one is connected: set `GEMINI_API_KEY`, `GROQ_API_KEY` or `OPENROUTER_API_KEY` (all have free tiers), or run Ollama. The same model gives ideas their form; without one, Forma's own rules do. With more than one key, Forma reads docs with Gemini and answers questions with Groq, and each takes over when the other's free limit runs out. The model reads each doc once and finds its features, components, screens, milestones and decisions, and every one it finds links to the line it came from. The first visit reads in the background while the rules' map shows; after that, only changed docs are read again. `FORMA_READ=off` turns it off.
+
+**Private repos.** Choose "Private repo" next to the GitHub link and sign in, and a private repo opens like any other. Only you see it: on a hosted Forma, every visitor has their own open project. There are two ways to sign in. The first is a fine-grained personal access token with read-only access to Contents, for the repos you choose; this always works. The second is "Continue with GitHub", which needs a GitHub App:
+
+1. At [github.com/settings/apps/new](https://github.com/settings/apps/new), make an app. Set the Callback URL and the Setup URL both to `https://<your site>/api/github/callback`, and check "Redirect on update". Turn off the webhook. Under repository permissions, set Contents to read-only; Metadata is read-only already.
+2. Generate a client secret.
+3. Set `FORMA_GITHUB_CLIENT_ID`, `FORMA_GITHUB_CLIENT_SECRET` and `FORMA_GITHUB_APP` (the app's name as it appears in `github.com/apps/<name>`) where Forma runs. If the site is behind a proxy that changes its address, set `FORMA_PUBLIC_URL` too.
+
+A sign-in lives in the server's memory for that visit only. Copies of private repos are deleted when the visitor opens another project, signs out, or has been away for 45 minutes. On your own computer, `git`'s own credentials already open the private repos you can reach.

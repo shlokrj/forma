@@ -84,6 +84,24 @@ export interface GithubIngestOptions extends LocalIngestOptions {
   cloneDir?: string;
   /** Ends the download when whoever asked for it stops waiting. */
   signal?: AbortSignal;
+  /**
+   * A GitHub token, for private repos (decision 033). It reaches git through its environment as
+   * a header for github.com only: never on the command line, in a URL or in the clone's config.
+   */
+  token?: string;
+}
+
+/** Git's environment: never prompting, and with `token` sent to github.com when there is one. */
+export function gitEnv(token?: string): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
+  if (!token) return env;
+  const basic = Buffer.from(`x-access-token:${token}`).toString("base64");
+  return {
+    ...env,
+    GIT_CONFIG_COUNT: "1",
+    GIT_CONFIG_KEY_0: "http.https://github.com/.extraheader",
+    GIT_CONFIG_VALUE_0: `Authorization: Basic ${basic}`,
+  };
 }
 
 export interface GithubIngestResult extends IngestResult {
@@ -96,17 +114,22 @@ function plainReason(stderr: string): string | null {
   const branch = stderr.match(/Remote branch (.+) not found/)?.[1];
   if (branch) return `The repo has no branch or tag called ${branch}.`;
   if (/Repository not found|could not read Username|Authentication failed/i.test(stderr))
-    return "GitHub has no public repo at that link. It may be private, or spelled differently.";
+    return "Forma can’t read a repo at that link. It may be private, or spelled differently.";
   if (/Could not resolve host|Failed to connect|timed out/i.test(stderr))
     return "GitHub could not be reached.";
   return null;
 }
 
-async function git(args: string[], cwd?: string, signal?: AbortSignal): Promise<string> {
+async function git(
+  args: string[],
+  cwd?: string,
+  signal?: AbortSignal,
+  token?: string,
+): Promise<string> {
   try {
     const { stdout } = await run("git", args, {
       cwd,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+      env: gitEnv(token),
       maxBuffer: 16 * 1024 * 1024,
       signal,
     });
@@ -122,13 +145,18 @@ async function git(args: string[], cwd?: string, signal?: AbortSignal): Promise<
 /** The commit a GitHub URL's branch or tag points at now, or null if it names no branch or tag. */
 export async function remoteHead(
   input: string,
-  options: Pick<GithubIngestOptions, "remoteUrl"> = {},
+  options: Pick<GithubIngestOptions, "remoteUrl" | "token"> = {},
 ): Promise<string | null> {
   const ref = parseGithubUrl(input);
   // A commit never moves.
   if (!ref || isCommitRef(ref.ref)) return null;
   const remote = options.remoteUrl ?? `https://github.com/${ref.owner}/${ref.repo}.git`;
-  const out = await git(["ls-remote", "--", remote, ref.ref ?? "HEAD"]);
+  const out = await git(
+    ["ls-remote", "--", remote, ref.ref ?? "HEAD"],
+    undefined,
+    undefined,
+    options.token,
+  );
   return out.split("\n")[0]?.split("\t")[0] || null;
 }
 
@@ -140,7 +168,7 @@ export async function ingestGithub(
   const ref = parseGithubUrl(input);
   if (!ref) throw new Error(`Not a GitHub repository URL: ${input}`);
 
-  const { signal } = options;
+  const { signal, token } = options;
   const remote = options.remoteUrl ?? `https://github.com/${ref.owner}/${ref.repo}.git`;
   const dir = options.cloneDir ?? (await mkdtemp(path.join(tmpdir(), "forma-gh-")));
   const ownsDir = options.cloneDir === undefined;
@@ -149,12 +177,12 @@ export async function ingestGithub(
   };
 
   try {
-    if (isCommitRef(ref.ref)) await checkoutCommit(remote, dir, ref.ref, signal);
+    if (isCommitRef(ref.ref)) await checkoutCommit(remote, dir, ref.ref, signal, token);
     else {
       const args = ["clone", "--depth", "1", "--quiet"];
       if (ref.ref) args.push("--branch", ref.ref);
       args.push("--", remote, dir);
-      await git(args, undefined, signal);
+      await git(args, undefined, signal, token);
     }
     const commit = await git(["rev-parse", "HEAD"], dir);
 
@@ -195,11 +223,12 @@ async function checkoutCommit(
   dir: string,
   sha: string,
   signal?: AbortSignal,
+  token?: string,
 ): Promise<void> {
   try {
     if (sha.length === 40) {
       await git(["init", "--quiet", dir]);
-      await git(["fetch", "--depth", "1", "--quiet", "--", remote, sha], dir, signal);
+      await git(["fetch", "--depth", "1", "--quiet", "--", remote, sha], dir, signal, token);
       await git(["checkout", "--quiet", "FETCH_HEAD"], dir);
       return;
     }
@@ -207,9 +236,10 @@ async function checkoutCommit(
       ["clone", "--filter=blob:none", "--no-checkout", "--quiet", "--", remote, dir],
       undefined,
       signal,
+      token,
     );
-    // This one downloads the files.
-    await git(["checkout", "--quiet", sha], dir, signal);
+    // This one downloads the files (a partial clone fetches them as it checks out).
+    await git(["checkout", "--quiet", sha], dir, signal, token);
   } catch (err) {
     signal?.throwIfAborted();
     await rm(dir, { recursive: true, force: true });
@@ -218,6 +248,7 @@ async function checkoutCommit(
         ["clone", "--depth", "1", "--quiet", "--branch", sha, "--", remote, dir],
         undefined,
         signal,
+        token,
       );
     } catch {
       signal?.throwIfAborted();

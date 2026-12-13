@@ -10,6 +10,7 @@ import type {
   IdeaForm,
   IdeaTurn,
   InfoPayload,
+  GithubStatus,
   QuestionsPayload,
   ReadingStatus,
   ScanEvent,
@@ -23,6 +24,7 @@ export type {
   DocPayload,
   EarlierPayload,
   FilePayload,
+  GithubStatus,
   IdeaAnswer,
   IdeaForm,
   QuestionsPayload,
@@ -128,6 +130,20 @@ export const openProject = (input: string, signal?: AbortSignal) =>
   });
 
 /** Whether a language model is connected, and which. */
+/** Private repos (decision 033): this visitor's GitHub sign-in, never its token. */
+export const fetchGithub = () => request<GithubStatus>("/api/github");
+const postJson = <T>(url: string, body: unknown) =>
+  request<T>(url, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+export const connectGithubToken = (token: string) =>
+  postJson<GithubStatus>("/api/github/token", { token });
+export const signOutGithub = () => postJson<GithubStatus>("/api/github/sign-out", {});
+/** Where "Continue with GitHub" goes: the server sends it on to GitHub. */
+export const GITHUB_SIGN_IN = "/api/github/sign-in";
+
 export const fetchAgentStatus = () => request<AgentStatus>("/api/agent");
 
 /** Give an idea form. Needs no open project, and the server keeps nothing. */

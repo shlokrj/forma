@@ -8836,3 +8836,166 @@ body.is-resizing {
   }
 }
 
+/* Private repos (decision 033): the sign-in box, and the button in the project box. */
+.private-dialog {
+  width: min(480px, calc(100vw - 32px));
+}
+.private-body {
+  display: grid;
+  gap: 16px;
+}
+.private-lede {
+  margin: -8px 0 0;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.private-go {
+  justify-content: center;
+  width: 100%;
+}
+.private-note {
+  margin: -8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+.private-note a {
+  color: var(--ink-2);
+  text-underline-offset: 3px;
+}
+.private-token {
+  display: grid;
+  gap: 8px;
+}
+.private-token label {
+  font-size: 13px;
+  font-weight: 600;
+}
+.private-token-row {
+  display: flex;
+  gap: 8px;
+}
+.private-token input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--rule);
+  border-radius: 22px;
+  background: var(--wash);
+  color: var(--ink);
+  font: inherit;
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.private-token input:focus {
+  outline: 2px solid var(--focus, var(--ink));
+  outline-offset: 1px;
+}
+.private-token .btn {
+  height: 44px;
+}
+.private-token .private-note {
+  margin: 0;
+}
+.private-error {
+  margin: -4px 0 0;
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 18px;
+}
+.private-how {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.private-how summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink);
+}
+.private-how ul {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding-left: 18px;
+}
+.private-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 -24px -24px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--rule);
+}
+.private-foot .link-btn {
+  font-size: 14px;
+  cursor: pointer;
+}
+.private-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -4px 0 0;
+  font-size: 15px;
+}
+.private-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.private-out {
+  margin-left: auto;
+}
+.private-btn {
+  gap: 6px;
+  max-width: 180px;
+}
+.private-btn svg {
+  flex: none;
+  color: var(--ink-2);
+}
+.private-btn.is-on svg {
+  color: var(--ink);
+}
+.start-hint.is-error .link-btn {
+  color: inherit;
+  text-decoration-color: currentColor;
+  cursor: pointer;
+}
+/* A private project says so beside its name. */
+.crumb-lock {
+  display: inline-flex;
+  vertical-align: -2px;
+  margin-left: 4px;
+  color: var(--muted);
+}
+/* Said once over the front box, held clear of it, so nothing in the box moves. */
+.front-start {
+  position: relative;
+}
+.front-note {
+  position: absolute;
+  top: calc(100% + 12px);
+  left: 50%;
+  width: max-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--on-ink);
+  font-size: 13px;
+  line-height: 18px;
+  transform: translateX(-50%);
+  animation: front-note-in 360ms var(--ease) both;
+}
+@keyframes front-note-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}

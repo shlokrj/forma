@@ -69,6 +69,8 @@ export type Place = { at: "home" } | { at: "idea"; id: string; tab: IdeaTab } | 
 export function placeOf(hash: string): Place | null {
   if (hash === "" || hash === "#") return null;
   if (hash === HOME_HASH) return { at: "home" };
+  // Home with a word for it, as GitHub sends people back after they sign in (decision 033).
+  if (hash.startsWith("#/?")) return { at: "home" };
   const idea = hash.match(/^#\/idea(?:\?(.*))?$/);
   if (idea) {
     const params = new URLSearchParams(idea[1] ?? "");
