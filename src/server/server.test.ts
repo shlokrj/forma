@@ -398,6 +398,17 @@ describe("reading the docs with a model", () => {
         // Names each doc's title a feature, at the line it is on.
         chat: async (_cfg, messages) => {
           const text = messages.at(-1)!.content ?? "";
+          // Naming the code's parts (decision 029): each one "<folder> part".
+          if (messages[0]!.content?.startsWith("You explain a software project")) {
+            const ids = [...text.matchAll(/^id: (\S+)$/gm)].map((m) => m[1]!);
+            return {
+              content: JSON.stringify({
+                about: "A task tracker.",
+                parts: ids.map((id, i) => ({ id, name: `Part ${i + 1}`, summary: `Does ${id}.` })),
+              }),
+              toolCalls: [],
+            };
+          }
           const docs = text.split(/^=== Path: /m).slice(1);
           return {
             content: JSON.stringify({
@@ -436,6 +447,20 @@ describe("reading the docs with a model", () => {
       e.sources.some((s) => s.evidence === "read as a feature by test-model"),
     );
     expect(read.length).toBeGreaterThan(0);
+  });
+
+  it("then has the model name the code's parts, keeping their folders", async () => {
+    let body: ScanPayload | null = null;
+    for (let i = 0; i < 50; i++) {
+      body = (await (await fetch(`${app.url}/api/scan`)).json()) as ScanPayload;
+      if (body.codeMap.describedBy) break;
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    expect(body!.codeMap.describedBy).toBe("test-model");
+    expect(body!.codeMap.about).toBe("A task tracker.");
+    const auth = body!.codeMap.parts.find((p) => p.id === "code:src/auth")!;
+    expect(auth).toMatchObject({ name: "Auth", summary: "Does code:src/auth." });
+    expect(auth.title).toMatch(/^Part \d+$/);
   });
 });
 

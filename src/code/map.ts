@@ -32,6 +32,9 @@ export interface CodePart {
   entries: string[];
   /** The package's own name, from its manifest, when the part is a package. */
   pkg?: string;
+  /** What a model called it, and what it said it does (decision 029). */
+  title?: string;
+  summary?: string;
 }
 
 export interface CodeLink {
@@ -76,6 +79,9 @@ export interface CodeMap {
   parts: CodePart[];
   links: CodeLink[];
   services: CodeService[];
+  /** The model that named and described the parts, and what it said the project does. */
+  describedBy?: string;
+  about?: string;
 }
 
 /** Folders that hold the code rather than name a part of it. */

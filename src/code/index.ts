@@ -9,6 +9,7 @@ export { codeLang, extractCode, fileRoute, isTestPath, normalizeRoute } from "./
 export * from "./values.js";
 export { importsIn, type RawImport } from "./imports.js";
 export * from "./map.js";
+export * from "./describe.js";
 
 export interface CodeIndexOptions {
   /** Source files larger than this are skipped. Default 512 KiB. */

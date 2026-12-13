@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 import { runAgent, type ChatFn, type Turn } from "../agent/agent.js";
 import { localAnswer } from "../agent/local.js";
 import { createPool, modelKey, type ReadyModel } from "../agent/pool.js";
-import type { ConfigSource, listModels } from "../agent/provider.js";
+import { chat as providerChat, type ConfigSource, type listModels } from "../agent/provider.js";
+import { applyWords, describeCode, type CodeWords } from "../code/describe.js";
 import { askIdea, shapeIdea } from "../idea/shape.js";
 import {
   MAX_ANSWER,
@@ -369,8 +370,43 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
   /** The open project's reading, while it runs and after. */
   let reading: { base: ScanResult; latest: ScanResult; abort: AbortController } | null = null;
   let readingStatus: ReadingStatus | null = null;
-  const withReading = (p: ScanPayload): ScanPayload =>
-    readingStatus ? { ...p, reading: readingStatus } : p;
+  /** What a model said the open project's parts are (decision 029), for the project read. */
+  let codeWords: { input: string | null; words: CodeWords } | null = null;
+  const withReading = (p: ScanPayload): ScanPayload => {
+    const words = codeWords && codeWords.input === input ? codeWords.words : null;
+    const q = words ? { ...p, codeMap: applyWords(p.codeMap, words) } : p;
+    return readingStatus ? { ...q, reading: readingStatus } : q;
+  };
+
+  /** Ask the model that read the docs to name the code's parts too: one request, then cached. */
+  const describe = async (r: Reader, job: { abort: AbortController }) => {
+    const base = current;
+    if (!base || !base.codeMap.parts.length) return;
+    const readme = base.docs.find(
+      (d) => /(^|\/)readme\.mdx?$/i.test(d.path) && !d.path.includes("/"),
+    );
+    try {
+      await askGate();
+      const words = await describeCode({
+        config: r.config,
+        chat: agentOpts.chat ?? providerChat,
+        map: base.codeMap,
+        code: base.code,
+        readme: readme?.content ?? null,
+        signal: job.abort.signal,
+        env: agentOpts.env ?? process.env,
+        persist: options.readerCache !== false,
+      });
+      if (!words || job.abort.signal.aborted || current !== base) return;
+      codeWords = { input, words };
+      send("scan", {
+        scannedAt: new Date().toISOString(),
+        reason: "described",
+      } satisfies ScanEvent);
+    } catch {
+      // The folder names stand.
+    }
+  };
 
   const startReading = async () => {
     reading?.abort.abort();
@@ -447,6 +483,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       status.state = status.read === 0 && status.failed > 0 ? "failed" : "done";
       if (readings.size !== applied || applied !== usedByScan) apply(readings);
       send("reading", status);
+      if (status.state === "done" || !base.docs.length) await describe(r, job);
     } catch (err) {
       if (job.abort.signal.aborted) return;
       status.state = "failed";
