@@ -111,6 +111,13 @@ export function draftName(draft: IdeaDraft): string {
   return start.length > 60 ? `${start.slice(0, 60).replace(/\s+\S*$/, "")}…` : start;
 }
 
+/** What an idea has come to, beside its name in a list. */
+export function draftNote(draft: IdeaDraft): string {
+  if (!draft.form) return "Not started";
+  const n = pickedFiles(draft.form, draft.choices).length;
+  return `${n} ${n === 1 ? "file" : "files"} to write`;
+}
+
 export const settled = (answers: readonly IdeaAnswer[]) => answers.filter((a) => a.answer.trim());
 
 export const signature = (text: string, answers: readonly IdeaAnswer[]) =>

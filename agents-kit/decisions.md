@@ -245,3 +245,11 @@ Template:
 - context: Decision 021 keeps the form to what the idea says: anything more is a question. The owner wanted suggestions too, some offered from the start and more on asking.
 - decision: An idea has an Ask tab. The form carries up to four suggestions, kept apart from its features, from the model that shaped it or from a fixed list chosen by the idea's signals. A question goes to a model with the idea as it stands and comes back as a short answer and up to four changes: a feature to add, or one to leave out. Nothing changes until the user presses the button beside it, and it then counts as their own edit. With no model, questions are off and say so; rules do not pretend to answer.
 - consequences: The form still holds only what the user said or chose, so the prompt does too. Shaping an idea asks for slightly more from the model in the same request; a question is a request of its own. Suggestions change features only: parts follow when the idea is updated or edited by hand.
+
+## 026: a click reads, a double-click opens or changes
+
+- date: 2026-12-12
+- status: accepted
+- context: Ideas and projects looked alike but answered to different gestures: a double-click zoomed a project's map and did nothing on an idea's. Removing a part meant opening its form, and a change could only be taken back all at once.
+- decision: One click picks something and shows what it is, everywhere. A double-click goes further: in a project it opens the card (a feature's page, or the part up close), in an idea it changes the thing clicked, and on empty room in an idea's map it adds a part. Enter on a picked part does the same. Removing a part asks nothing and offers Undo; an idea's changes by hand can be stepped back and forward. The name in the bar opens the list of ideas or projects, and "?" lists the shortcuts of the place you are in.
+- consequences: Every gesture also has a button that does the same, since a gesture can't be seen and touch has none. Maps no longer zoom on a double-click; the buttons, the wheel and a pinch do. A selection waits a moment before the map moves, so the second click lands on the same card. Undo lasts as long as the page is open.

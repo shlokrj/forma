@@ -163,8 +163,11 @@ export function ArchitectureView({
   );
 
   // The inspector opens on the left, so always bring the selection and its reach into view.
+  // It waits out a double click first, so the second lands on the card and not where it was.
   useEffect(() => {
-    if (selected) frame(selected);
+    if (!selected) return;
+    const t = setTimeout(() => frame(selected), 240);
+    return () => clearTimeout(t);
   }, [selected, frame]);
 
   // The overview keeps to the room it has, such as while a doc's panel closes beside it, until
@@ -346,6 +349,14 @@ export function ArchitectureView({
     else navigate({ doc: e.sources[0]!.anchor.path, line: e.sources[0]!.anchor.startLine });
   };
 
+  /** Into one: a feature on its own page, any other part up close. */
+  const goInto = (id: string) => {
+    if (ix.byId.get(id)?.type === "feature") return navigate({ view: "features", entity: id });
+    setStepIx(null);
+    navigate({ entity: id }, { replace: true });
+    setMode("close");
+  };
+
   const modeSwitch = (
     <div className="mode-switch glass" role="group" aria-label="Show the architecture as">
       {(["map", "close"] as const).map((m) => (
@@ -404,6 +415,8 @@ export function ArchitectureView({
         edgeTypes={edgeTypes}
         onNodeMouseEnter={(_, n) => n.type !== "label" && setHovered(n.id)}
         onNodeMouseLeave={() => setHovered(null)}
+        onNodeDoubleClick={(_, n) => n.type !== "label" && goInto(n.id)}
+        zoomOnDoubleClick={false}
         onPaneClick={() => !step && navigate({ entity: null }, { replace: true })}
         nodesDraggable={false}
         nodesConnectable={false}

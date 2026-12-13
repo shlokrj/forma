@@ -120,10 +120,26 @@ export interface StartItem {
 }
 
 /** What was begun before, to go back to. */
-export function StartList({ title, items }: { title: string; items: StartItem[] }) {
+export function StartList({
+  title,
+  items,
+  all,
+}: {
+  title: string;
+  items: StartItem[];
+  /** Where the rest are, when these are not all. */
+  all?: { count: number; go: () => void };
+}) {
   return (
     <section className="start-list">
-      <h3>{title}</h3>
+      <h3>
+        {title}
+        {all && (
+          <button type="button" className="link-btn" onClick={all.go}>
+            See all {all.count}
+          </button>
+        )}
+      </h3>
       <ul>
         {items.map(({ key, name, note, go }) => {
           const words = (

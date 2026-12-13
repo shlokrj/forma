@@ -19,13 +19,32 @@ export function Wordmark({ current = false }: { current?: boolean }) {
   );
 }
 
+/** Says a name in a bar opens a list. */
+export function Chevron() {
+  return (
+    <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+      <path
+        d="M3 4.5l3 3 3-3"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 /** The bar on pages that are not about an open project. `crumb` says where this one is. */
 export function SiteBar({
   crumb,
+  onCrumb,
   tabs,
   children,
 }: {
   crumb?: string;
+  /** Opens the list this one is in, as a project's name does in its bar. */
+  onCrumb?: () => void;
   tabs?: ReactNode;
   children?: ReactNode;
 }) {
@@ -37,7 +56,21 @@ export function SiteBar({
           <span className="crumb-slash" aria-hidden="true">
             /
           </span>
-          <span className="site-crumb">{crumb}</span>
+          {onCrumb ? (
+            <button
+              type="button"
+              className="topbar-source site-source"
+              title={`${crumb}. See all your ideas`}
+              onClick={onCrumb}
+            >
+              <span className="topbar-name">
+                <span className="site-crumb">{crumb}</span>
+                <Chevron />
+              </span>
+            </button>
+          ) : (
+            <span className="site-crumb">{crumb}</span>
+          )}
         </>
       )}
       {tabs}

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNarrow } from "../narrow";
 import {
   askAgent,
   fetchAnswer,
@@ -16,6 +15,7 @@ import { ENTITY_LABELS, ENTITY_SWATCH, swatchVars } from "../kinds";
 import { displayName, entityRoute, type ModelIndex } from "../model";
 import { VIEW_LABELS, type Route } from "../route";
 import { AgentAnswer, type AgentRun } from "./AgentAnswer";
+import { Lines } from "./Lines";
 import { cx } from "./DocMapView";
 import { SourceLink } from "./SourceLink";
 
@@ -35,7 +35,6 @@ type State =
 /** Ask the project a question; the answer cites the doc and code lines it comes from. */
 export function AskView({ scan, ix, route, navigate }: Props) {
   const asked = route.q?.trim() ?? "";
-  const narrow = useNarrow();
   const [draft, setDraft] = useState(asked);
   const [state, setState] = useState<State>({ status: "idle" });
   const [questions, setQuestions] = useState<string[]>([]);
@@ -139,6 +138,17 @@ export function AskView({ scan, ix, route, navigate }: Props) {
   return (
     <main className="ask" aria-label="Ask">
       <div className="ask-col">
+        <header className="checks-head">
+          <h1>Ask about {scan.source.type === "github" ? scan.source.repo : "this project"}</h1>
+          <p>
+            <Lines
+              of={[
+                "Ask in your own words.",
+                "The answer says which lines of the docs it comes from.",
+              ]}
+            />
+          </p>
+        </header>
         <form
           className="ask-form"
           role="search"
@@ -147,20 +157,16 @@ export function AskView({ scan, ix, route, navigate }: Props) {
             ask(draft);
           }}
         >
-          <label htmlFor="ask-q" className="ask-prompt">
-            Ask about {scan.source.type === "github" ? scan.source.repo : "this project"}
-          </label>
           <div className="ask-row">
             <input
               id="ask-q"
+              aria-label="Your question"
               ref={input}
               className="ask-input"
               type="text"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder={
-                narrow ? "Ask a question" : "How does sign-in work? What should I build next?"
-              }
+              placeholder="Ask a question"
               autoComplete="off"
               maxLength={500}
             />
@@ -171,11 +177,7 @@ export function AskView({ scan, ix, route, navigate }: Props) {
         </form>
 
         {state.status === "idle" && (
-          <Suggestions
-            questions={questions}
-            onAsk={ask}
-            lead="Ask anything, or start with one of these"
-          />
+          <Suggestions questions={questions} onAsk={ask} lead="Or start with one of these" />
         )}
         {run && <AgentAnswer run={run} onOpen={open} />}
         {!run && state.status === "loading" && <p className="ask-status">Reading the docs…</p>}
@@ -228,7 +230,7 @@ function Suggestions({
       <ul>
         {questions.map((q) => (
           <li key={q}>
-            <button type="button" onClick={() => onAsk(q)}>
+            <button type="button" className="idea-chip" onClick={() => onAsk(q)}>
               {q}
             </button>
           </li>

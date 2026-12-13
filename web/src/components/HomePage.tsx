@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { MAX_IDEA } from "../../../src/idea/types";
 import { fetchInfo, type ScanPayload } from "../api";
-import { draftName, loadDrafts, newDraft, pickedFiles, saveDraft, signature } from "../ideaDraft";
+import { draftName, draftNote, loadDrafts, newDraft, saveDraft, signature } from "../ideaDraft";
 import { ideaHash } from "../route";
 import { useShaping } from "../shaping";
 import { cx, reduceMotion } from "./DocMapView";
 import { CloseScene } from "./CloseScene";
 import { FormScene } from "./FormScene";
 import { enoughWords, EXAMPLES } from "./IdeaPage";
-import { OpenForm, recentProjects, SAMPLE, shortName } from "./OpenProject";
+import { isGithub, OpenDialog, OpenForm, recentProjects, SAMPLE, shortName } from "./OpenProject";
+import { IdeasDialog } from "./IdeasDialog";
 import { Lines } from "./Lines";
 import { Showcase } from "./Showcase";
 import { StartBox, StartList } from "./StartBox";
@@ -22,6 +23,17 @@ const DOORS: { id: Door; label: string }[] = [
   { id: "project", label: "I have a project" },
 ];
 
+/** Put the cursor in one side's field, as soon as that side is in sight and can take it. */
+function focusDoor(door: Door) {
+  const until = Date.now() + 2500;
+  const focus = () => {
+    const el = document.getElementById(door === "idea" ? "front-idea" : "open-input");
+    el?.focus({ preventScroll: true });
+    if (document.activeElement !== el && Date.now() < until) setTimeout(focus, 80);
+  };
+  focus();
+}
+
 /** Forma's front door: the two ways in, and what it does as you scroll. The name leads here. */
 export function HomePage({
   scan,
@@ -32,6 +44,8 @@ export function HomePage({
 }) {
   const [door, setDoor] = useState<Door>("idea");
   const [sample, setSample] = useState<string | null>(null);
+  const [link, setLink] = useState<string | null>(null);
+  const [opening, setOpening] = useState(false);
   const page = useRef<HTMLDivElement>(null);
   const current = useCurrent(scan);
 
@@ -41,14 +55,7 @@ export function HomePage({
     if (open) setSample(open);
     page.current?.scrollTo({ top: 0, behavior: reduceMotion() ? "auto" : "smooth" });
     if (open) return;
-    // The box can only take the cursor once it is back in sight.
-    const until = Date.now() + 2500;
-    const focus = () => {
-      const el = document.getElementById(to === "idea" ? "front-idea" : "open-input");
-      el?.focus({ preventScroll: true });
-      if (document.activeElement !== el && Date.now() < until) setTimeout(focus, 80);
-    };
-    focus();
+    focusDoor(to);
   };
 
   return (
@@ -90,10 +97,22 @@ export function HomePage({
             {/* Both are always laid out, so the box is one size whichever is open. */}
             <div className="front-panels">
               <div className={cx("front-panel", door === "idea" && "is-open")}>
-                <IdeaDoor />
+                <IdeaDoor
+                  onLink={(link) => {
+                    setDoor("project");
+                    setLink(link);
+                    focusDoor("project");
+                  }}
+                />
               </div>
               <div className={cx("front-panel", door === "project" && "is-open")}>
-                <OpenForm onOpened={onOpened} start={sample} rows={LINES} />
+                <OpenForm
+                  onOpened={onOpened}
+                  start={sample}
+                  fill={link}
+                  rows={LINES}
+                  onAll={() => setOpening(true)}
+                />
               </div>
             </div>
           </div>
@@ -106,6 +125,7 @@ export function HomePage({
         />
       </main>
       <SiteFoot />
+      <OpenDialog open={opening} onClose={() => setOpening(false)} onOpened={onOpened} />
     </div>
   );
 }
@@ -131,13 +151,18 @@ function useCurrent(scan: ScanPayload | null): string | null {
   return hosted && !mine ? null : name;
 }
 
+/** Only a link, with nothing said about it. */
+const isRepo = (text: string) => isGithub(text.trim()) && !/\s/.test(text.trim());
+
 /** Lines listed under each card: always this many, so the box is one size for everyone. */
 const LINES = 2;
 
 /** Write an idea here and it is given form in the same box, then opened. */
-function IdeaDoor() {
+function IdeaDoor({ onLink }: { onLink: (link: string) => void }) {
   const [text, setText] = useState("");
-  const [ideas] = useState(() => loadDrafts().slice(0, LINES));
+  const [all, setAll] = useState(loadDrafts);
+  const ideas = all.slice(0, LINES);
+  const [listing, setListing] = useState(false);
   const field = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
   const { busy, error, run, stop } = useShaping();
   const start = async () => {
@@ -148,44 +173,53 @@ function IdeaDoor() {
     location.hash = ideaHash(draft.id);
   };
   return (
-    <StartBox
-      id="front-idea"
-      label="Your idea"
-      lines
-      value={text}
-      maxLength={MAX_IDEA}
-      onChange={setText}
-      onSubmit={() => void start()}
-      placeholder="An app for… People can… It should never…"
-      field={field}
-      hint="A sentence or two is enough."
-      error={error}
-      action="Give it form"
-      ready={enoughWords(text)}
-      busy={busy && <Busy title="Giving your idea form" note={text} onStop={stop} />}
-    >
-      <StartList
-        title={ideas.length ? "Your ideas" : "Or try one"}
-        items={[
-          ...ideas.map((d) => ({
-            key: d.id,
-            name: draftName(d),
-            note: d.form
-              ? `${pickedFiles(d.form, d.choices).length} files to write`
-              : "Not started",
-            go: ideaHash(d.id),
-          })),
-          ...EXAMPLES.slice(0, LINES - ideas.length).map((e) => ({
-            key: e.label,
-            name: e.label,
-            note: "An example",
-            go: () => {
-              setText(e.text);
-              field.current?.focus();
-            },
-          })),
-        ]}
+    <>
+      <StartBox
+        id="front-idea"
+        label="Your idea"
+        lines
+        value={text}
+        maxLength={MAX_IDEA}
+        // A link to a repo is a project: it goes on the other side, ready to open.
+        onChange={(next) => (isRepo(next) ? onLink(next.trim()) : setText(next))}
+        onSubmit={() => void start()}
+        placeholder="An app for… People can… It should never…"
+        field={field}
+        hint="A sentence or two is enough."
+        error={error}
+        action="Give it form"
+        ready={enoughWords(text)}
+        busy={busy && <Busy title="Giving your idea form" note={text} onStop={stop} />}
+      >
+        <StartList
+          title={ideas.length ? "Your ideas" : "Or try one"}
+          {...(all.length > ideas.length && {
+            all: { count: all.length, go: () => setListing(true) },
+          })}
+          items={[
+            ...ideas.map((d) => ({
+              key: d.id,
+              name: draftName(d),
+              note: draftNote(d),
+              go: ideaHash(d.id),
+            })),
+            ...EXAMPLES.slice(0, LINES - ideas.length).map((e) => ({
+              key: e.label,
+              name: e.label,
+              note: "An example",
+              go: () => {
+                setText(e.text);
+                field.current?.focus();
+              },
+            })),
+          ]}
+        />
+      </StartBox>
+      <IdeasDialog
+        open={listing}
+        onClose={() => setListing(false)}
+        onDeleted={() => setAll(loadDrafts())}
       />
-    </StartBox>
+    </>
   );
 }

@@ -33,6 +33,7 @@ function EntityNodeImpl({ id, data }: NodeProps<ArchFlowNode>) {
         className="arch-card"
         onClick={() => d.onOpen?.(id)}
         aria-label={`${displayName(e)}, ${ENTITY_LABELS[e.type]}`}
+        title={`Double-click to ${e.type === "feature" ? "open it" : "see it up close"}`}
       >
         <span className="doc-title">
           <span className="doc-title-text">{displayName(e)}</span>

@@ -8,21 +8,34 @@ import { cx } from "./DocMapView";
 const listing = (names: string[]) =>
   names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 
-/** The parts an idea needs and what uses what. Pick one to read its job, or to change it. */
+/**
+ * The parts an idea needs and what uses what. Pick one to read its job; double-click one to change
+ * it, or the room around them to add one.
+ */
 export function IdeaMap({
   parts,
   onChange,
+  onAdd,
+  onRemove,
+  onUndo,
 }: {
   parts: IdeaPart[];
   onChange: (name: string) => void;
+  onAdd: () => void;
+  onRemove: (name: string) => void;
+  onUndo: () => void;
 }) {
   const narrow = useNarrow();
   const { nodes, arrows, w, h } = useMemo(() => layoutParts(parts), [parts]);
   const [picked, setPicked] = useState<string | null>(null);
   const [over, setOver] = useState<string | null>(null);
+  const [removed, setRemoved] = useState<string | null>(null);
   useEffect(() => setPicked(null), [parts]);
 
   const usedBy = (name: string) => parts.filter((p) => p.uses.includes(name)).map((p) => p.name);
+
+  if (!parts.length)
+    return <p className="muted">Nothing yet. Add the parts it needs, such as an app or a store.</p>;
 
   // Cards scaled down to a phone's width can't be read; the same facts as a list can.
   if (narrow) {
@@ -49,15 +62,19 @@ export function IdeaMap({
     );
   }
 
-  if (!parts.length) return null;
-
   const at = over ?? picked;
   const shown = at ? parts.find((p) => p.name === at) : undefined;
   const near = (name: string) =>
     !shown || name === shown.name || shown.uses.includes(name) || usedBy(shown.name).includes(name);
 
   return (
-    <figure className="idea-map">
+    <figure
+      className="idea-map"
+      onDoubleClick={(e) => {
+        getSelection()?.removeAllRanges();
+        if (!(e.target as Element).closest(".idea-part, figcaption")) onAdd();
+      }}
+    >
       <svg
         viewBox={`0 0 ${w} ${h}`}
         style={{ width: w }}
@@ -111,10 +128,24 @@ export function IdeaMap({
             onPointerEnter={(e) => e.pointerType === "mouse" && setOver(part.name)}
             onPointerLeave={() => setOver(null)}
             onClick={() => setPicked((p) => (p === part.name ? null : part.name))}
+            onDoubleClick={() => {
+              setPicked(part.name);
+              onChange(part.name);
+            }}
             onKeyDown={(e) => {
-              if (e.key !== "Enter" && e.key !== " ") return;
-              e.preventDefault();
-              setPicked((p) => (p === part.name ? null : part.name));
+              const here = picked === part.name;
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                // Enter on one already picked goes on to changing it.
+                if (here && e.key === "Enter") onChange(part.name);
+                else setPicked(here ? null : part.name);
+              } else if (e.key === "Escape") setPicked(null);
+              else if (here && (e.key === "Delete" || e.key === "Backspace")) {
+                e.preventDefault();
+                setRemoved(part.name);
+                setOver(null);
+                onRemove(part.name);
+              }
             }}
           >
             <g className="idea-part-card">
@@ -143,9 +174,17 @@ export function IdeaMap({
               </button>
             )}
           </>
+        ) : removed && !parts.some((p) => p.name === removed) ? (
+          <>
+            <strong>{removed}</strong> is gone.{" "}
+            <button type="button" className="link-btn" onClick={onUndo}>
+              Undo
+            </button>
+          </>
         ) : (
           <span className="muted">
-            An arrow points from a part to what it uses. Pick a part to read its job or change it.
+            An arrow points from a part to what it uses. Click a part to read its job, or
+            double-click to change it.
           </span>
         )}
       </figcaption>

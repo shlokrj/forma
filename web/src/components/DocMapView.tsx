@@ -217,6 +217,7 @@ export function DocMapView({ scan, route, navigate, query, step, onMatchCount }:
         onNodeMouseEnter={(_, n) => n.type !== "label" && setHovered(n.id)}
         onNodeMouseLeave={() => setHovered(null)}
         onPaneClick={() => navigate({ doc: null, line: null }, { replace: true })}
+        zoomOnDoubleClick={false}
         nodesDraggable={false}
         nodesConnectable={false}
         elementsSelectable={false}

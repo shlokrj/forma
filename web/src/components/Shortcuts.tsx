@@ -1,106 +1,137 @@
-import { useLinger } from "./Presence";
 import { useEffect, useRef } from "react";
+import { Dialog } from "./Dialog";
 
 const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 const MOD = MAC ? "⌘" : "Ctrl";
 
-/** Every key Forma answers to, grouped by what it is for. */
-export const SHORTCUTS: { title: string; keys: { keys: string[][]; does: string }[] }[] = [
-  {
-    title: "Moving around",
-    keys: [
-      {
-        keys: [["1"], ["7"]],
-        does: "Overview, Docs, Features, Architecture, Timeline, Checks, Ask",
-      },
-      { keys: [["j"], ["k"]], does: "Next or previous item in a list of features or checks" },
-      { keys: [["←"], ["→"]], does: "Back or on in a tour" },
-      { keys: [["Esc"]], does: "Close what is open beside the page, or end a tour" },
-    ],
-  },
-  {
-    title: "Searching",
-    keys: [
-      { keys: [["/"], [MOD, "F"]], does: "Search this view" },
-      { keys: [["Enter"], ["Shift", "Enter"]], does: "Next or previous match" },
-      {
-        keys: [
-          [MOD, "G"],
-          ["Shift", MOD, "G"],
-        ],
-        does: "Next or previous match, from anywhere",
-      },
-      { keys: [["Esc"]], does: "Clear the search, then leave the box" },
-    ],
-  },
-  {
-    title: "This list",
-    keys: [{ keys: [["?"]], does: "Show these keys" }],
-  },
-];
+interface Keys {
+  title: string;
+  keys: { keys: string[][]; does: string }[];
+}
 
-/** The list of keyboard shortcuts, opened with "?". */
-export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
-  const filled = useLinger(open);
+const TWICE = [["Double-click"]];
+const LAST: Keys = {
+  title: "Anywhere",
+  keys: [
+    { keys: [["Esc"]], does: "Close what is open" },
+    { keys: [["?"]], does: "Show this list" },
+  ],
+};
+
+/** Every key and gesture Forma answers to, grouped by what it is for. */
+export const SHORTCUTS: Record<"project" | "idea", Keys[]> = {
+  project: [
+    {
+      title: "Moving around",
+      keys: [
+        {
+          keys: [["1"], ["7"]],
+          does: "Overview, Docs, Features, Architecture, Timeline, Checks, Ask",
+        },
+        { keys: [["j"], ["k"]], does: "Next or previous item in a list of features or checks" },
+        { keys: [["←"], ["→"]], does: "Back or on in a tour" },
+        { keys: TWICE, does: "See a part of the architecture up close" },
+      ],
+    },
+    {
+      title: "Searching",
+      keys: [
+        { keys: [["/"], [MOD, "F"]], does: "Search this view" },
+        { keys: [["Enter"], ["Shift", "Enter"]], does: "Next or previous match" },
+        {
+          keys: [
+            [MOD, "G"],
+            ["Shift", MOD, "G"],
+          ],
+          does: "Next or previous match, from anywhere",
+        },
+        { keys: [["Esc"]], does: "Clear the search, then leave the box" },
+      ],
+    },
+    LAST,
+  ],
+  idea: [
+    {
+      title: "Moving around",
+      keys: [
+        { keys: [["1"], ["4"]], does: "Overview, Questions, Files, Ask" },
+        { keys: [["←"], ["→"]], does: "Previous or next question" },
+      ],
+    },
+    {
+      title: "Changing it",
+      keys: [
+        { keys: TWICE, does: "Change a part, a feature, the name or the summary" },
+        { keys: [["Delete"]], does: "Remove the part that is picked" },
+        { keys: [[MOD, "Z"]], does: "Undo a change to the parts, features, name or files" },
+        { keys: [["Shift", MOD, "Z"]], does: "Make it again" },
+        { keys: [[MOD, "Enter"]], does: "Give the idea form, while writing it" },
+      ],
+    },
+    LAST,
+  ],
+};
+
+/** The list of shortcuts, opened with "?" or from the bar. */
+export function ShortcutsDialog({
+  of,
+  open,
+  onClose,
+}: {
+  of: keyof typeof SHORTCUTS;
+  open: boolean;
+  onClose: () => void;
+}) {
   return (
-    <dialog
-      ref={ref}
-      className="open-dialog shortcuts-dialog"
-      onClose={onClose}
-      onClick={(e) => e.target === ref.current && onClose()}
-      aria-labelledby="shortcuts-title"
-    >
-      {filled && (
-        <div className="open-dialog-body">
-          <header>
-            <h2 id="shortcuts-title">Keyboard shortcuts</h2>
-            <button type="button" className="panel-close" onClick={onClose} aria-label="Close">
-              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                <path
-                  d="M4 4l8 8M12 4l-8 8"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
-          </header>
-          {SHORTCUTS.map((g) => (
-            <section key={g.title} className="shortcuts-group">
-              <h3>{g.title}</h3>
-              <dl>
-                {g.keys.map((k) => (
-                  <div key={k.does}>
-                    <dt>
-                      {k.keys.map((combo, i) => (
-                        <span key={i} className="shortcut-combo">
-                          {i > 0 && (
-                            <span className="shortcut-or">
-                              {k.keys[0]![0] === "1" ? "to" : "or"}
-                            </span>
-                          )}
-                          {combo.map((key) => (
-                            <kbd key={key}>{key}</kbd>
-                          ))}
-                        </span>
+    <Dialog open={open} onClose={onClose} title="Shortcuts" className="shortcuts-dialog">
+      {SHORTCUTS[of].map((g) => (
+        <section key={g.title} className="shortcuts-group">
+          <h3>{g.title}</h3>
+          <dl>
+            {g.keys.map((k) => (
+              <div key={k.does}>
+                <dt>
+                  {k.keys.map((combo, i) => (
+                    <span key={i} className="shortcut-combo">
+                      {i > 0 && (
+                        <span className="shortcut-or">{k.keys[0]![0] === "1" ? "to" : "or"}</span>
+                      )}
+                      {combo.map((key) => (
+                        <kbd key={key}>{key}</kbd>
                       ))}
-                    </dt>
-                    <dd>{k.does}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          ))}
-        </div>
-      )}
-    </dialog>
+                    </span>
+                  ))}
+                </dt>
+                <dd>{k.does}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
+    </Dialog>
+  );
+}
+
+/** Opens that list, at the end of a project's bar and an idea's. */
+export function KeysButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className="btn icon-btn keys-btn"
+      onClick={onClick}
+      aria-label="Shortcuts"
+      title="Shortcuts (?)"
+    >
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path
+          d="M5.7 6.1a2.3 2.3 0 1 1 3.5 2c-.8.5-1.2.9-1.2 1.7M8 12.3v.01"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </button>
   );
 }
 

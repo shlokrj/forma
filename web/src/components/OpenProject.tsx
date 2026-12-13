@@ -1,7 +1,7 @@
-import { useLinger } from "./Presence";
 import { useEffect, useRef, useState } from "react";
 import { fetchInfo, openProject, pickFolder, type ScanPayload } from "../api";
 import { Busy } from "./Busy";
+import { Dialog } from "./Dialog";
 import { StartBox, StartList } from "./StartBox";
 
 const RECENT_KEY = "forma.recent";
@@ -62,14 +62,18 @@ interface FormProps {
 }
 
 interface OpenFormProps extends FormProps {
+  /** A link to put in the field, ready to open. */
+  fill?: string | null;
   /** A project to open at once, as if it had been typed in. */
   start?: string | null;
   /** List exactly this many lines, so the box they are in is always the same height. */
   rows?: number;
+  /** Where all of them are, when there are more than that. */
+  onAll?: () => void;
 }
 
 /** A GitHub link or a folder path, the recent ones, and what happens while it is read. */
-export function OpenForm({ onOpened, autoFocus, start, rows }: OpenFormProps) {
+export function OpenForm({ onOpened, autoFocus, start, fill, rows, onAll }: OpenFormProps) {
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -86,7 +90,8 @@ export function OpenForm({ onOpened, autoFocus, start, rows }: OpenFormProps) {
     };
   }, []);
   const [allRecent] = useState(recentProjects);
-  const recent = (hosted ? allRecent.filter(isGithub) : allRecent).slice(0, rows ?? MAX_RECENT);
+  const mine = hosted ? allRecent.filter(isGithub) : allRecent;
+  const recent = mine.slice(0, rows ?? MAX_RECENT);
   const sample =
     recent.length < (rows ?? 1) && !recent.some((r) => shortName(r) === shortName(SAMPLE));
 
@@ -130,6 +135,9 @@ export function OpenForm({ onOpened, autoFocus, start, rows }: OpenFormProps) {
   useEffect(() => {
     if (start) void latest.current(start);
   }, [start]);
+  useEffect(() => {
+    if (fill) setValue(fill);
+  }, [fill]);
 
   return (
     <StartBox
@@ -177,6 +185,7 @@ export function OpenForm({ onOpened, autoFocus, start, rows }: OpenFormProps) {
     >
       <StartList
         title={recent.length ? "Your projects" : "Or try one"}
+        {...(onAll && mine.length > recent.length && { all: { count: mine.length, go: onAll } })}
         items={[
           ...recent.map((r) => ({
             key: r,
@@ -206,40 +215,9 @@ export function OpenDialog({
   onClose,
   onOpened,
 }: FormProps & { open: boolean; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
-  const filled = useLinger(open);
   return (
-    <dialog
-      ref={ref}
-      className="open-dialog"
-      onClose={onClose}
-      onClick={(e) => e.target === ref.current && onClose()}
-      aria-labelledby="open-title"
-    >
-      {filled && (
-        <div className="open-dialog-body">
-          <header>
-            <h2 id="open-title">Open a project</h2>
-            <button type="button" className="panel-close" onClick={onClose} aria-label="Close">
-              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                <path
-                  d="M4 4l8 8M12 4l-8 8"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
-          </header>
-          <OpenForm onOpened={onOpened} autoFocus />
-        </div>
-      )}
-    </dialog>
+    <Dialog open={open} onClose={onClose} title="Open a project">
+      <OpenForm onOpened={onOpened} autoFocus />
+    </Dialog>
   );
 }

@@ -340,6 +340,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         onStep={(dir) => setStep((s) => ({ n: s.n + 1, dir }))}
         onRescan={() => void doRescan()}
         onSwitch={() => setSwitching(true)}
+        onKeys={() => setShowKeys(true)}
         rescanning={rescanning}
         matches={matchState}
         liveNote={
@@ -368,7 +369,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
             : undefined
         }
       />
-      <ShortcutsDialog open={showKeys} onClose={() => setShowKeys(false)} />
+      <ShortcutsDialog of="project" open={showKeys} onClose={() => setShowKeys(false)} />
       <OpenDialog
         open={switching}
         onClose={() => setSwitching(false)}

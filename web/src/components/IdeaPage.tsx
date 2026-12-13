@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { buildPrompt } from "../../../src/idea/brief";
-import { applyEdits, hasEdits, keyed, NO_EDITS } from "../../../src/idea/edits";
+import { applyEdits, hasEdits, keyed, NO_EDITS, withEdit } from "../../../src/idea/edits";
 import { MAX_IDEA } from "../../../src/idea/types";
 import { useAgentStatus } from "../agentStatus";
 import { askIdea, fetchInfo, type IdeaForm, type ScanPayload } from "../api";
@@ -24,6 +24,7 @@ import { swatchVars } from "../kinds";
 import { useMedia } from "../narrow";
 import { HOME_HASH, IDEA_HASH, ideaHash, type IdeaTab } from "../route";
 import { useRequest, useShaping } from "../shaping";
+import { onTwice } from "../twice";
 import { withTransition } from "../transition";
 import { promptChange } from "../promptDiff";
 import { cx, reduceMotion } from "./DocMapView";
@@ -32,10 +33,11 @@ import { IdeaAsk } from "./IdeaAsk";
 import { IdeaFiles } from "./IdeaFiles";
 import { IdeaMap } from "./IdeaMap";
 import { IdeaQuestions } from "./IdeaQuestions";
+import { IdeasDialog } from "./IdeasDialog";
 import { Lines } from "./Lines";
 import { Busy } from "./Busy";
 import { OpenDialog } from "./OpenProject";
-import { isTyping } from "./Shortcuts";
+import { isTyping, KeysButton, ShortcutsDialog } from "./Shortcuts";
 import { SiteBar, SiteFoot } from "./SiteBar";
 import { StartBox, StartTry } from "./StartBox";
 import { Tabs, type TabItem } from "./Tabs";
@@ -54,6 +56,11 @@ export const EXAMPLES: { label: string; text: string }[] = [
     text: "A command line tool that sorts a folder of photos into folders by trip. It can undo what it did, show what it would do first, and it never deletes anything. No accounts and no server.",
   },
 ];
+
+/** What ⌘Z steps through: not the words and answers, whose fields have an undo of their own. */
+type ByHand = Pick<IdeaDraft, "edits" | "choices">;
+const byHand = ({ edits, choices }: IdeaDraft): ByHand => ({ edits, choices });
+const MAX_UNDO = 50;
 
 /** Enough to go on. */
 export const enoughWords = (text: string) => text.trim().split(/\s+/).length >= 3;
@@ -99,7 +106,25 @@ export function IdeaPage({
     page.current?.scrollTo(0, 0);
   }, []);
 
-  const change = (next: Partial<IdeaDraft>) => setDraft((d) => ({ ...d, ...next }));
+  // What was changed by hand, to step back through and forward again.
+  const past = useRef<ByHand[]>([]);
+  const future = useRef<ByHand[]>([]);
+  const change = (next: Partial<IdeaDraft>) => {
+    if (next.edits || next.choices) {
+      past.current = [...past.current, byHand(draft)].slice(-MAX_UNDO);
+      future.current = [];
+    }
+    setDraft((d) => ({ ...d, ...next }));
+  };
+  const step = (from: typeof past, to: typeof past) => {
+    const then = from.current.at(-1);
+    if (!then) return;
+    from.current = from.current.slice(0, -1);
+    to.current = [...to.current, byHand(draft)];
+    setDraft((d) => ({ ...d, ...then }));
+  };
+  const undo = () => step(past, future);
+  const redo = () => step(future, past);
 
   const shape = async () => {
     const { text, answers } = draft;
@@ -136,12 +161,25 @@ export function IdeaPage({
     ].map((t, i) => ({ ...t, digit: i + 1 })) as TabItem<IdeaTab>[];
   }, [shaped, draft.answers, draft.choices, beside]);
 
-  // The number keys open the tabs, as they do in a project.
+  const [listing, setListing] = useState(false);
+  const [showKeys, setShowKeys] = useState(false);
+  const steps = useRef({ undo, redo });
+  steps.current = { undo, redo };
+  // The number keys open the tabs, as they do in a project, and ? lists every key.
   useEffect(() => {
-    if (!tabs.length) return;
     const onKey = (e: KeyboardEvent) => {
-      if (isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return;
-      if (document.querySelector("dialog[open]")) return;
+      if (isTyping(e) || e.altKey || document.querySelector("dialog[open]")) return;
+      if (e.metaKey || e.ctrlKey) {
+        if (!tabs.length || e.key.toLowerCase() !== "z") return;
+        e.preventDefault();
+        if (e.shiftKey) steps.current.redo();
+        else steps.current.undo();
+        return;
+      }
+      if (e.key === "?") {
+        e.preventDefault();
+        setShowKeys(true);
+      }
       const to = tabs.find((t) => String(t.digit) === e.key);
       if (to && to.id !== tab) go(to.id);
     };
@@ -153,6 +191,7 @@ export function IdeaPage({
     <div className="site idea" ref={page}>
       <SiteBar
         crumb={form ? draftName(draft) : "New idea"}
+        onCrumb={() => setListing(true)}
         tabs={
           tabs.length > 0 && (
             <Tabs
@@ -174,7 +213,17 @@ export function IdeaPage({
             New idea
           </a>
         )}
+        <KeysButton onClick={() => setShowKeys(true)} />
       </SiteBar>
+      <ShortcutsDialog of="idea" open={showKeys} onClose={() => setShowKeys(false)} />
+      <IdeasDialog
+        open={listing}
+        onClose={() => setListing(false)}
+        current={draft.id}
+        onDeleted={(gone) => {
+          if (gone === draft.id) location.hash = HOME_HASH;
+        }}
+      />
       {writing || !form ? (
         <WriteIdea
           text={draft.text}
@@ -209,6 +258,7 @@ export function IdeaPage({
           beside={beside}
           onTab={go}
           change={change}
+          undo={undo}
           error={error}
           busy={busy}
           onStop={stop}
@@ -373,6 +423,7 @@ function Shaped({
   beside,
   onTab,
   change,
+  undo,
   error,
   busy,
   onStop,
@@ -388,6 +439,7 @@ function Shaped({
   beside: boolean;
   onTab: (tab: IdeaTab) => void;
   change: (next: Partial<IdeaDraft>) => void;
+  undo: () => void;
   error: string | null;
   busy: boolean;
   onStop: () => void;
@@ -442,12 +494,21 @@ function Shaped({
     <main className="idea-shaped">
       {tab === "overview" && (
         <div key="overview" className="idea-main">
-          <header className="ws-head" style={swatchVars("lemon")}>
+          <header className="ws-head" style={swatchVars("apricot")}>
             <span className="ws-tab">idea</span>
             <div className="ws-titlerow">
-              <h1>{form.name ?? "Your idea, so far"}</h1>
+              <h1
+                {...onTwice(
+                  () => setEditing({ kind: "name" }),
+                  form.name ? "Double-click to rename it" : "Double-click to name it",
+                )}
+              >
+                {form.name ?? "Your idea, so far"}
+              </h1>
             </div>
-            <p className="idea-summary">{form.summary}</p>
+            <p className="idea-summary" {...onTwice(onEdit, "Double-click to edit the idea")}>
+              {form.summary}
+            </p>
             <dl className="ws-stats">
               <div>
                 <dt>Parts</dt>
@@ -520,6 +581,13 @@ function Shaped({
                 const part = keyed(read.parts, edits.parts).find((p) => p.item.name === name);
                 if (part) setEditing({ kind: "part", key: part.key });
               }}
+              onAdd={() => setEditing({ kind: "part", key: null })}
+              onRemove={(name) => {
+                const part = keyed(read.parts, edits.parts).find((p) => p.item.name === name);
+                if (part)
+                  change({ edits: { ...edits, parts: withEdit(edits.parts, part.key, null) } });
+              }}
+              onUndo={undo}
             />
           </section>
 
@@ -542,7 +610,14 @@ function Shaped({
             {form.features.length > 0 ? (
               <ul className="req-list">
                 {keyed(read.features, edits.features).map(({ key, item }) => (
-                  <li key={key} className="idea-row">
+                  <li
+                    key={key}
+                    className="idea-row"
+                    {...onTwice(
+                      () => setEditing({ kind: "feature", key }),
+                      "Double-click to change it",
+                    )}
+                  >
                     <strong>{item.name}</strong>
                     <span>{item.what}</span>
                     <button

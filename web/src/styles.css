@@ -2826,12 +2826,6 @@ code {
   margin: 0 auto;
   padding: 40px 36px 96px;
 }
-.ask-prompt {
-  display: block;
-  margin-bottom: 8px;
-  color: var(--ink-2);
-  font-weight: 500;
-}
 .ask-row {
   display: flex;
   gap: 12px;
@@ -2877,34 +2871,24 @@ code {
   margin-top: 28px;
 }
 .ask-suggest h2 {
-  margin: 0 0 6px;
+  margin: 0 0 10px;
   font-size: 13px;
   font-weight: 500;
   color: var(--muted);
 }
 .ask-suggest ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.ask-suggest button {
-  padding: 5px 0;
-  border: 0;
-  background: none;
-  font: 400 17px/1.4 var(--serif);
-  color: var(--ink);
-  text-align: left;
-  cursor: pointer;
+.ask-suggest .idea-chip {
+  min-height: 40px;
+  padding: 8px 18px;
+  font-size: 14px;
 }
-.ask-suggest button:hover {
-  background: linear-gradient(
-    transparent 52%,
-    var(--highlighter) 52%,
-    var(--highlighter) 90%,
-    transparent 90%
-  );
-}
-
 .ask-status,
 .ask-unread > p {
   margin: 28px 0 0;
@@ -5028,7 +5012,7 @@ code {
   }
 }
 
-.topbar-rescan {
+.icon-btn {
   display: inline-grid;
   place-items: center;
   width: 36px;
@@ -5201,6 +5185,11 @@ code {
   align-items: baseline;
   padding: 8px 0;
   border-top: 1px solid var(--rule);
+}
+@media (max-width: 560px) {
+  .shortcuts-group dl > div {
+    grid-template-columns: 112px 1fr;
+  }
 }
 .shortcuts-group dt {
   display: flex;
@@ -5377,8 +5366,23 @@ body.is-resizing {
   padding-right: 12px;
 }
 /* When the bar is full, the project name and the search box give way; the buttons never do. */
-.topbar-rescan {
+.icon-btn {
   flex: none;
+}
+/* The two at the end belong together. */
+.topbar .keys-btn {
+  margin-left: -8px;
+}
+@media (min-width: 761px) and (max-width: 800px) {
+  .site-bar .tab {
+    padding-inline: 8px;
+  }
+}
+/* The first to go when the bar is short of room. The "?" key still works. */
+@media (max-width: 1040px) {
+  .keys-btn {
+    display: none;
+  }
 }
 @media (min-width: 761px) {
   .wordmark,
@@ -5857,6 +5861,13 @@ body.is-resizing {
 .site .crumb-slash {
   margin: 0;
 }
+.site-source {
+  flex: 0 1 auto;
+  max-width: none;
+}
+.site-source .topbar-name {
+  width: 100%;
+}
 .site-crumb {
   min-width: 0;
   overflow: hidden;
@@ -6100,16 +6111,33 @@ body.is-resizing {
   height: 100cqh;
   overflow: hidden;
   background:
-    radial-gradient(58% 62% at 8% 4%, #ffd9b8 0%, rgba(255, 217, 184, 0) 100%),
-    radial-gradient(55% 60% at 96% 10%, #d9d2ff 0%, rgba(217, 210, 255, 0) 100%),
-    radial-gradient(70% 60% at 88% 100%, #bfe6ff 0%, rgba(191, 230, 255, 0) 100%),
-    radial-gradient(60% 55% at 4% 100%, #ffeeb0 0%, rgba(255, 238, 176, 0) 100%), #fffdfa;
+    /* Four swatches from kinds.ts, a third of the way to their deep tone: apricot, lilac, sky, rose. */
+    radial-gradient(62% 72% at 0% 0%, #f9bd9c 0%, rgba(255, 227, 204, 0.75) 46%, transparent 100%),
+    radial-gradient(
+      58% 68% at 100% 0%,
+      #c0b7fa 0%,
+      rgba(230, 225, 255, 0.75) 48%,
+      transparent 100%
+    ),
+    radial-gradient(
+      64% 70% at 100% 100%,
+      #9dd4f7 0%,
+      rgba(216, 240, 255, 0.8) 48%,
+      transparent 100%
+    ),
+    radial-gradient(
+      60% 66% at 0% 100%,
+      #f8b3ca 0%,
+      rgba(255, 221, 232, 0.75) 46%,
+      transparent 100%
+    ),
+    #fffdfc;
 }
 .form-dusk {
   position: absolute;
   inset: 0;
   opacity: 0;
-  background: linear-gradient(180deg, #d5ceff 0%, #c9e6ff 52%, #f2fbff 100%);
+  background: linear-gradient(180deg, #c9c1fb 0%, #c3e5fb 55%, #eef8ff 100%);
 }
 .form-space {
   position: absolute;
@@ -6698,6 +6726,14 @@ body.is-resizing {
   line-height: 20px;
   color: var(--muted);
 }
+.start-list h3 {
+  display: flex;
+  justify-content: space-between;
+}
+.start-list h3 .link-btn {
+  font-weight: 500;
+  line-height: 20px;
+}
 .start-list ul {
   margin: 0;
   padding: 0;
@@ -6752,6 +6788,43 @@ body.is-resizing {
 }
 .start-try .idea-chip {
   color: var(--ink);
+}
+
+/* Every idea kept, in a dialog: the same lines, with a way to delete each */
+.ideas-list {
+  max-height: min(420px, 55vh);
+  margin: 0 -8px;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.ideas-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 8px;
+}
+.ideas-list .start-item {
+  flex: 1;
+  min-width: 0;
+  padding-block: 10px;
+}
+.ideas-list .start-item[aria-current] {
+  background: rgba(23, 23, 26, 0.05);
+}
+/* Wide enough for "Delete it", so asking again moves nothing. */
+.ideas-list .link-btn {
+  flex: none;
+  width: 60px;
+  font-size: 13px;
+  text-align: right;
+}
+.ideas-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 20px;
 }
 
 /* On the home page the box around it is the surface, over a colored field. */
@@ -6875,6 +6948,25 @@ body.is-resizing {
   gap: 2px 20px;
   align-items: baseline;
   padding: 11px 16px;
+}
+/* What a double click changes answers the pointer. */
+.idea-row {
+  transition: background-color 150ms var(--ease);
+}
+.idea-row:hover {
+  background: var(--paper);
+}
+.idea-row:first-child {
+  border-radius: 13px 13px 0 0;
+}
+.idea-row:last-child {
+  border-radius: 0 0 13px 13px;
+}
+.idea-row:only-child {
+  border-radius: 13px;
+}
+.idea-map svg {
+  user-select: none;
 }
 .idea-row + .idea-row,
 .idea-file + .idea-file {
@@ -7333,7 +7425,7 @@ body.is-resizing {
     gap: 8px 12px;
     padding: 8px 10px;
   }
-  .site-bar:has(.tabs) .site-crumb {
+  .site-bar:has(.tabs) .site-source {
     flex: 1 1 0;
   }
   .idea-prompt h2 {

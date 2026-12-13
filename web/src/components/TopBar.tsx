@@ -4,7 +4,8 @@ import { useNarrow } from "../narrow";
 import type { ScanPayload } from "../api";
 import type { View } from "../route";
 import type { MatchState } from "../search";
-import { Wordmark } from "./SiteBar";
+import { Chevron, Wordmark } from "./SiteBar";
+import { KeysButton } from "./Shortcuts";
 import { Tabs } from "./Tabs";
 
 interface Props {
@@ -21,6 +22,7 @@ interface Props {
   onRescan: () => void;
   /** Open the "open a project" dialog. */
   onSwitch: () => void;
+  onKeys: () => void;
   rescanning: boolean;
   matches: MatchState | null;
   /** "Updated: docs/spec.md changed", shortly after the server scanned again on its own. */
@@ -126,6 +128,7 @@ export function TopBar({
   onStep,
   onRescan,
   onSwitch,
+  onKeys,
   rescanning,
   matches,
   liveNote,
@@ -186,16 +189,7 @@ export function TopBar({
       >
         <span className="topbar-name">
           {name}
-          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-            <path
-              d="M3 4.5l3 3 3-3"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
+          <Chevron />
         </span>
         <span className="topbar-stats" title={liveNote ? liveTitle : undefined}>
           {liveNote ? (
@@ -355,6 +349,7 @@ export function TopBar({
           />
         </svg>
       </button>
+      <KeysButton onClick={onKeys} />
     </header>
   );
 }
