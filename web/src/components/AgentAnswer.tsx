@@ -8,6 +8,8 @@ export interface AgentRun {
   error?: string;
   model?: string;
   provider?: string;
+  /** Sentences left out because nothing Amro read backs them. */
+  left?: number;
 }
 
 /** Hyphens and dashes, with the non-breaking one some models write. */
@@ -153,8 +155,11 @@ export function AgentAnswer({
       )}
       {run.status === "done" && run.provider !== "Forma" && (
         <p className="agent-by">
-          Written by <span title={run.model}>Amro</span> from the lines it cites. Check them before
-          relying on it.
+          Written by <span title={run.model}>Amro</span> from the lines it cites.{" "}
+          {run.left
+            ? `It left out ${run.left === 1 ? "one thing" : `${run.left} things`} it couldn’t back up with what it read. `
+            : ""}
+          Check the lines before relying on it.
         </p>
       )}
     </article>

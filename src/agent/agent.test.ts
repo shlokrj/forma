@@ -108,7 +108,10 @@ describe("runAgent", () => {
           ],
         };
       }
-      return { content: "<think>hm</think>Sessions last 7 days [docs/spec.md:5].", toolCalls: [] };
+      return {
+        content: "<think>hm</think>Sessions expire after 7 days [docs/architecture.md:21].",
+        toolCalls: [],
+      };
     };
     const events: AgentEvent[] = [];
     for await (const e of runAgent({
@@ -120,10 +123,69 @@ describe("runAgent", () => {
       events.push(e);
     expect(events.map((e) => e.type)).toEqual(["start", "step", "answer"]);
     expect(events[1]).toMatchObject({ label: "Searched for “session expiry”" });
-    expect(events[2]).toEqual({ type: "answer", text: "Sessions last 7 days [docs/spec.md:5]." });
+    expect(events[2]).toEqual({
+      type: "answer",
+      text: "Sessions expire after 7 days [docs/architecture.md:21].",
+    });
     // The system prompt carries the overview; the tool result came back to the model.
     expect(seen[0]![0]!.content).toContain("docs/spec.md");
     expect(seen[1]!.at(-1)).toMatchObject({ role: "tool", tool_call_id: "1" });
+  });
+
+  it("asks again once when the answer says what nothing read backs, then leaves it out", async () => {
+    const sent: ChatMessage[][] = [];
+    let call = 0;
+    const search = {
+      content: null,
+      toolCalls: [
+        {
+          id: "1",
+          type: "function" as const,
+          function: { name: "search", arguments: '{"query":"session expiry"}' },
+        },
+      ],
+    };
+    const chat: ChatFn = async (_cfg, messages) => {
+      sent.push([...messages]);
+      call++;
+      if (call === 1) return search;
+      if (call === 2)
+        return { content: "Sessions live in Redis for 30 days [docs/spec.md:5].", toolCalls: [] };
+      return {
+        content: "Sessions expire after 7 days [docs/architecture.md:21]. Tom Lee chose this.",
+        toolCalls: [],
+      };
+    };
+    const events: AgentEvent[] = [];
+    for await (const e of runAgent({
+      question: "How long do sessions last?",
+      tools: tc,
+      config,
+      chat,
+    }))
+      events.push(e);
+    expect(events.map((e) => e.type)).toEqual(["start", "step", "step", "answer"]);
+    expect(events[2]).toMatchObject({ label: "Checking its answer against what it read" });
+    // It was told what didn't hold up.
+    expect(sent[2]!.at(-1)!.content).toContain("Sessions live in Redis for 30 days");
+    // The second answer is checked too, and not asked about again.
+    expect(events[3]).toEqual({
+      type: "answer",
+      text: "Sessions expire after 7 days [docs/architecture.md:21].",
+      left: 1,
+    });
+  });
+
+  it("says it found nothing sure rather than an answer nothing backs", async () => {
+    const chat: ChatFn = async () => ({
+      content: "It uses Redis [docs/spec.md:5].",
+      toolCalls: [],
+    });
+    const events: AgentEvent[] = [];
+    for await (const e of runAgent({ question: "What store?", tools: tc, config, chat }))
+      events.push(e);
+    expect(events.at(-1)).toMatchObject({ type: "answer", left: 1 });
+    expect((events.at(-1) as { text: string }).text).toMatch(/couldn't find a sure answer/);
   });
 
   it("asks for an answer without tools after the step limit", async () => {

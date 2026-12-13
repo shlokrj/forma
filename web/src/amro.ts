@@ -105,7 +105,7 @@ export function askAmro(question: string, screen: Screen | null, about: string |
         steps.push(e.label);
         update(turn.id, (r) => ({ ...r, steps: [...steps] }));
       } else if (e.type === "answer") {
-        update(turn.id, (r) => ({ ...r, status: "done", answer: e.text }));
+        update(turn.id, (r) => ({ ...r, status: "done", answer: e.text, left: e.left }));
       } else update(turn.id, (r) => ({ ...r, status: "error", error: e.message }));
     },
     stop.signal,
