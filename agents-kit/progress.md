@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-13
 
+- Signed in, the project box's list has two sides, "Your repositories" and "Recent", one press apart, so repos opened that aren't yours stay a press away. The choice is remembered.
 - Signed in to GitHub, the project box lists your repositories (decision 034): the ones you opened lately first, then the rest by when they last changed, with a lock on private ones and how long ago each changed. Typing narrows the list, and Enter opens the first match, as the hint under the field says. "See all" shows them all in a list that scrolls and keeps one height. If GitHub won't list them there is a Try again, and if the app can read none yet, a link to choose some. Coming back to the tab after choosing repos on GitHub lists them again. The sign-in box says how many Forma can read and how many are private. Signing out forgets the list. Tested against a stand-in GitHub, for a token and for the app.
 - The search for docs a repo used to have is gone (decision 034). It found a commit that deleted many docs at once, which rarely happens outside the repo it was made for. A commit link still opens a repo as it was.
 

@@ -6,10 +6,43 @@ import { Busy } from "./Busy";
 import { StartBox, StartList } from "./StartBox";
 import { GithubMark, LockMark, PrivateRepos } from "./PrivateRepos";
 import { cx } from "./DocMapView";
+import { ago } from "../ago";
 import { refreshRepos, useGithub, useRepos } from "../github";
 import type { GithubRepo } from "../api";
 
 const RECENT_KEY = "forma.recent";
+/** Signed in, which list the project box shows: the visitor's repos, or what was opened lately. */
+const SHOWS_KEY = "forma.projectList";
+type Shows = "repos" | "recent";
+const shows = (): Shows => {
+  try {
+    return localStorage.getItem(SHOWS_KEY) === "recent" ? "recent" : "repos";
+  } catch {
+    return "repos";
+  }
+};
+function show(next: Shows) {
+  try {
+    localStorage.setItem(SHOWS_KEY, next);
+  } catch {
+    // Without storage the choice lasts until the page is left.
+  }
+  storedChanged();
+}
+
+/** Signed in: "Your repositories" or "Recent", one press apart. */
+function ListSwitch({ now }: { now: Shows }) {
+  return (
+    <span className="start-switch" role="group" aria-label="Which list">
+      <button type="button" aria-pressed={now === "repos"} onClick={() => show("repos")}>
+        Your repositories
+      </button>
+      <button type="button" aria-pressed={now === "recent"} onClick={() => show("recent")}>
+        Recent
+      </button>
+    </span>
+  );
+}
 const MAX_RECENT = 6;
 
 export function recentProjects(): string[] {
@@ -74,27 +107,7 @@ const plainName = (s: string) =>
     .slice(isGithub(s) ? -2 : -1)
     .join("/") || s;
 
-/** "3 days ago", for when a repo last changed. */
-export function ago(iso: string, now = Date.now()): string {
-  const s = Math.max(0, (now - Date.parse(iso)) / 1000);
-  if (!Number.isFinite(s)) return "";
-  const steps: [number, string][] = [
-    [60, "second"],
-    [60, "minute"],
-    [24, "hour"],
-    [30, "day"],
-    [12, "month"],
-  ];
-  let n = s;
-  for (const [size, unit] of steps) {
-    if (n < size)
-      return unit === "second"
-        ? "just now"
-        : `${Math.floor(n)} ${unit}${Math.floor(n) === 1 ? "" : "s"} ago`;
-    n /= size;
-  }
-  return `${Math.floor(n)} year${Math.floor(n) === 1 ? "" : "s"} ago`;
-}
+export { ago } from "../ago";
 
 /** What is typed, as words to find a repo by: "acme/api" from "github.com/acme/api". */
 export const repoQuery = (text: string) =>
@@ -162,7 +175,9 @@ export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: Op
   const github = useGithub();
   const [privateOpen, setPrivate] = useState(false);
   const repos = useRepos();
-  const listRepos = hosted && github?.connected;
+  const signedIn = hosted && github?.connected;
+  const chosen = useStored(shows);
+  const listRepos = signedIn && chosen === "repos";
   const allRecent = useStored(recentProjects);
   const mine = hosted ? allRecent.filter(isGithub) : allRecent;
   // A few letters of a name, not a link: Enter opens the first of the visitor's repos it fits.
@@ -300,13 +315,22 @@ export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: Op
             typed={value}
             rows={rows}
             current={current}
-            manage={github.manage}
+            manage={github?.manage}
             onAll={onAll}
             onPick={(input) => void submit(input)}
           />
         ) : (
           <StartList
-            title={recent.length ? "Your projects" : "Or try one"}
+            title={
+              signedIn ? (
+                <ListSwitch now="recent" />
+              ) : recent.length ? (
+                "Your projects"
+              ) : (
+                "Or try one"
+              )
+            }
+            empty="Nothing opened yet"
             {...(onAll &&
               mine.length > recent.length && { all: { count: mine.length, go: onAll } })}
             items={[
@@ -388,7 +412,7 @@ function RepoList({
     );
   return (
     <StartList
-      title={typing && Array.isArray(repos) ? "Matching" : "Your repositories"}
+      title={<ListSwitch now="repos" />}
       {...(onAll && offered.length > shown.length && { all: { count: offered.length, go: onAll } })}
       empty={empty}
       items={shown.map(({ input, name, repo }) => ({

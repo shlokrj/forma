@@ -8990,3 +8990,28 @@ body.is-resizing {
   overflow: auto;
   overscroll-behavior: contain;
 }
+
+/* Signed in, the list's title is a choice of two lists; the one shown reads as the title does. */
+.start-switch {
+  display: inline-flex;
+  gap: 12px;
+}
+.start-switch button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  opacity: 0.6;
+  cursor: pointer;
+  transition: opacity 150ms var(--ease);
+}
+.start-switch button:hover,
+.start-switch button[aria-pressed="true"] {
+  opacity: 1;
+}
+.start-switch button[aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}

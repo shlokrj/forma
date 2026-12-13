@@ -136,7 +136,7 @@ export function StartList({
   all,
   empty,
 }: {
-  title: string;
+  title: ReactNode;
   items: StartItem[];
   /** What to say, in a line's room, when there is nothing to list. */
   empty?: ReactNode;
