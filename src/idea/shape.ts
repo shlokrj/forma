@@ -2,6 +2,8 @@
  * A connected model gives an idea form, or answers a question about it. Forma's own rules give it
  * form when no model can; there is no such stand-in for an answer.
  */
+import { conventionsIn } from "./conventions.js";
+import { MAX_SUGGESTIONS } from "./suggest.js";
 import { chat as defaultChat, ModelError } from "../agent/provider.js";
 import type { ChatFn } from "../agent/agent.js";
 import { lastsLong, modelKey, type ModelPool, type ReadyModel } from "../agent/pool.js";
@@ -113,5 +115,23 @@ export async function askIdea(opts: Asking & { query: IdeaQuery }): Promise<Idea
   const { query } = opts;
   const got = await askModel(opts, ASK_SYSTEM, askAbout(query), (raw) => checkTurn(raw, query));
   if ("read" in got) return { ...got.read, by: got.by };
+  const local = byRules(query);
+  if (local) return local;
   throw new Error(got.why ?? "No model is connected, so there is no one to ask.");
+}
+
+/**
+ * Without a model, what Forma can answer itself: how the agent should work, when it is said
+ * plainly enough to recognise. Anything else waits for a model rather than being guessed at.
+ */
+export function byRules(query: IdeaQuery): IdeaTurn | null {
+  const found = conventionsIn(query.question).slice(0, MAX_SUGGESTIONS);
+  if (!found.length) return null;
+  const one = found.length === 1;
+  return {
+    question: query.question,
+    answer: `That's about how your coding agent works, so it belongs in AGENTS.md, the file it reads first. Add ${one ? "it" : "them"} and the prompt asks your agent to write ${one ? "it" : "them"} down.`,
+    suggestions: found,
+    by: { provider: "Forma", model: "rules" },
+  };
 }

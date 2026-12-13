@@ -95,7 +95,12 @@ const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 export const follows = (form: IdeaForm, s: IdeaSuggestion) =>
   s.do === "rule"
     ? (form.rules ?? []).some((r) => sameName(r.name, s.name))
-    : form.features.some((f) => sameName(f.name, s.name)) === (s.do === "add");
+    : s.do === "name"
+      ? sameName(form.name ?? "", s.what)
+      : // An answer is the user's, kept apart from the edits; the page says whether it is given.
+        s.do === "answer"
+        ? false
+        : form.features.some((f) => sameName(f.name, s.name)) === (s.do === "add");
 
 /** The edits after taking up a suggestion, or taking it back. `form` is without any edits. */
 export function followed(
@@ -104,6 +109,11 @@ export function followed(
   s: IdeaSuggestion,
   on: boolean,
 ): IdeaEdits {
+  if (s.do === "answer") return edits;
+  if (s.do === "name") {
+    const { name: _was, ...rest } = edits;
+    return on ? { ...rest, name: s.what } : rest;
+  }
   if (s.do === "rule") {
     const { [s.name.toLowerCase()]: _was, ...rest } = edits.rules ?? {};
     const rule = { name: s.name, text: s.what, file: s.file ?? "AGENTS.md" };

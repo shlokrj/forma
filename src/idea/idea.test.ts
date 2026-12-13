@@ -395,6 +395,49 @@ describe("asking about an idea", () => {
     expect(text).toContain("- In AGENTS.md: Commit alone.");
   });
 
+  it("settles an open question, or names the project, only as asked", () => {
+    const q = { ...QUERY, open: [{ ask: "Who is it for first?", options: ["Just me"] }] };
+    const turn = checkTurn(
+      {
+        answer: "Taking that as: just you.",
+        suggestions: [
+          { do: "answer", name: "who is it for first?", what: "Just me", why: "" },
+          { do: "answer", name: "Where does it run?", what: "Phone", why: "Not open." },
+          { do: "name", name: "Name", what: "Tidy", why: "" },
+        ],
+      },
+      q,
+    );
+    expect(turn.suggestions).toEqual([
+      { do: "answer", name: "Who is it for first?", what: "Just me", why: "" },
+      { do: "name", name: "Name", what: "Tidy", why: "" },
+    ]);
+    expect(askAbout(q)).toContain("Still open:\n- Who is it for first? (perhaps: Just me)");
+  });
+
+  it("keeps a convention it said plainly when the model offered no rule", () => {
+    const q = { ...QUERY, question: "make sure the agents dont cocommit" };
+    expect(askAbout(q)).toContain("Commit as me alone");
+    const plain = checkTurn({ answer: "So.", suggestions: [] }, q);
+    expect(plain.suggestions.map((s) => s.name)).toEqual(["Commit as me alone"]);
+    const own = checkTurn(
+      {
+        answer: "So.",
+        suggestions: [{ do: "rule", file: "AGENTS.md", name: "No co-authors", what: "None." }],
+      },
+      q,
+    );
+    expect(own.suggestions.map((s) => s.name)).toEqual(["No co-authors"]);
+  });
+
+  it("answers how the agent works without a model, and nothing else", async () => {
+    const pool = { pick: async () => ({ config: null }), spend: () => {} };
+    const turn = await askIdea({ query: { ...QUERY, question: "never push, use pnpm" }, pool });
+    expect(turn.by.provider).toBe("Forma");
+    expect(turn.suggestions.map((s) => s.name)).toEqual(["Never push", "Package manager"]);
+    expect(turn.answer).toContain("AGENTS.md");
+  });
+
   it("says why when no model can answer", async () => {
     const pool = { pick: async () => ({ config: null }), spend: () => {} };
     await expect(askIdea({ query: QUERY, pool })).rejects.toThrow("No model is connected");

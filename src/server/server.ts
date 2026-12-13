@@ -1041,6 +1041,12 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
               file: textOf(r.file, 80),
               text: textOf(r.text, 300),
             })),
+            open: recordsOf(body.open, 12).map((o) => ({
+              ask: textOf(o.ask, 200),
+              options: (Array.isArray(o.options) ? o.options : [])
+                .slice(0, 6)
+                .map((x) => textOf(x, 80)),
+            })),
           };
           return sendJson(res, 200, (await askIdea({ query, ...by })) satisfies IdeaTurn);
         } catch (err) {

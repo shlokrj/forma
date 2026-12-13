@@ -30,10 +30,14 @@ export interface IdeaQuestion {
 
 /** A change worth making to the idea: a feature to add, or one of its own to leave out. */
 export interface IdeaSuggestion {
-  /** Add a feature, leave one out, or have one of the docs say something (a rule). */
-  do: "add" | "drop" | "rule";
-  /** The feature's name; for one to leave out, as the idea has it. */
+  /**
+   * Add a feature, leave one out, have one of the docs say something (a rule), settle one of the
+   * open questions (answer), or call the project something (name).
+   */
+  do: "add" | "drop" | "rule" | "answer" | "name";
+  /** The feature's name; for one to leave out, as the idea has it; the question, for an answer. */
   name: string;
+  /** What it does; the rule; the answer; the project's name. */
   what: string;
   /** What it is good for, in this project. */
   why: string;

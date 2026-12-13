@@ -299,6 +299,9 @@ function Shaped({
             .filter((f) => picked.includes(f.path))
             .map((f) => ({ path: f.path, why: f.why })),
           rules: (form.rules ?? []).map((r) => ({ file: r.file, text: r.text })),
+          open: form.questions
+            .filter((x) => !answerTo(answers, x.ask).trim())
+            .map((x) => ({ ask: x.ask, options: x.options })),
         },
         signal,
       ),
@@ -593,6 +596,8 @@ function Shaped({
             form={read}
             edits={edits}
             onEdits={(next) => change({ edits: next })}
+            answers={answers}
+            onAnswer={(ask, answer) => change({ answers: withAnswer(answers, ask, answer) })}
             turns={turns}
             onAsk={(q) => void ask(q)}
             asking={asking.busy ? question : null}

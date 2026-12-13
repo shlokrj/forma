@@ -10,6 +10,8 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-13
 
+- Asking Amro about a project no longer blanks the page: an effect handed React `false` as its cleanup.
+- An idea's Amro acts on what you tell it (decision 040): "it's just for me" settles the open question, "call it Tidy" names it, and how your agent should work (no co-authors, never push, conventional commits, pnpm, tests, secrets and more) becomes a rule for AGENTS.md. Forma recognises the usual agent rules itself, so they come out the same each time and still work when every model is busy.
 - Amro is the same page for a project and an idea (decision 039): the question becomes the card's title with the answer under it, Back and Next go through the chat, and a "Chats" list under it keeps a chat for each visit, with "New chat". An idea's Amro works out what you meant before answering ("cocommit" is a co-authored commit), says which reading it took, and can suggest a rule for AGENTS.md or another doc, which the prompt then asks the agent to write down. A project's Amro hands what it found to the next model when one is busy, and a README that starts with HTML no longer gives its first line as the summary.
 - Every dialog closes the same way: its × (and Esc, or a click beside it). The sign-in box loses "Done" and "Cancel", and its buttons sit on the left like the others'. A diagram at full size opens in the same dialog as everything else, titled "Diagram", in place of its own with a "Close" button at the bottom.
 - The README is for visitors to the site: what Forma does from an idea and from a repo, Amro, and private repos, with a link to open it. Running it, models and hosting moved to `agents-kit/running.md`.

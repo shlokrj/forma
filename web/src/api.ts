@@ -178,6 +178,7 @@ export const askIdea = (
     earlier: Pick<IdeaTurn, "question" | "answer">[];
     files?: { path: string; why: string }[];
     rules?: { file: string; text: string }[];
+    open?: { ask: string; options: string[] }[];
   },
   signal: AbortSignal,
 ) =>

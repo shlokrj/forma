@@ -137,4 +137,12 @@ describe("taking up a suggestion", () => {
     expect(hasEdits(on)).toBe(true);
     expect(hasEdits(take(s, false, on))).toBe(false);
   });
+
+  it("names the project, and takes the name back", () => {
+    const s: IdeaSuggestion = { do: "name", name: "Name", what: "Shelf", why: "" };
+    const on = take(s, true);
+    expect(applyEdits(form, on).name).toBe("Shelf");
+    expect(follows(applyEdits(form, on), s)).toBe(true);
+    expect(hasEdits(take(s, false, on))).toBe(false);
+  });
 });

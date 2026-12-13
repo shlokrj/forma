@@ -1,7 +1,7 @@
 import { applyEdits, followed, follows, type IdeaEdits } from "../../../src/idea/edits";
 import { suggestByRules } from "../../../src/idea/suggest";
 import { MAX_QUESTION } from "../../../src/idea/types";
-import type { IdeaForm, IdeaSuggestion, IdeaTurn } from "../api";
+import type { IdeaAnswer, IdeaForm, IdeaSuggestion, IdeaTurn } from "../api";
 import { useAgentStatus } from "../agentStatus";
 import { useIdeaMood } from "../amro";
 import { AmroPage, type PageChat } from "./AmroPage";
@@ -24,6 +24,8 @@ export function IdeaAsk({
   form: read,
   edits,
   onEdits,
+  answers,
+  onAnswer,
   turns,
   onAsk,
   asking,
@@ -38,6 +40,10 @@ export function IdeaAsk({
   form: IdeaForm;
   edits: IdeaEdits;
   onEdits: (edits: IdeaEdits) => void;
+  /** What they settled of the open questions. */
+  answers: IdeaAnswer[];
+  /** Settle a question, or unsettle it with "". */
+  onAnswer: (ask: string, answer: string) => void;
   /** What was asked in this chat, oldest first. */
   turns: IdeaTurn[];
   onAsk: (question: string) => void;
@@ -60,8 +66,16 @@ export function IdeaAsk({
           <Suggestion
             key={`${s.do}-${s.name}`}
             suggestion={s}
-            on={follows(now, s)}
-            onToggle={(on) => onEdits(followed(read, edits, s, on))}
+            on={
+              s.do === "answer"
+                ? answers.some((a) => a.ask === s.name && a.answer.trim() === s.what)
+                : follows(now, s)
+            }
+            onToggle={(on) =>
+              s.do === "answer"
+                ? onAnswer(s.name, on ? s.what : "")
+                : onEdits(followed(read, edits, s, on))
+            }
           />
         ))}
       </ul>
@@ -82,13 +96,12 @@ export function IdeaAsk({
             {error}
           </span>
         ) : noModel ? (
-          `${status.error ?? "No model is connected, so there is no one to ask."} The suggestions come from Forma's own rules.`
+          `${status.error ?? "No model is connected."} Forma can still write down how your agent should work, like "never push"; anything else needs a model.`
         ) : (
           "Amro reads your idea, the docs your prompt asks for, and the question."
         )
       }
       starters={STARTERS}
-      disabled={noModel}
       busy={!!asking}
       maxLength={MAX_QUESTION}
       intro={{
@@ -109,7 +122,13 @@ export function IdeaAsk({
               <p>{t.answer}</p>
               {list(t.suggestions)}
               <p className="muted">
-                Answered by <span title={`${t.by.provider}, ${t.by.model}`}>Amro</span>.
+                {t.by.provider === "Forma" ? (
+                  "Answered from Forma's own rules, without a model."
+                ) : (
+                  <>
+                    Answered by <span title={`${t.by.provider}, ${t.by.model}`}>Amro</span>.
+                  </>
+                )}
               </p>
             </>
           ),
@@ -148,13 +167,24 @@ function Suggestion({
   on: boolean;
   onToggle: (on: boolean) => void;
 }) {
-  const add = what === "add";
-  const rule = what === "rule";
+  const kept = what === "add" || what === "rule";
+  const used = what === "answer" || what === "name";
+  const label = kept
+    ? on
+      ? "Added"
+      : "Add"
+    : used
+      ? on
+        ? "Used"
+        : "Use"
+      : on
+        ? "Left out"
+        : "Leave out";
   return (
     <li>
       <strong>{name}</strong>
       <span>
-        {rule && file ? (
+        {what === "rule" && file ? (
           <>
             In <code>{file}</code>: {about}
           </>
@@ -167,11 +197,21 @@ function Suggestion({
         type="button"
         className="btn"
         aria-pressed={on}
-        aria-label={`${rule ? "Add to the prompt:" : add ? "Add" : "Leave out"} ${name}`}
+        aria-label={`${
+          what === "rule"
+            ? "Add to the prompt:"
+            : what === "answer"
+              ? `Answer "${name}" with`
+              : what === "name"
+                ? "Call it"
+                : what === "add"
+                  ? "Add"
+                  : "Leave out"
+        } ${what === "answer" || what === "name" ? about : name}`}
         title={on ? "Take it back" : undefined}
         onClick={() => onToggle(!on)}
       >
-        {rule || add ? (on ? "Added" : "Add") : on ? "Left out" : "Leave out"}
+        {label}
       </button>
     </li>
   );
