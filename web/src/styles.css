@@ -9271,9 +9271,16 @@ body.is-resizing {
   overflow: auto;
   overscroll-behavior: contain;
 }
+/* A face or a mark in its place sits on the text's middle the same way, whatever is in it. */
 .start-item-name .face {
   margin-right: 8px;
-  vertical-align: -5px;
+  vertical-align: middle;
+}
+/* An icon in a face is centred in it, not set like the lock beside a name. */
+.start-item-name .face svg {
+  margin: 0;
+  vertical-align: top;
+  opacity: 1;
 }
 .version-sha {
   margin-right: 8px;
