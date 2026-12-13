@@ -97,3 +97,79 @@ export const STATUS_LABELS: Record<WorkStatus, string> = {
   open: "Not started",
   unknown: "No status",
 };
+
+/** What a part read from the code is (decision 028): from its folder, files and imports. */
+export const CODE_KINDS = [
+  "web",
+  "server",
+  "data",
+  "cli",
+  "worker",
+  "module",
+  "shared",
+  "infra",
+  "config",
+  "service",
+] as const;
+export type CodeKind = (typeof CODE_KINDS)[number];
+
+const CODE_KIND_NAMES: Record<CodeKind, [string, string]> = {
+  web: ["web app", "web app"],
+  server: ["server", "server"],
+  data: ["data", "data"],
+  cli: ["command line", "command line"],
+  worker: ["background work", "background work"],
+  module: ["module", "modules"],
+  shared: ["shared code", "shared code"],
+  infra: ["infrastructure", "infrastructure"],
+  config: ["setup", "setup"],
+  service: ["service", "services"],
+};
+
+export const CODE_KIND_SWATCH: Record<CodeKind, Swatch> = {
+  web: "rose",
+  server: "sky",
+  data: "lemon",
+  cli: "slate",
+  worker: "plum",
+  module: "lilac",
+  shared: "sea",
+  infra: "coral",
+  config: "fog",
+  service: "mint",
+};
+
+/** Read from the code rather than the docs. */
+export const isFromCode = (e: { attrs: Record<string, string> }) => e.attrs.origin === "code";
+
+const codeKind = (e: { attrs: Record<string, string> }): CodeKind =>
+  (CODE_KINDS as readonly string[]).includes(e.attrs.kind ?? "")
+    ? (e.attrs.kind as CodeKind)
+    : "module";
+
+/** The group an entity is shown in: its type, or for a part of the code, its kind. */
+export interface EntityKind {
+  key: string;
+  label: string;
+  plural: string;
+  swatch: Swatch;
+}
+
+export function kindOfEntity(e: { type: EntityType; attrs: Record<string, string> }): EntityKind {
+  if (isFromCode(e)) {
+    const k = codeKind(e);
+    const [label, plural] = CODE_KIND_NAMES[k];
+    return { key: k, label, plural, swatch: CODE_KIND_SWATCH[k] };
+  }
+  const label = ENTITY_LABELS[e.type];
+  return { key: e.type, label, plural: `${label}s`, swatch: ENTITY_SWATCH[e.type] };
+}
+
+/** Order of the groups: docs' types first as before, then the kinds of code. */
+export const KIND_KEY_ORDER: readonly string[] = [
+  "feature",
+  "component",
+  "ui-component",
+  "decision",
+  ...CODE_KINDS,
+];

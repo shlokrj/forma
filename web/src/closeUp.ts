@@ -1,6 +1,7 @@
 import type { Entity, EntityType, Relation } from "./api";
 import { architectureGraph } from "./archGraph";
 import { IMPACT_TYPES, type ModelIndex } from "./model";
+import { KIND_KEY_ORDER, kindOfEntity } from "./kinds";
 
 /** Kinds in the order they are listed: what the project does, what it is made of, and why. */
 export const PART_ORDER: readonly EntityType[] = [
@@ -38,21 +39,34 @@ export function neighbors(ix: ModelIndex, id: string): { users: Neighbor[]; uses
   return { users: side("in"), uses: side("out") };
 }
 
+export interface PartGroup {
+  /** The entity type, or for parts read from the code, their kind. */
+  key: string;
+  plural: string;
+  parts: Part[];
+}
+
 /** Every part of the architecture by kind, the most connected first. */
-export function partGroups(ix: ModelIndex): { type: EntityType; parts: Part[] }[] {
+export function partGroups(ix: ModelIndex): PartGroup[] {
   const all = architectureGraph(ix).entities.map((entity): Part => {
     const { users, uses } = neighbors(ix, entity.id);
     return { entity, links: new Set([...users, ...uses].map((n) => n.entity.id)).size };
   });
-  return PART_ORDER.map((type) => ({
-    type,
-    parts: all.filter((p) => p.entity.type === type).sort((a, b) => b.links - a.links),
-  })).filter((g) => g.parts.length > 0);
+  const groups = new Map<string, PartGroup>();
+  for (const p of all) {
+    const k = kindOfEntity(p.entity);
+    const g = groups.get(k.key) ?? { key: k.key, plural: k.plural, parts: [] };
+    g.parts.push(p);
+    groups.set(k.key, g);
+  }
+  return [...groups.values()]
+    .sort((a, b) => KIND_KEY_ORDER.indexOf(a.key) - KIND_KEY_ORDER.indexOf(b.key))
+    .map((g) => ({ ...g, parts: g.parts.sort((a, b) => b.links - a.links) }));
 }
 
 /** Where to start when nothing is picked: the component most things hang on. */
-export function startingPart(groups: { type: EntityType; parts: Part[] }[]): Entity | null {
-  const components = groups.find((g) => g.type === "component");
+export function startingPart(groups: PartGroup[]): Entity | null {
+  const components = groups.find((g) => g.key === "component");
   const best = (components ? [components] : groups)
     .flatMap((g) => g.parts)
     .reduce<Part | null>((a, b) => (a && a.links >= b.links ? a : b), null);

@@ -1,7 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 import { ModelSummary } from "./ModelSummary";
 import type { Entity } from "../api";
-import { ENTITY_LABELS, ENTITY_SWATCH, swatchFill, swatchVars } from "../kinds";
+import { isFromCode, kindOfEntity, swatchFill, swatchVars } from "../kinds";
+import { langName, listOf, serviceKind } from "../codeModel";
 import { connections, displayName, impact, type ModelIndex } from "../model";
 import { sketchOf } from "../uiSpec";
 import { SourceLink } from "./SourceLink";
@@ -21,13 +22,18 @@ interface Props {
 /** Everything the model knows about one entity, with a source for each line. */
 export function EntityDetails({ ix, entity, onEntity, onSource, onClose, showImpact }: Props) {
   const e = entity;
+  const kind = kindOfEntity(e);
+  const code = isFromCode(e);
   const groups = connections(ix, e.id);
   const { dependents } = showImpact ? impact(ix, e.id) : { dependents: [] };
   const entityButton = (other: Entity) => (
     <button type="button" className="rail-entity" onClick={() => onEntity(other)}>
-      <span className="rail-swatch" style={{ background: swatchFill(ENTITY_SWATCH[other.type]) }} />
+      <span
+        className="rail-swatch"
+        style={{ background: swatchFill(kindOfEntity(other).swatch) }}
+      />
       <span>{displayName(other)}</span>
-      <span className="muted">{ENTITY_LABELS[other.type]}</span>
+      <span className="muted">{kindOfEntity(other).label}</span>
     </button>
   );
 
@@ -38,15 +44,11 @@ export function EntityDetails({ ix, entity, onEntity, onSource, onClose, showImp
   }, [e.id]);
 
   return (
-    <article
-      ref={root}
-      className="details"
-      aria-label={`${displayName(e)}, ${ENTITY_LABELS[e.type]}`}
-    >
+    <article ref={root} className="details" aria-label={`${displayName(e)}, ${kind.label}`}>
       <header className="details-head">
         <div className="details-tabrow">
-          <span className="details-tab" style={swatchVars(ENTITY_SWATCH[e.type])}>
-            {ENTITY_LABELS[e.type]}
+          <span className="details-tab" style={swatchVars(kind.swatch)}>
+            {kind.label}
           </span>
           <button
             type="button"
@@ -60,7 +62,7 @@ export function EntityDetails({ ix, entity, onEntity, onSource, onClose, showImp
           </button>
         </div>
         <h2>{displayName(e)}</h2>
-        <div className="details-status">
+        <div className="details-status" hidden={code}>
           <StatusBadge status={e.status} />
           {e.type === "decision" && e.attrs.status && (
             <span className="muted">
@@ -85,6 +87,8 @@ export function EntityDetails({ ix, entity, onEntity, onSource, onClose, showImp
       )}
 
       <ModelSummary entity={e} className="details-summary" />
+
+      {code && <InTheCode entity={e} />}
 
       {e.attrs.description && (
         <section className="details-section">
@@ -116,7 +120,9 @@ export function EntityDetails({ ix, entity, onEntity, onSource, onClose, showImp
         <section className="details-section">
           <h3>If this changes</h3>
           {dependents.length === 0 ? (
-            <p className="muted">Nothing in the docs depends on it.</p>
+            <p className="muted">
+              {code ? "Nothing else in the code imports it." : "Nothing in the docs depends on it."}
+            </p>
           ) : (
             <>
               <p className="details-note">
@@ -160,7 +166,7 @@ export function EntityDetails({ ix, entity, onEntity, onSource, onClose, showImp
       ))}
 
       <section className="details-section">
-        <h3>Where this comes from</h3>
+        <h3>{code ? "Files to start with" : "Where this comes from"}</h3>
         <ul className="src-list">
           {e.sources.map((s, i) => (
             <li key={i}>
@@ -170,5 +176,60 @@ export function EntityDetails({ ix, entity, onEntity, onSource, onClose, showImp
         </ul>
       </section>
     </article>
+  );
+}
+
+/** Where a part read from the code is, and how big; or for a service, how the code reaches it. */
+function InTheCode({ entity: e }: { entity: Entity }) {
+  if (e.attrs.kind === "service") {
+    return (
+      <section className="details-section">
+        <h3>In the code</h3>
+        <p>
+          {e.name} is {serviceKind(e.attrs.service ?? "")}
+          {e.attrs.via ? `, reached through ${e.attrs.via}` : ""}.
+          {e.attrs.runs && (
+            <>
+              {" "}
+              <code>{e.attrs.runs}</code> runs it.
+            </>
+          )}
+        </p>
+      </section>
+    );
+  }
+  const folder = e.attrs.folder ?? "";
+  const file = /\.\w+$/.test(folder) && !e.attrs.shallow;
+  const files = Number(e.attrs.files ?? 0);
+  const lines = Number(e.attrs.lines ?? 0);
+  const langs = (e.attrs.langs ?? "").split(",").filter(Boolean).map(langName);
+  const routes = Number(e.attrs.routes ?? 0);
+  return (
+    <section className="details-section">
+      <h3>In the code</h3>
+      <p>
+        {file ? (
+          <>
+            One file, <code>{folder}</code>, of {lines.toLocaleString()} lines
+          </>
+        ) : (
+          <>
+            {e.attrs.shallow ? (e.attrs.rest ? "The rest of " : "The files directly in ") : ""}
+            {folder ? <code>{folder}/</code> : e.attrs.shallow ? "the repo" : "The repo"}
+            {e.attrs.shallow ? ", " : " holds "}
+            {files.toLocaleString()} {files === 1 ? "file" : "files"} and {lines.toLocaleString()}{" "}
+            lines
+          </>
+        )}
+        {langs.length ? `, in ${listOf(langs)}` : ""}.
+        {routes > 0 && ` It serves ${routes} ${routes === 1 ? "route" : "routes"}.`}
+        {e.attrs.pkg && (
+          <>
+            {" "}
+            Its package is <code>{e.attrs.pkg}</code>.
+          </>
+        )}
+      </p>
+    </section>
   );
 }

@@ -64,6 +64,15 @@ export const TAB_VIEWS: readonly View[] = [
   "ask",
 ];
 
+/**
+ * The views a project has tabs for. One with no docs is read from its code alone (decision 028):
+ * its overview and architecture, without the views that read docs.
+ */
+export function tabViews(scan: ScanPayload): readonly View[] {
+  return scan.docs.length ? TAB_VIEWS : CODE_TAB_VIEWS;
+}
+const CODE_TAB_VIEWS: readonly View[] = ["overview", "architecture"];
+
 /** Each view's tab, and what its search box finds. The ask view has its own question box. */
 const TABS: {
   view: View;
@@ -204,6 +213,11 @@ export function TopBar({
               commit {scan.source.commit?.slice(0, 7)}, {scan.docs.length}{" "}
               {scan.docs.length === 1 ? "doc" : "docs"}
             </>
+          ) : scan.docs.length === 0 ? (
+            <>
+              {scan.codeMap.files.toLocaleString()} {scan.codeMap.files === 1 ? "file" : "files"}
+              <span className="topbar-links">, no docs</span>
+            </>
           ) : (
             <>
               {scan.docs.length} {scan.docs.length === 1 ? "doc" : "docs"}
@@ -218,7 +232,7 @@ export function TopBar({
         label="Views"
         current={view}
         onPick={onView}
-        tabs={TABS.map((t, i) => ({
+        tabs={TABS.filter((t) => tabViews(scan).includes(t.view)).map((t, i) => ({
           id: t.view,
           label: t.label,
           about: t.about,

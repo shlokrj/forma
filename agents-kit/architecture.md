@@ -12,7 +12,8 @@
 | Doc graph              | `src/graph/docgraph.ts`                                                         |
 | Extraction and merging | `src/model/extract.ts`, `src/model/resolve.ts`, `src/model/folders.ts`          |
 | Reading by a model     | `src/reader/` (prompt, checks, cache), `src/model/reading.ts` (to candidates)   |
-| Code index             | `src/code/` (symbols, routes and config values per language)                    |
+| Code index             | `src/code/` (symbols, routes, config values and imports per language)           |
+| Code map               | `src/code/map.ts` (parts, links, services, stack), `web/src/codeModel.ts`       |
 | Verification           | `src/verify/` (stated values, file mentions, work against code)                 |
 | Ideas                  | `src/idea/` (an idea to its form, and the prompt for an agent)                  |
 | cli and server         | `src/cli.ts`, `src/format.ts`, `src/server/server.ts`                           |
@@ -130,6 +131,16 @@ Built so far (`src/code/`), the index only:
   - Config values: UPPER_CASE constants in any language, every setting in a config file (named after the file, as in `session.lifetime`), settings with tell-tale names elsewhere (`ttl`, `timeout`, `maxAge`, `limit`, …) and env file entries.
 - Values are kept only when they are literals (`src/code/values.ts`): numbers, arithmetic on numbers, strings, booleans, the default of an env lookup (`env('X', 120)`), and durations in library spellings ("7d", `24 * time.Hour`, `timedelta(days=7)`, `Duration.ofDays(7)`, `30.minutes`). The time unit comes from the code or from the name's last word (`_MS`, `Seconds`, `_DAYS`); a bare number keeps no unit.
 - Test files (tests, specs, fixtures) give symbols only, since their routes and values exercise the code rather than define it.
+- Imports (`src/code/imports.ts`) are kept on each file as written: `import`/`export … from`/`import()`/`require` in TS and JS (and Vue and Svelte scripts), `import` and `from` in Python, Go import blocks, Rust `use` and `mod`, Java and Kotlin `import`, Ruby `require`, PHP `use` and `require`, C# `using`.
+
+The code map (`src/code/map.ts`, decision 028), returned as `ScanResult.codeMap` and sent to the page:
+
+- Parts: non-test files are grouped by folder. The part with the most files, weighted toward the top of the tree, is split by the folder below it, until there are 16 parts or no part holds more than a fifth of the code. A folder that only wraps another (`src/`) is passed through; one small in files and lines is folded into its parent's leftover part ("the rest of"); sample, doc, script and benchmark folders stay whole; `*.config.*` files anywhere form Setup. A small project's top files are parts of their own. A part is named for its folder (`web/src` is Web), or its package's name, and two parts with one name take the folder above ("Legacy app").
+- Kinds: web, server, data, command line, background work, shared, infrastructure, setup or module, from the folder's name, then whether most files are components, then routes and entry points.
+- Links: each import is matched to a file (relative paths with extensions and index files, `.js` written for `.ts`, tsconfig `paths` and `baseUrl`, workspace package names, Python packages from the repo's roots, Go module paths, Rust `crate::`, `super::`, `mod` and other crates, Java, Kotlin, PHP and C# by path suffix). An import from one part into another adds to the link between them, with up to three example lines. Files imported by the most others are a part's key files.
+- Services: imports that stay outside the repo are matched to a table of services by package (Postgres, MySQL, SQLite, MongoDB, Redis, Supabase, Firebase, Stripe, Anthropic, OpenAI, Gemini, AWS, email, Slack, Kafka, job queues, GitHub, sign-in, Sentry, …), and so are docker compose images. An ORM (Prisma, Drizzle, SQLAlchemy, GORM) is drawn as the database it reaches when the code names one.
+- Stack: languages by lines, and frameworks from imports and package.json (React, Next.js, Vue, Svelte, Express, Fastify, FastAPI, Django, Flask, Gin, Spring, Rails, …).
+- On the page (`codeModel.ts`), parts and services become components with `attrs.origin = "code"` and links become `depends_on` relations citing the import line, so the architecture view, Up close, the tour and change impact draw them unchanged; `kindOfEntity` (kinds.ts) gives their label and swatch by kind.
 
 Verification (`src/verify/`, decision 008):
 
@@ -146,6 +157,8 @@ Verification (`src/verify/`, decision 008):
 - Opening another project (`POST /api/open`): `forma serve` with no path starts with nothing open; `/api/scan` answers 404 with `code: "no-project"` and the page shows the home page, where you type a GitHub URL or a folder (`OpenForm` in `OpenProject.tsx`). One logo stays throughout: `withTransition` (`web/src/transition.ts`) wraps the change to and from reading, and the change to the app, in a view transition, and the reading mark and the bar's mark share `view-transition-name: forma-mark`, so the browser glides one into the other. A transition can name its kind (`withTransition(change, "arrive")`), set as a `vt-<kind>` class on the page while it runs, so CSS times that one transition apart from the rest. The project name in the bar opens the same form in a dialog, with the last six projects kept in the browser. The server scans the new source, swaps it in, restarts watching, tells open pages over `/api/events` (reason `opened`) and removes the old clone. Scans run one at a time, and a rescan that finishes after a switch is dropped. The endpoint takes JSON only (a cross-site form cannot send it without a preflight), refuses a foreign `Origin` and inputs over 500 characters, and the server still binds to `127.0.0.1` (decision 014). Stopping in the page ends the request, and the server then leaves the open project as it was.
 
 ### 6. Views
+
+The Architecture view reads from the docs or the code (decision 028): a Docs | Code switch beside Map | Up close, kept in the address as `from=code`. A project whose docs name no parts opens on the code; one with no docs at all opens with only Overview and Architecture, and its overview says what the code is and offers the docs it used to have.
 
 All views are projections of the project model:
 

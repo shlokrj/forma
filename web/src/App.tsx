@@ -25,7 +25,8 @@ import { OpenDialog } from "./components/OpenProject";
 import { withTransition } from "./transition";
 import { TimelineView } from "./components/TimelineView";
 import { isTyping } from "./components/Shortcuts";
-import { sourceName, TAB_VIEWS, TopBar } from "./components/TopBar";
+import { sourceName, tabViews, TopBar } from "./components/TopBar";
+import { codeModel } from "./codeModel";
 import { isAlert } from "./checks";
 import { docRoute, indexModel } from "./model";
 import { placeIn } from "./place";
@@ -149,7 +150,9 @@ export function App() {
       </main>
     );
   }
-  if (scan.docs.length === 0) return <NoDocs scan={scan} onOpened={onOpened} />;
+  // A project with no docs is read from its code; one with neither has nothing to show.
+  if (scan.docs.length === 0 && scan.codeMap.files === 0)
+    return <NoDocs scan={scan} onOpened={onOpened} />;
   return <Shell scan={scan} onScan={setScan} />;
 }
 
@@ -164,6 +167,8 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
   const [rescanError, setRescanError] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
   const ix = useMemo(() => indexModel(scan.model), [scan]);
+  const codeIx = useMemo(() => indexModel(codeModel(scan.codeMap)), [scan]);
+  const tabs = tabViews(scan);
 
   useEffect(() => {
     const sync = () => {
@@ -184,7 +189,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
     const r: Route = {
       ...current,
       // A new view starts without the previous view's selection.
-      ...(switching ? { entity: null, q: null } : {}),
+      ...(switching ? { entity: null, q: null, from: null } : {}),
       ...next,
     };
     const hash = formatHash(r);
@@ -309,7 +314,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return;
       if (document.querySelector("dialog[open]")) return;
-      const view = TAB_VIEWS[Number(e.key) - 1];
+      const view = tabs[Number(e.key) - 1];
       if (/^[1-9]$/.test(e.key) && view) {
         e.preventDefault();
         goToView(view);
@@ -317,7 +322,12 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [goToView]);
+  }, [goToView, tabs]);
+
+  // A view this project has no tab for, as in an old link, opens its overview instead.
+  useEffect(() => {
+    if (!tabs.includes(route.view)) navigate({ view: "overview" }, { replace: true });
+  }, [tabs, route.view, navigate]);
 
   // Evidence can point at source files; those open in the code panel.
   const isDoc = (path: string) => scan.docs.some((d) => d.path === path);
@@ -389,6 +399,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
           <OverviewView
             scan={scan}
             ix={ix}
+            codeIx={codeIx}
             navigate={navigate}
             onOpened={(next) => {
               clearDocCache();
@@ -399,7 +410,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         ) : route.view === "features" ? (
           <FeaturesView {...viewProps} ix={ix} />
         ) : route.view === "architecture" ? (
-          <ArchitectureView {...viewProps} ix={ix} />
+          <ArchitectureView {...viewProps} ix={ix} codeIx={codeIx} />
         ) : route.view === "timeline" ? (
           <TimelineView {...viewProps} ix={ix} />
         ) : route.view === "checks" ? (

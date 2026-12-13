@@ -10,9 +10,17 @@ describe("route", () => {
       entity: "feature:auth",
       q: null,
       tour: false,
+      from: null,
     };
     expect(parseHash(formatHash(r))).toEqual(r);
     expect(formatHash(r)).toBe("#/features?entity=feature%3Aauth&doc=docs%2Fmy+spec.md&line=14");
+  });
+
+  it("keeps where the architecture is read from", () => {
+    const r = { ...EMPTY_ROUTE, view: "architecture" as const, from: "code" as const };
+    expect(formatHash(r)).toBe("#/architecture?from=code");
+    expect(parseHash(formatHash(r))).toEqual(r);
+    expect(parseHash("#/architecture?from=elsewhere").from).toBeNull();
   });
 
   it("keeps the question asked", () => {

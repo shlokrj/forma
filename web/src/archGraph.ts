@@ -45,9 +45,13 @@ export const UNCONNECTED_LABEL = "Not connected to anything else";
 /** Connected entities flow left to right; unconnected ones sit in a grid below. */
 export function layoutArchitecture(
   graph: ArchGraph,
-  hidden: ReadonlySet<EntityType> = new Set(),
+  hidden: ReadonlySet<string> = new Set(),
+  /** The group a card is hidden with: its type, unless told otherwise. */
+  keyOf: (e: Entity) => string = (e) => e.type,
 ): { nodes: ArchNode[]; edges: ArchEdge[] } {
-  const visible = new Map(graph.entities.filter((e) => !hidden.has(e.type)).map((e) => [e.id, e]));
+  const visible = new Map(
+    graph.entities.filter((e) => !hidden.has(keyOf(e))).map((e) => [e.id, e]),
+  );
   const relations = graph.relations.filter((r) => visible.has(r.source) && visible.has(r.target));
   const connected = new Set(relations.flatMap((r) => [r.source, r.target]));
 

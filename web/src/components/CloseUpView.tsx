@@ -11,7 +11,9 @@ import {
   type Column,
   type Neighbor,
 } from "../closeUp";
-import { ENTITY_LABELS, ENTITY_SWATCH, swatchFill } from "../kinds";
+import { kindOfEntity, swatchFill } from "../kinds";
+
+const cap = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 import { displayName, impact, type ModelIndex } from "../model";
 import { cx } from "./DocMapView";
 import { loadDoc } from "./DocPanel";
@@ -39,7 +41,7 @@ const VERB: Partial<Record<RelationType, string>> = {
 };
 
 const Dot = ({ entity }: { entity: Entity }) => (
-  <span className="closeup-dot" style={{ background: swatchFill(ENTITY_SWATCH[entity.type]) }} />
+  <span className="closeup-dot" style={{ background: swatchFill(kindOfEntity(entity).swatch) }} />
 );
 
 /** What a doc says at a place, as plain words. Null until it is read, or if it can't be. */
@@ -128,9 +130,9 @@ export function CloseUpView({ ix, selected, query, onSelect, onSource, onMap, on
         <div ref={list} className="closeup-list">
           {matching.length === 0 && <p className="closeup-none">No part has that name.</p>}
           {matching.map((g) => (
-            <section key={g.type}>
+            <section key={g.key}>
               <h2>
-                {ENTITY_LABELS[g.type]}s <span>{g.parts.length}</span>
+                {cap(g.plural)} <span>{g.parts.length}</span>
               </h2>
               {g.parts.map(({ entity, links }) => (
                 <button
@@ -159,7 +161,7 @@ export function CloseUpView({ ix, selected, query, onSelect, onSource, onMap, on
         onChange={(e) => pick(e.target.value)}
       >
         {groups.map((g) => (
-          <optgroup key={g.type} label={`${ENTITY_LABELS[g.type]}s`}>
+          <optgroup key={g.key} label={cap(g.plural)}>
             {g.parts.map(({ entity }) => (
               <option key={entity.id} value={entity.id}>
                 {displayName(entity)}
@@ -288,7 +290,7 @@ function Around({
       >
         <p className="closeup-kind">
           <Dot entity={part} />
-          {ENTITY_LABELS[part.type]}
+          {kindOfEntity(part).label}
           {src && <SourceLink anchor={src.anchor} onOpen={onSource} />}
         </p>
         <h1 title={displayName(part)}>{displayName(part)}</h1>
@@ -418,7 +420,7 @@ function Side({
                 <Dot entity={n.entity} />
                 <span className="closeup-row-text">
                   <span className="closeup-row-name">{displayName(n.entity)}</span>
-                  <span className="closeup-row-kind">{ENTITY_LABELS[n.entity.type]}</span>
+                  <span className="closeup-row-kind">{kindOfEntity(n.entity).label}</span>
                 </span>
               </button>
             </li>

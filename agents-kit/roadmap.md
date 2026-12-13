@@ -86,6 +86,7 @@ Forma also starts before there is a repo: describe an idea, see its form, and ge
 - [x] The same from the terminal: `forma idea "…"`
 - [x] Change the form by hand: rename, add or drop a feature or a part
 - [x] Suggest what is worth adding, and answer questions about the idea
+- [x] Read a project from its code alone: its parts, the imports between them, the services it uses and its stack, with or without docs
 - [ ] The same for a project that exists: which docs it is missing, with a prompt to write them from the code
 
 **Exit:** someone with only an idea gets docs from their own agent that Forma can draw when the folder is opened.

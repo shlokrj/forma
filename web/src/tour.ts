@@ -56,7 +56,8 @@ function list(names: string[]): string {
  * each one uses, to the decisions behind them; then the features that rely on them. Every stop
  * says only what the docs say, and cites where.
  */
-export function architectureTour(graph: ArchGraph): TourStep[] {
+export function architectureTour(graph: ArchGraph, from: "docs" | "code" = "docs"): TourStep[] {
+  const code = from === "code";
   const byId = new Map(graph.entities.map((e) => [e.id, e]));
   const out = new Map<string, Relation[]>();
   const into = new Map<string, Relation[]>();
@@ -76,13 +77,18 @@ export function architectureTour(graph: ArchGraph): TourStep[] {
   const types = ["component", "ui-component", "decision"].filter((t) =>
     core.some((e) => e.type === t),
   );
+  const services = core.filter((e) => e.attrs.kind === "service");
+  const parts = core.filter((e) => e.attrs.kind !== "service");
   steps.push({
     id: "overview",
     title: "The big picture",
-    text:
-      `The docs describe ${list(types.map((t) => count(core.filter((e) => e.type === t).length, t)))}` +
-      `${features.length ? `, and ${count(features.length, "feature")} that rely on them` : ""}. ` +
-      "Read the map left to right: an arrow points from something to what it uses.",
+    text: code
+      ? `The code splits into ${parts.length} ${parts.length === 1 ? "part" : "parts"}, one for each main folder` +
+        `${services.length ? `, and talks to ${list(services.map((e) => e.name))}` : ""}. ` +
+        "Read the map left to right: an arrow points from a part to what it imports or uses."
+      : `The docs describe ${list(types.map((t) => count(core.filter((e) => e.type === t).length, t)))}` +
+        `${features.length ? `, and ${count(features.length, "feature")} that rely on them` : ""}. ` +
+        "Read the map left to right: an arrow points from something to what it uses.",
     focus: graph.entities.map((e) => e.id),
     flow: [],
     cite: [],
@@ -109,7 +115,7 @@ export function architectureTour(graph: ArchGraph): TourStep[] {
       seen.add(id);
       const rels = (out.get(id) ?? []).filter((r) => isCore(r.target));
       if (!rels.length) continue;
-      walked.push(stop(byId.get(id)!, rels, starts.includes(byId.get(id)!), name));
+      walked.push(stop(byId.get(id)!, rels, starts.includes(byId.get(id)!), name, code && byId));
       queue.push(...rels.map((r) => r.target));
     }
   }
@@ -155,8 +161,10 @@ export function architectureTour(graph: ArchGraph): TourStep[] {
   if (loose.length) {
     steps.push({
       id: "loose",
-      title: "Not connected yet",
-      text: `${list(loose.map((e) => displayName(e)))} ${loose.length === 1 ? "is" : "are"} described, but no doc says what ${loose.length === 1 ? "it uses or what uses it" : "they use or what uses them"}.`,
+      title: code ? "Standing apart" : "Not connected yet",
+      text: code
+        ? `${list(loose.map((e) => displayName(e)))} ${loose.length === 1 ? "stands" : "stand"} apart: nothing here imports ${loose.length === 1 ? "it, and it imports" : "them, and they import"} nothing from the rest.`
+        : `${list(loose.map((e) => displayName(e)))} ${loose.length === 1 ? "is" : "are"} described, but no doc says what ${loose.length === 1 ? "it uses or what uses it" : "they use or what uses them"}.`,
       focus: loose.map((e) => e.id),
       flow: [],
       cite: loose.flatMap((e) => (e.sources[0] ? [e.sources[0].anchor] : [])).slice(0, 6),
@@ -170,14 +178,22 @@ function stop(
   rels: Relation[],
   isStart: boolean,
   name: (id: string) => string,
+  /** Read from the code: parts import parts and use services. */
+  code: false | Map<string, Entity> = false,
 ): TourStep {
   const byVerb = new Map<string, string[]>();
   for (const r of rels) {
-    const v = VERB[r.type] ?? "uses";
+    const v = code
+      ? code.get(r.target)?.attrs.kind === "service"
+        ? "uses"
+        : "imports"
+      : (VERB[r.type] ?? "uses");
     byVerb.set(v, [...(byVerb.get(v) ?? []), name(r.target)]);
   }
   const what = [...byVerb.entries()].map(([v, ns]) => `${v} ${list(ns)}`).join(", and ");
-  const lead = isStart ? `Nothing else in the docs uses ${displayName(e)}, so start here. ` : "";
+  const lead = isStart
+    ? `Nothing else in the ${code ? "code imports" : "docs uses"} ${displayName(e)}, so start here. `
+    : "";
   const detail = e.items[0] ?? null;
   const fact = e.facts[0] ?? null;
   return {

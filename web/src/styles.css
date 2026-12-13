@@ -3597,6 +3597,13 @@ code {
   color: var(--ink-2);
   text-wrap: pretty;
 }
+/* What the code is, under the actions: quiet, one line. */
+.home-stack {
+  max-width: 34rem;
+  margin: 20px 0 0;
+  font-size: 14px;
+  color: var(--muted);
+}
 .home-actions {
   display: flex;
   flex-wrap: wrap;
@@ -4517,11 +4524,20 @@ code {
 /* Architecture up close: one part in the middle, what relies on it on the left and what it
    relies on to the right, beside a list of every part. */
 
-.mode-switch {
+/* Where the architecture is read from, and how it is shown: two switches in the corner. */
+.arch-switches {
   position: absolute;
   top: calc(var(--chrome) + 4px);
   right: 16px;
   z-index: 7;
+  display: flex;
+  gap: 8px;
+}
+.arch-switches > .switch {
+  position: relative;
+}
+.view-empty .btn {
+  margin-top: 8px;
 }
 /* One of two, with a pill that slides to it. */
 .switch {
@@ -4942,8 +4958,11 @@ code {
   }
 }
 @media (max-width: 760px) {
-  .mode-switch {
+  /* Stacked, with Map | Up close where it always was, so the tour button keeps its room. */
+  .arch-switches {
     right: 12px;
+    flex-direction: column-reverse;
+    align-items: flex-end;
   }
 }
 @media (prefers-reduced-motion: reduce) {

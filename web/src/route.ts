@@ -39,6 +39,8 @@ export interface Route {
   q: string | null;
   /** Start the architecture tour on arrival. */
   tour: boolean;
+  /** Where the architecture is read from: the docs, or the code alone (decision 028). */
+  from: "docs" | "code" | null;
 }
 
 export const EMPTY_ROUTE: Route = {
@@ -48,6 +50,7 @@ export const EMPTY_ROUTE: Route = {
   entity: null,
   q: null,
   tour: false,
+  from: null,
 };
 
 export const HOME_HASH = "#/";
@@ -98,11 +101,13 @@ export function parseHash(hash: string): Route {
     entity: params.get("entity"),
     q: params.get("q"),
     tour: params.get("tour") === "1",
+    from: params.get("from") === "code" ? "code" : params.get("from") === "docs" ? "docs" : null,
   };
 }
 
 export function formatHash(route: Route): string {
   const params = new URLSearchParams();
+  if (route.from) params.set("from", route.from);
   if (route.tour) params.set("tour", "1");
   if (route.q) params.set("q", route.q);
   if (route.entity) params.set("entity", route.entity);

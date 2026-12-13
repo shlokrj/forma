@@ -11,9 +11,9 @@ import {
 import { architectureGraph } from "../archGraph";
 import { isAlert } from "../checks";
 import {
-  ENTITY_LABELS,
-  ENTITY_SWATCH,
   KIND_SWATCH,
+  isFromCode,
+  kindOfEntity,
   SWATCHES,
   kindLabel,
   deepOf,
@@ -22,6 +22,7 @@ import {
   type Swatch,
 } from "../kinds";
 import { displayName, type ModelIndex } from "../model";
+import { stackLine } from "../codeModel";
 import type { Route, View } from "../route";
 import type { Entity } from "../api";
 import { cx } from "./DocMapView";
@@ -31,6 +32,8 @@ import { Lines } from "./Lines";
 interface Props {
   scan: ScanPayload;
   ix: ModelIndex;
+  /** The project read from its code alone (decision 028). */
+  codeIx: ModelIndex;
   navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
   /** A project was opened from here (the repo at an earlier commit). */
   onOpened: (scan: ScanPayload) => void;
@@ -51,12 +54,20 @@ const listing = (parts: string[]) =>
   parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 
 /** The project's first page: what the docs describe, drawn small, and the ways to read it. */
-export function OverviewView({ scan, ix, navigate, onOpened }: Props) {
+export function OverviewView({ scan, ix, codeIx, navigate, onOpened }: Props) {
   const { name, detail } = sourceName(scan);
   const facts = useMemo(() => projectFacts(scan, ix), [scan, ix]);
   const ways = useMemo(() => waysToRead(scan, facts), [scan, facts]);
-  const [active, setActive] = useState<View>(ways[0]!.view);
-  const way = ways.find((w) => w.view === active) ?? ways[0]!;
+  const [active, setActive] = useState<string>(ways[0]!.id);
+  const way = ways.find((w) => w.id === active) ?? ways[0]!;
+  const map = scan.codeMap;
+  const noDocs = scan.docs.length === 0;
+  const codeTour = useMemo(() => architectureGraph(codeIx).relations.length > 0, [codeIx]);
+  // The small map shows what the docs describe, or, when they name no parts, the code.
+  const drawn = facts.components + facts.decisions > 0 || !map.parts.length ? "docs" : "code";
+  const stack = map.files
+    ? `${stackLine(map)}${map.frameworks.length ? `, built with ${listing(map.frameworks.slice(0, 3))}` : ""}`
+    : "";
   const [questions, setQuestions] = useState<string[]>([]);
 
   useEffect(() => {
@@ -84,104 +95,150 @@ export function OverviewView({ scan, ix, navigate, onOpened }: Props) {
       <section className="home-hero">
         <div className="home-intro">
           <h1>See how {headingName(scan, name)} fits together</h1>
-          <p className="home-lede">
-            {plural(scan.docs.length, "doc")} describe{scan.docs.length === 1 ? "s" : ""}{" "}
-            {described || "this project"}. Forma drew them as maps you can walk through
-            {facts.alerts > 0
-              ? `, and found ${plural(facts.alerts, "place")} where the docs and the code disagree.`
-              : ", and the code agrees with everything it could check."}
-          </p>
-          <div className="home-actions">
-            {facts.tour ? (
-              <button
-                type="button"
-                className="btn btn-ink btn-lg"
-                onClick={() => navigate({ view: "architecture", tour: true })}
-              >
-                Take the tour
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="btn btn-ink btn-lg"
-                onClick={() => navigate({ view: "docs" })}
-              >
-                Open the docs
-              </button>
-            )}
-            <button type="button" className="btn btn-lg" onClick={() => navigate({ view: "ask" })}>
-              Ask a question
-            </button>
-          </div>
+          {noDocs ? (
+            <>
+              <p className="home-lede">
+                It has no docs yet, so Forma read the code: {plural(map.files, "file")} of {stack},
+                in {plural(map.parts.length, "part")}
+                {map.services.length
+                  ? ` that talk to ${listing(map.services.slice(0, 3).map((x) => x.name))}${map.services.length > 3 ? " and more" : ""}`
+                  : ""}
+                .
+              </p>
+              <div className="home-actions">
+                {codeTour && (
+                  <button
+                    type="button"
+                    className="btn btn-ink btn-lg"
+                    onClick={() => navigate({ view: "architecture", from: "code", tour: true })}
+                  >
+                    Take the tour
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className={cx("btn btn-lg", !codeTour && "btn-ink")}
+                  onClick={() => navigate({ view: "architecture", from: "code" })}
+                >
+                  Open the map
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="home-lede">
+                {plural(scan.docs.length, "doc")} describe{scan.docs.length === 1 ? "s" : ""}{" "}
+                {described || "this project"}. Forma drew them as maps you can walk through
+                {facts.alerts > 0
+                  ? `, and found ${plural(facts.alerts, "place")} where the docs and the code disagree.`
+                  : ", and the code agrees with everything it could check."}
+              </p>
+              <div className="home-actions">
+                {facts.tour ? (
+                  <button
+                    type="button"
+                    className="btn btn-ink btn-lg"
+                    onClick={() => navigate({ view: "architecture", from: "docs", tour: true })}
+                  >
+                    Take the tour
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-ink btn-lg"
+                    onClick={() => navigate({ view: "docs" })}
+                  >
+                    Open the docs
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-lg"
+                  onClick={() => navigate({ view: "ask" })}
+                >
+                  Ask a question
+                </button>
+              </div>
+              {stack && (
+                <p className="home-stack">
+                  The code is {plural(map.files, "file")} of {stack}.
+                </p>
+              )}
+            </>
+          )}
           <EarlierDocsNote scan={scan} onOpened={onOpened} />
         </div>
         <MiniMap
-          ix={ix}
+          ix={drawn === "code" ? codeIx : ix}
           scan={scan}
-          onOpen={(id) => navigate({ view: "architecture", entity: id })}
+          onOpen={(id) => navigate({ view: "architecture", from: drawn, entity: id })}
           onDocs={() => navigate({ view: "docs" })}
         />
       </section>
 
-      <section className="home-ways reveal" aria-labelledby="home-ways-title">
-        <h2 id="home-ways-title">Ways to read it</h2>
-        <div className="home-ways-grid">
-          <ul className="home-ways-list" role="tablist" aria-orientation="vertical">
-            {ways.map((w) => (
-              <li key={w.view} role="presentation">
+      {ways.length > 1 && (
+        <section className="home-ways reveal" aria-labelledby="home-ways-title">
+          <h2 id="home-ways-title">Ways to read it</h2>
+          <div className="home-ways-grid">
+            <ul className="home-ways-list" role="tablist" aria-orientation="vertical">
+              {ways.map((w) => (
+                <li key={w.id} role="presentation">
+                  <button
+                    type="button"
+                    role="tab"
+                    id={`way-${w.id}`}
+                    aria-selected={w.id === active}
+                    aria-controls="home-way-panel"
+                    className="home-way"
+                    style={{ "--dot": swatchFill(w.swatch) } as React.CSSProperties}
+                    onClick={() => setActive(w.id)}
+                    onMouseEnter={() => setActive(w.id)}
+                    onFocus={() => setActive(w.id)}
+                  >
+                    {w.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div
+              id="home-way-panel"
+              role="tabpanel"
+              aria-labelledby={`way-${way.id}`}
+              className="home-way-panel"
+              style={
+                {
+                  "--light": tintOf(way.swatch),
+                  "--deep": deepOf(way.swatch),
+                } as React.CSSProperties
+              }
+            >
+              <div key={way.id} className="home-way-body">
+                <h3>{way.title}</h3>
+                <p>
+                  <Lines of={way.text.split(/(?<=\.) (?=[A-Z])/)} />
+                </p>
+                <dl className="home-figures">
+                  {way.figures.map((f) => (
+                    <div key={f.label}>
+                      <dt>{f.label}</dt>
+                      <dd>{f.value}</dd>
+                    </div>
+                  ))}
+                </dl>
                 <button
                   type="button"
-                  role="tab"
-                  id={`way-${w.view}`}
-                  aria-selected={w.view === active}
-                  aria-controls="home-way-panel"
-                  className="home-way"
-                  style={{ "--dot": swatchFill(w.swatch) } as React.CSSProperties}
-                  onClick={() => setActive(w.view)}
-                  onMouseEnter={() => setActive(w.view)}
-                  onFocus={() => setActive(w.view)}
+                  className="btn btn-ink"
+                  onClick={() =>
+                    navigate({ view: way.view, ...(way.from ? { from: way.from } : {}) })
+                  }
                 >
-                  {w.label}
+                  Open {way.label}
                 </button>
-              </li>
-            ))}
-          </ul>
-          <div
-            id="home-way-panel"
-            role="tabpanel"
-            aria-labelledby={`way-${way.view}`}
-            className="home-way-panel"
-            style={
-              {
-                "--light": tintOf(way.swatch),
-                "--deep": deepOf(way.swatch),
-              } as React.CSSProperties
-            }
-          >
-            <div key={way.view} className="home-way-body">
-              <h3>{way.title}</h3>
-              <p>
-                <Lines of={way.text.split(/(?<=\.) (?=[A-Z])/)} />
-              </p>
-              <dl className="home-figures">
-                {way.figures.map((f) => (
-                  <div key={f.label}>
-                    <dt>{f.label}</dt>
-                    <dd>{f.value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <button
-                type="button"
-                className="btn btn-ink"
-                onClick={() => navigate({ view: way.view })}
-              >
-                Open {way.label}
-              </button>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {questions.length > 0 && (
         <section className="home-questions reveal" aria-labelledby="home-questions-title">
@@ -261,7 +318,10 @@ function projectFacts(scan: ScanPayload, ix: ModelIndex): Facts {
 }
 
 interface Way {
+  id: string;
   view: View;
+  /** For the architecture: read from the docs or the code. */
+  from?: "docs" | "code";
   label: string;
   swatch: Swatch;
   title: string;
@@ -270,9 +330,26 @@ interface Way {
 }
 
 function waysToRead(scan: ScanPayload, f: Facts): Way[] {
+  const map = scan.codeMap;
+  const code: Way = {
+    id: "code",
+    view: "architecture",
+    from: "code",
+    label: "Code",
+    swatch: "sea",
+    title: "What the code is made of",
+    text: "Each main folder as a part, with arrows for what it imports and the services it talks to. It is read from the code alone, so it shows the project as it is built.",
+    figures: [
+      { label: "Parts", value: String(map.parts.length) },
+      { label: "Files", value: map.files.toLocaleString() },
+    ],
+  };
+  if (!scan.docs.length) return map.files ? [code] : [];
   const ways: Way[] = [
     {
+      id: "architecture",
       view: "architecture",
+      from: "docs",
       label: "Architecture",
       swatch: "sky",
       title: "How it is built",
@@ -283,6 +360,7 @@ function waysToRead(scan: ScanPayload, f: Facts): Way[] {
       ],
     },
     {
+      id: "features",
       view: "features",
       label: "Features",
       swatch: "apricot",
@@ -294,6 +372,7 @@ function waysToRead(scan: ScanPayload, f: Facts): Way[] {
       ],
     },
     {
+      id: "timeline",
       view: "timeline",
       label: "Timeline",
       swatch: "mint",
@@ -305,6 +384,7 @@ function waysToRead(scan: ScanPayload, f: Facts): Way[] {
       ],
     },
     {
+      id: "checks",
       view: "checks",
       label: "Checks",
       swatch: "coral",
@@ -316,6 +396,7 @@ function waysToRead(scan: ScanPayload, f: Facts): Way[] {
       ],
     },
     {
+      id: "docs",
       view: "docs",
       label: "Docs",
       swatch: "lilac",
@@ -336,7 +417,10 @@ function waysToRead(scan: ScanPayload, f: Facts): Way[] {
         : w.view === "timeline"
           ? f.milestones + f.events > 0
           : true;
-  return [...ways.filter(has), ...ways.filter((w) => !has(w))];
+  const ordered = [...ways.filter(has), ...ways.filter((w) => !has(w))];
+  // The code's own map sits beside the docs' architecture, or leads when the docs name no parts.
+  if (map.files) ordered.splice(has(ways[0]!) ? 1 : 0, 0, code);
+  return ordered;
 }
 
 /** Keep names on one line of a small card. */
@@ -526,7 +610,11 @@ function MiniMap({
 
   const counts = useMemo(() => {
     const by = (t: string) => ix.model.entities.filter((e) => e.type === t).length;
-    return { features: by("feature"), components: by("component") + by("ui-component") };
+    const code = ix.model.entities.filter(isFromCode);
+    const services = code.filter((e) => e.attrs.kind === "service").length;
+    return code.length
+      ? { features: 0, components: code.length - services, services, code: true }
+      : { features: by("feature"), components: by("component") + by("ui-component"), code: false };
   }, [ix]);
 
   const swatches = Object.keys(SWATCHES) as Swatch[];
@@ -574,10 +662,10 @@ function MiniMap({
             cx={mid ? 22 : 18}
             cy={mid ? 26 : 19}
             r={mid ? 6 : 5}
-            fill={`url(#sw-${ENTITY_SWATCH[e.type]})`}
+            fill={`url(#sw-${kindOfEntity(e).swatch})`}
           />
           <text className="home-map-kind" x={mid ? 34 : 28} y={mid ? 30 : 23}>
-            {ENTITY_LABELS[e.type]}
+            {kindOfEntity(e).label}
           </text>
           <text
             className={cx("home-map-name", mid && "is-focus")}
@@ -703,8 +791,13 @@ function MiniMap({
           </button>
         ) : counts.components > 0 ? (
           <span className="home-chip">
-            <span className="home-chip-dot" style={{ background: swatchFill("sky") }} />
-            {plural(counts.components, "component")}
+            <span
+              className="home-chip-dot"
+              style={{ background: swatchFill(counts.code ? "lilac" : "sky") }}
+            />
+            {counts.code
+              ? `${plural(counts.components, "part")} in the code`
+              : plural(counts.components, "component")}
           </span>
         ) : null}
       </figcaption>
@@ -788,7 +881,8 @@ function EarlierDocsNote({
     };
   }, [github, scan.scannedAt]);
 
-  if (!earlier || earlier.docs < scan.docs.length + 5) return null;
+  // A repo with no docs now is worth reading as it was with even a few.
+  if (!earlier || earlier.docs < (scan.docs.length ? scan.docs.length + 5 : 1)) return null;
   const open = async () => {
     setOpening(true);
     setError(null);

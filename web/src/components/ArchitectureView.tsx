@@ -9,10 +9,10 @@ import {
   type FitViewOptions,
   type NodeTypes,
 } from "@xyflow/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Entity, EntityType, RelationType } from "../api";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { Entity, RelationType } from "../api";
 import { architectureGraph, busiestTop, layoutArchitecture, type ArchNode } from "../archGraph";
-import { ENTITY_LABELS, ENTITY_SWATCH, swatchFill } from "../kinds";
+import { KIND_KEY_ORDER, kindOfEntity, swatchFill } from "../kinds";
 import { entityRoute, impact, type ModelIndex } from "../model";
 import type { Route } from "../route";
 import { ArchEdge } from "./ArchEdge";
@@ -31,15 +31,20 @@ import { reduceMotion } from "../look";
 const nodeTypes: NodeTypes = { entity: EntityNode, label: GroupLabel };
 const edgeTypes: EdgeTypes = { arch: ArchEdge };
 
-const TYPE_ORDER: EntityType[] = ["feature", "component", "ui-component", "decision"];
 const RELATION_KEYS: { type: RelationType; label: string }[] = [
   { type: "depends_on", label: "uses" },
   { type: "designed_in", label: "designed in" },
   { type: "decided_by", label: "decided by" },
 ];
+const CODE_RELATION_KEYS: { type: RelationType; label: string }[] = [
+  { type: "depends_on", label: "imports or uses" },
+];
+const groupKey = (e: Entity) => kindOfEntity(e).key;
 
 interface Props {
   ix: ModelIndex;
+  /** The project read from its code alone (decision 028). */
+  codeIx: ModelIndex;
   route: Route;
   navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
   query: string;
@@ -48,8 +53,10 @@ interface Props {
 }
 
 type Mode = "map" | "close";
+type From = "docs" | "code";
 /** Kept while the app is open, so going to another view and back keeps it. */
 let lastMode: Mode = "map";
+let lastFrom: From | null = null;
 
 /**
  * The first view of the map: all of it if it fits at a size the cards can be read, otherwise
@@ -95,14 +102,58 @@ function showOverview(
   void rf.setViewport({ x: 48 - b.x * zoom, y, zoom }, { duration });
 }
 
-export function ArchitectureView({
+/**
+ * The architecture, read from the docs or from the code (decision 028). Each is its own map: a
+ * switch moves between them, and a project whose docs name no parts opens on its code.
+ */
+export function ArchitectureView(props: Props) {
+  const { ix, codeIx, route, navigate } = props;
+  const fromDocs = useMemo(() => architectureGraph(ix).entities.length > 0, [ix]);
+  const fromCode = codeIx.model.entities.length > 0;
+  const from: From = route.from ?? lastFrom ?? (fromDocs || !fromCode ? "docs" : "code");
+  const pick = (f: From) => {
+    lastFrom = f;
+    navigate({ from: f, entity: null, tour: false }, { replace: true });
+  };
+  const switcher =
+    fromCode || from === "code" ? (
+      <div className="switch glass" role="group" aria-label="Read the architecture from">
+        {(["docs", "code"] as const).map((f) => (
+          <button
+            key={f}
+            type="button"
+            aria-pressed={from === f}
+            title={f === "docs" ? "What the docs say it is made of" : "What the code is made of"}
+            onClick={() => pick(f)}
+          >
+            {f === "docs" ? "Docs" : "Code"}
+          </button>
+        ))}
+      </div>
+    ) : null;
+  return (
+    <ArchitectureMap
+      key={from}
+      {...props}
+      ix={from === "code" ? codeIx : ix}
+      from={from}
+      switcher={switcher}
+      onCode={fromCode ? () => pick("code") : null}
+    />
+  );
+}
+
+function ArchitectureMap({
   ix,
   route,
   navigate,
   query,
   step: searchStep,
   onMatchCount,
-}: Props) {
+  from,
+  switcher,
+  onCode,
+}: Props & { from: From; switcher: ReactNode; onCode: (() => void) | null }) {
   const rf = useReactFlow();
   const pane = useRef<HTMLElement>(null);
   const graph = useMemo(() => architectureGraph(ix), [ix]);
@@ -111,7 +162,7 @@ export function ArchitectureView({
     lastMode = m;
     setModeNow(m);
   };
-  const [hidden, setHidden] = useState<ReadonlySet<EntityType>>(new Set());
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [hovered, setHovered] = useState<string | null>(null);
   // Laying out a big map takes a while, so one seen before is kept: showing a kind again is instant.
   const layouts = useMemo(
@@ -121,12 +172,12 @@ export function ArchitectureView({
   );
   const layout = useMemo(() => {
     const key = [...hidden].sort().join();
-    const known = layouts.get(key) ?? layoutArchitecture(graph, hidden);
+    const known = layouts.get(key) ?? layoutArchitecture(graph, hidden, groupKey);
     layouts.set(key, known);
     return known;
   }, [graph, hidden, layouts]);
   const settling = useSettling(layout);
-  const tour = useMemo(() => architectureTour(graph), [graph]);
+  const tour = useMemo(() => architectureTour(graph, from), [graph, from]);
   const [stepIx, setStepIx] = useState<number | null>(null);
   const step = stepIx !== null ? (tour[stepIx] ?? null) : null;
   // The overview shows the whole map as it is; later stops light up their part of it.
@@ -324,21 +375,44 @@ export function ArchitectureView({
     [plain, reach, focus, selected, tourFlow],
   );
 
-  const counts = useMemo(() => {
-    const m = new Map<EntityType, number>();
-    for (const e of graph.entities) m.set(e.type, (m.get(e.type) ?? 0) + 1);
-    return m;
+  const kinds = useMemo(() => {
+    const m = new Map<string, { kind: ReturnType<typeof kindOfEntity>; count: number }>();
+    for (const e of graph.entities) {
+      const kind = kindOfEntity(e);
+      m.set(kind.key, { kind, count: (m.get(kind.key)?.count ?? 0) + 1 });
+    }
+    return [...m.values()].sort(
+      (a, b) => KIND_KEY_ORDER.indexOf(a.kind.key) - KIND_KEY_ORDER.indexOf(b.kind.key),
+    );
   }, [graph]);
 
   if (graph.entities.length === 0) {
     return (
       <main className="view-empty">
-        <h1>No architecture found yet</h1>
-        <p>
-          Forma reads components from architecture docs: sections under a "Components" heading and
-          the boxes of a Mermaid flowchart, with its arrows as dependencies. Design-system docs add
-          UI components, and ADRs add decisions.
-        </p>
+        {switcher && <div className="arch-switches">{switcher}</div>}
+        {from === "code" ? (
+          <>
+            <h1>No code found</h1>
+            <p>
+              Forma reads TypeScript, JavaScript, Python, Go, Rust, Java, Kotlin, Ruby, PHP, C# and
+              Swift. This project has no files in those, outside its tests.
+            </p>
+          </>
+        ) : (
+          <>
+            <h1>The docs name no parts yet</h1>
+            <p>
+              Forma reads components from architecture docs: sections under a "Components" heading
+              and the boxes of a Mermaid flowchart, with its arrows as dependencies. Design-system
+              docs add UI components, and ADRs add decisions.
+            </p>
+            {onCode && (
+              <button type="button" className="btn btn-ink" onClick={onCode}>
+                Read it from the code
+              </button>
+            )}
+          </>
+        )}
       </main>
     );
   }
@@ -379,7 +453,10 @@ export function ArchitectureView({
   if (mode === "close") {
     return (
       <main className="canvas closeup-view" aria-label="Architecture, one part up close">
-        {modeSwitch}
+        <div className="arch-switches">
+          {switcher}
+          {modeSwitch}
+        </div>
         <CloseUpView
           ix={ix}
           selected={graph.entities.some((e) => e.id === route.entity) ? route.entity : null}
@@ -408,7 +485,10 @@ export function ArchitectureView({
       )}
       aria-label="Architecture"
     >
-      {parts > 1 && modeSwitch}
+      <div className="arch-switches">
+        {switcher}
+        {parts > 1 && modeSwitch}
+      </div>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -490,40 +570,36 @@ export function ArchitectureView({
         )}
       </Presence>
 
-      <aside className="legend" aria-label="Entity types and arrows">
+      <aside className="legend" aria-label="Kinds of part and arrows">
         <ul className="legend-kinds">
-          {TYPE_ORDER.filter((t) => counts.has(t)).map((type) => {
-            const off = hidden.has(type);
-            const label = ENTITY_LABELS[type];
+          {kinds.map(({ kind, count }) => {
+            const off = hidden.has(kind.key);
             return (
-              <li key={type}>
+              <li key={kind.key}>
                 <button
                   type="button"
                   className="legend-kind"
                   aria-pressed={!off}
-                  title={off ? `Show ${label}s` : `Hide ${label}s`}
+                  title={off ? `Show ${kind.plural}` : `Hide ${kind.plural}`}
                   onClick={() =>
                     setHidden((prev) => {
                       const next = new Set(prev);
-                      if (next.has(type)) next.delete(type);
-                      else next.add(type);
+                      if (next.has(kind.key)) next.delete(kind.key);
+                      else next.add(kind.key);
                       return next;
                     })
                   }
                 >
-                  <span
-                    className="legend-swatch"
-                    style={{ background: swatchFill(ENTITY_SWATCH[type]) }}
-                  />
-                  <span className="legend-name">{label}s</span>
-                  <span className="legend-count">{counts.get(type)}</span>
+                  <span className="legend-swatch" style={{ background: swatchFill(kind.swatch) }} />
+                  <span className="legend-name">{kind.plural}</span>
+                  <span className="legend-count">{count}</span>
                 </button>
               </li>
             );
           })}
         </ul>
         <ul className="legend-footer legend-lines">
-          {RELATION_KEYS.map((k) => (
+          {(from === "code" ? CODE_RELATION_KEYS : RELATION_KEYS).map((k) => (
             <li key={k.type}>
               <svg width="28" height="8" aria-hidden="true">
                 <line x1="0" y1="4" x2="28" y2="4" className={`legend-line rel-${k.type}`} />
