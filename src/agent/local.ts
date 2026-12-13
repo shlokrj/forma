@@ -207,6 +207,8 @@ function docSummary(doc: ScannedDoc): string {
     if (/^\s*(```|~~~)/.test(raw)) fence = !fence;
     if (/^#{2,6}\s/.test(raw)) break;
     if (fence || /^#\s/.test(raw) || /^\s*[|>-]/.test(raw)) continue;
+    // A line of HTML (a centred logo, a badge) is layout, not the opening sentence.
+    if (/^\s*</.test(raw)) continue;
     const text = plain(raw);
     if (text.length >= 20) {
       first = { line: i, text };

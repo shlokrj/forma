@@ -248,8 +248,8 @@ describe("runAgent", () => {
     const next = async () => other;
     for await (const e of runAgent({ question: "q", tools: tc, config, chat, next }))
       events.push(e);
-    // It starts from the question: the first model's tool calls mean nothing to the second.
-    expect(seen.at(-1)).toEqual({ provider: "Other", roles: ["system", "user"] });
+    // It starts from the question, with what the first model found told to it, not its tool calls.
+    expect(seen.at(-1)).toEqual({ provider: "Other", roles: ["system", "user", "user"] });
     expect(events).toContainEqual({ type: "start", provider: "Other", model: "m2" });
     expect(events.at(-1)).toEqual({ type: "answer", text: "Done." });
   });

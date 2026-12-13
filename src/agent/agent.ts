@@ -107,6 +107,8 @@ export async function* runAgent(opts: {
   let wordsOnly = false;
   /** Whether the model has been asked once to answer again without what didn't hold up. */
   let rechecked = false;
+  /** What earlier models looked up, handed to the one answering now. */
+  let carried: string[] = [];
 
   try {
     for (let step = 0; step <= MAX_STEPS; step++) {
@@ -198,8 +200,14 @@ export async function* runAgent(opts: {
         }
       }
       if (!reply) {
-        // The other model starts afresh: providers don't accept each other's tool calls.
-        messages = [...asked];
+        // Providers don't accept each other's tool calls, so the other model gets what was found
+        // as text: it carries on from there rather than looking it all up again.
+        const found = messages
+          .filter((m) => m.role === "tool")
+          .map((m) => m.content ?? "")
+          .filter(Boolean);
+        carried = [...carried, ...found].slice(-8);
+        messages = [...asked, ...(carried.length ? [carriedNote(carried)] : [])];
         wordsOnly = false;
         step = -1;
         continue;
@@ -208,7 +216,7 @@ export async function* runAgent(opts: {
         const text = reply.content?.trim();
         if (!text) throw new ModelError(`${config.label} sent an empty answer. Try asking again.`);
         const said = stripThinking(text);
-        const checked = ground(said, await evidenceOf(asked, messages, opts.tools));
+        const checked = ground(said, await evidenceOf(asked, messages, opts.tools, carried));
         // Something in it isn't in what was read: once, say what, and ask again.
         if (checked.dropped.length && !rechecked && step < MAX_STEPS) {
           rechecked = true;
@@ -260,6 +268,16 @@ export async function* runAgent(opts: {
   }
 }
 
+/** What was looked up before another model took over, as one message it can use. */
+function carriedNote(found: string[]): ChatMessage {
+  let text = found.join("\n\n---\n\n");
+  if (text.length > 9000) text = `${text.slice(0, 9000)}\n… (cut)`;
+  return {
+    role: "user",
+    content: `Another model already looked these up for this question. Use them, and look up only what is still missing:\n\n${text}`,
+  };
+}
+
 const NOTHING_SURE =
   "I couldn't find a sure answer to that in what I read. Try naming the part, doc or person you mean.";
 
@@ -280,14 +298,18 @@ async function evidenceOf(
   asked: ChatMessage[],
   messages: ChatMessage[],
   tools: ToolContext,
+  carried: string[] = [],
 ): Promise<Evidence> {
   const texts = [
+    ...carried,
     ...asked.filter((m) => m.role !== "assistant").map((m) => m.content ?? ""),
     ...messages.filter((m) => m.role === "tool").map((m) => m.content ?? ""),
   ];
-  const usedHistory = messages.some(
-    (m) => m.role === "assistant" && m.tool_calls?.some((c) => c.function.name === "history"),
-  );
+  const usedHistory =
+    carried.some((c) => /Ranked by commits|of the last \d+ commits|of all \d+ commits/.test(c)) ||
+    messages.some(
+      (m) => m.role === "assistant" && m.tool_calls?.some((c) => c.function.name === "history"),
+    );
   const history = usedHistory ? await tools.history?.().catch(() => null) : null;
   const files = new Set([...tools.scan.code.paths, ...tools.scan.docs.map((d) => d.path)]);
   return {

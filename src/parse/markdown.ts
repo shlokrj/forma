@@ -248,7 +248,13 @@ export function parseMarkdown(docPath: string, content: string): ParsedDoc {
 
   const fmTitle = typeof frontmatter?.title === "string" ? frontmatter.title.trim() : "";
   const h1 = headings.find((h) => h.section.depth === 1)?.section.heading;
-  const title = fmTitle || h1 || headings[0]?.section.heading || path.posix.basename(docPath);
+  // A README often centres its title in HTML: <h1 align="center">forma</h1>.
+  const htmlH1 = /<h1\b[^>]*>([\s\S]*?)<\/h1>/i
+    .exec(content)?.[1]
+    ?.replace(/<[^>]+>/g, "")
+    .trim();
+  const title =
+    fmTitle || h1 || htmlH1 || headings[0]?.section.heading || path.posix.basename(docPath);
 
   const bodyText = tree.children
     .filter((n) => n.type !== "yaml" && n.type !== "code")
