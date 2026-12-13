@@ -21,6 +21,29 @@ export interface DockTurn {
   /** What was on screen when it was asked, when the question doesn't name it. */
   about?: string | null;
   answer: ReactNode;
+  /** The answer as text, to copy, once it is whole. */
+  copy?: string;
+}
+
+/** Copy one answer; the icon says it worked, nothing moves. */
+function CopyAnswer({ text }: { text: string }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(() => setDone(false), 1600);
+    return () => clearTimeout(t);
+  }, [done]);
+  return (
+    <button
+      type="button"
+      className="amro-icon amro-copy"
+      title={done ? "Copied" : "Copy the answer"}
+      aria-label={done ? "Copied" : "Copy the answer"}
+      onClick={() => void navigator.clipboard?.writeText(text).then(() => setDone(true))}
+    >
+      {icon(done ? "M3.5 8.5l3 3 6-7" : "M5.5 5.5h7v7h-7zM3.5 10.5v-7h7")}
+    </button>
+  );
 }
 
 /**
@@ -54,7 +77,8 @@ export function AmroDock({
   disabled?: boolean;
   note?: ReactNode;
   onAsk: (question: string) => void;
-  onPage: () => void;
+  /** Amro's own page, where there is one. */
+  onPage?: () => void;
   onClear?: () => void;
   hello: string;
 }) {
@@ -117,18 +141,20 @@ export function AmroDock({
             <h2>Amro</h2>
             <p className="amro-seeing">{seeing}</p>
           </div>
-          <button
-            type="button"
-            className="amro-icon"
-            onClick={() => {
-              setOpen(false);
-              onPage();
-            }}
-            title="Open Amro's page"
-            aria-label="Open Amro's page"
-          >
-            {icon("M9.5 3.5h3v3M12.5 3.5 8 8M6.5 4.5h-3v8h8v-3")}
-          </button>
+          {onPage && (
+            <button
+              type="button"
+              className="amro-icon"
+              onClick={() => {
+                setOpen(false);
+                onPage();
+              }}
+              title="Open Amro's page"
+              aria-label="Open Amro's page"
+            >
+              {icon("M9.5 3.5h3v3M12.5 3.5 8 8M6.5 4.5h-3v8h8v-3")}
+            </button>
+          )}
           {onClear && turns.length > 0 && (
             <button
               type="button"
@@ -161,6 +187,7 @@ export function AmroDock({
                     )}
                   </p>
                   {t.answer}
+                  {t.copy && <CopyAnswer text={t.copy} />}
                 </li>
               ))}
             </ol>
@@ -282,6 +309,7 @@ export function Amro({
         question: t.question,
         about: t.about,
         answer: <AgentAnswer run={t.run} onOpen={(doc, line) => navigate({ doc, line })} />,
+        ...(t.run.status === "done" && t.run.answer && { copy: t.run.answer }),
       }))}
       onAsk={(q) => askAmro(q, here.screen, here.subject)}
       onPage={() => navigate({ view: "ask", q: last?.question ?? null, entity: null })}

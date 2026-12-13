@@ -2,7 +2,7 @@ import { useIdeaMood } from "../amro";
 import { useAgentStatus } from "../agentStatus";
 import type { IdeaTurn } from "../api";
 import type { IdeaTab } from "../route";
-import { AmroDock } from "./Amro";
+import { AmroDock, type DockTurn } from "./Amro";
 
 const LOOKING: Record<IdeaTab, string> = {
   overview: "your idea",
@@ -47,9 +47,10 @@ export function IdeaAmro({
   const mood = useIdeaMood(busy, error, turns.length);
   if (tab === "ask") return null;
 
-  const shown = turns.slice(-6).map((t, i) => ({
+  const shown: DockTurn[] = turns.slice(-6).map((t, i) => ({
     key: `${turns.length - 6 + i}-${t.question}`,
     question: t.question,
+    copy: t.answer,
     answer: (
       <div className="agent">
         <div className="agent-text">

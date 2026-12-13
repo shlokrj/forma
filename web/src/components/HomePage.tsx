@@ -9,6 +9,7 @@ import { FormScene } from "./FormScene";
 import { OpenForm, recentProjects, SAMPLE, shortName } from "./OpenProject";
 import { IdeaForm } from "./StartIdea";
 import { type Door, Doors, focusField, StartDialog } from "./StartDialog";
+import { HomeAmro } from "./HomeAmro";
 import { Lines } from "./Lines";
 import { Showcase } from "./Showcase";
 import { BackTo, shortRepo, SiteBar, SiteFoot } from "./SiteBar";
@@ -29,6 +30,7 @@ export function HomePage({
   const [door, setDoor] = useState<Door>("idea");
   const [sample, setSample] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
+  const [words, setWords] = useState<string | null>(null);
   const [listing, setListing] = useState<Door | null>(null);
   const page = useRef<HTMLDivElement>(null);
   const current = useCurrent(scan);
@@ -90,6 +92,7 @@ export function HomePage({
                   id="front-idea"
                   rows={LINES}
                   onLink={toProject}
+                  fill={words}
                   onAll={() => setListing("idea")}
                 />
               </div>
@@ -114,6 +117,13 @@ export function HomePage({
         />
       </main>
       <SiteFoot />
+      <HomeAmro
+        onPut={(to, value) => {
+          if (to === "idea") setWords(value);
+          else setLink(value);
+          begin(to);
+        }}
+      />
       <StartDialog
         open={listing !== null}
         door={listing ?? door}
