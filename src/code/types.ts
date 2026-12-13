@@ -1,5 +1,6 @@
 import type { SourceAnchor } from "../parse/types.js";
 import type { TimeUnit } from "./values.js";
+import type { RawImport } from "./imports.js";
 
 export type CodeLang =
   | "ts"
@@ -25,6 +26,8 @@ export interface CodeFile {
   test: boolean;
   /** Every word in the file's identifiers and its path, lowercased and split (`hashPassword` → hash, password). */
   words: string[];
+  /** Import statements as written, matched to files when the code map is drawn (map.ts). */
+  imports?: RawImport[];
 }
 
 export type SymbolKind = "function" | "class" | "interface" | "type" | "enum" | "const" | "method";

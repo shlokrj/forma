@@ -3,7 +3,7 @@ import ignore from "ignore";
 import path from "node:path";
 import { ingest, type SourceInfo } from "./ingest/index.js";
 import type { GithubIngestOptions } from "./ingest/github.js";
-import { indexCode, type CodeIndex } from "./code/index.js";
+import { buildCodeMap, indexCode, type CodeIndex, type CodeMap } from "./code/index.js";
 import { classifyDoc, type Classification } from "./classify/classify.js";
 import { buildDocGraph, type DocGraph, type PathStatus } from "./graph/docgraph.js";
 import { buildProjectModel } from "./model/resolve.js";
@@ -36,6 +36,8 @@ export interface ScanResult {
   model: ProjectModel;
   /** Files, symbols, routes and config values read from the source code. */
   code: CodeIndex;
+  /** The project read from its code alone: parts, imports between them, services (decision 028). */
+  codeMap: CodeMap;
   /** What the docs say, checked against each other and against the code. */
   verification: Verification;
   /** Internal links whose target does not exist under the root. */
@@ -106,6 +108,7 @@ export async function scan(input: string, options: ScanOptions = {}): Promise<Sc
     const graph = buildDocGraph(docs, (p) => status.get(p) ?? "missing");
     const model = buildProjectModel(docs, readings);
     const code = await indexCode(ingested.root, ingested.files);
+    const codeMap = await buildCodeMap(ingested.root, code);
     const gitignored = await gitignoreMatcher(ingested.root, ingested.files);
     const repo = { present: ingested.present, gitignored };
     const verification = verify(docs, model, code, repo);
@@ -118,6 +121,7 @@ export async function scan(input: string, options: ScanOptions = {}): Promise<Sc
       graph,
       model,
       code,
+      codeMap,
       verification,
       brokenLinks,
       skipped: ingested.skipped,

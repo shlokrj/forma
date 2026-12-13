@@ -1,11 +1,14 @@
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { codeLang, extractCode, isTestPath } from "./extract.js";
+import { importsIn } from "./imports.js";
 import type { CodeFile, CodeIndex } from "./types.js";
 
 export * from "./types.js";
 export { codeLang, extractCode, fileRoute, isTestPath, normalizeRoute } from "./extract.js";
 export * from "./values.js";
+export { importsIn, type RawImport } from "./imports.js";
+export * from "./map.js";
 
 export interface CodeIndexOptions {
   /** Source files larger than this are skipped. Default 512 KiB. */
@@ -69,6 +72,7 @@ export async function indexCode(
       lines,
       test: isTestPath(rel),
       words: wordsOf(`${rel} ${content}`),
+      imports: importsIn(lang, content),
     };
     index.files.push(file);
     const found = extractCode(rel, lang, content);
