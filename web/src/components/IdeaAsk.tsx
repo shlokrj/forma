@@ -5,7 +5,6 @@ import type { IdeaAnswer, IdeaForm, IdeaSuggestion, IdeaTurn } from "../api";
 import { useAgentStatus } from "../agentStatus";
 import { useIdeaMood } from "../amro";
 import { AmroPage, type PageChat } from "./AmroPage";
-import { Busy } from "./Busy";
 
 /** Worth asking of any idea. */
 const STARTERS = [
@@ -89,7 +88,7 @@ export function IdeaAsk({
         "Ask about anything you're unsure of.",
       ]}
       mood={mood}
-      placeholder="Ask Amro about your idea"
+      placeholder="Ask Amro anything"
       note={
         error ? (
           <span className="is-error" role="alert" title={error}>
@@ -138,18 +137,20 @@ export function IdeaAsk({
               {
                 key: `${turns.length}-${asking}`,
                 question: asking,
+                // The same as a project's answer while it is written: what Amro is doing now.
                 body: (
-                  <Busy
-                    title="Thinking it through"
-                    note="Reading your idea as it is now."
-                    onStop={onStop}
-                  />
+                  <article className="agent is-running" aria-busy="true">
+                    <ol className="agent-steps" aria-label="What it is doing">
+                      <li className="is-now agent-thinking">Reading your idea as it is now</li>
+                    </ol>
+                  </article>
                 ),
               },
             ]
           : []),
       ]}
       onAsk={onAsk}
+      onStop={onStop}
       chats={chats}
       onNewChat={onNewChat}
       onOpenChat={onOpenChat}

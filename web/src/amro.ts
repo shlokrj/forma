@@ -229,6 +229,14 @@ export function askAmro(question: string, screen: Screen | null, about: string |
   return turn;
 }
 
+/** Stop the answer being written; its question goes, as an idea's does when stopped. */
+export function stopAmro() {
+  const stopped = new Set(running.keys());
+  stopAll();
+  turns = turns.filter((t) => !stopped.has(t.id));
+  tell();
+}
+
 /** Start over: another project is opening. Its own chats come with it (`amroFor`). */
 export function forgetAmro() {
   newAmroChat();

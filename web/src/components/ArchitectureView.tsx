@@ -675,7 +675,7 @@ function ArchitectureMap({
                   }
                 >
                   <span className="legend-swatch" style={{ background: swatchFill(kind.swatch) }} />
-                  <span className="legend-name">{kind.plural}</span>
+                  <span className="legend-name">{kind.label}</span>
                   <span className="legend-count">{count}</span>
                 </button>
               </li>

@@ -21,7 +21,7 @@ export interface LayoutOptions {
   showFiles?: boolean;
 }
 
-export const UNLINKED_LABEL = "Not linked to or from other docs";
+export const UNLINKED_LABEL = "Not connected to anything else";
 
 /**
  * Place the doc graph on the canvas: connected docs flow left to right (dagre),

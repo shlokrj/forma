@@ -1,5 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { askAmro, newAmroChat, openAmroChat, useAmro, useAmroChats, useAmroMood } from "../amro";
+import {
+  askAmro,
+  stopAmro,
+  newAmroChat,
+  openAmroChat,
+  useAmro,
+  useAmroChats,
+  useAmroMood,
+} from "../amro";
 import {
   fetchAnswer,
   fetchQuestions,
@@ -104,16 +112,16 @@ export function AskView({ scan, ix, route, navigate }: Props) {
             "Amro says which lines of the docs and code each answer comes from.",
           ]}
           mood={mood}
-          placeholder="Ask Amro about this project"
+          placeholder="Ask Amro anything"
           note="Amro reads the docs and the code, and checks each answer against what it read."
           starters={questions}
           busy={busy}
           intro={{
-            title: "Ask Amro",
+            title: "Nothing asked yet",
             body: (
               <p>
-                Ask about anything in this project, in your own words. Each answer says which lines
-                it comes from, so you can check it.
+                Ask above, or pick a question to start. Each answer comes up here, with the lines it
+                comes from; Back and Next go through this chat.
               </p>
             ),
           }}
@@ -131,6 +139,7 @@ export function AskView({ scan, ix, route, navigate }: Props) {
             if (q === asked) askAmro(q, { view: "ask" }, null);
             else navigate({ q, entity: null });
           }}
+          onStop={stopAmro}
           chats={chats}
           onNewChat={newAmroChat}
           onOpenChat={openAmroChat}

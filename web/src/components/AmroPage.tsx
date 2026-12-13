@@ -43,6 +43,7 @@ export function AmroPage({
   onOpenChat,
   asked,
   onShow,
+  onStop,
   maxLength = 500,
   children,
 }: {
@@ -68,6 +69,8 @@ export function AmroPage({
   asked?: string;
   /** The question shown changed, by Back, Next or a new one: "" for the intro. */
   onShow?: (question: string) => void;
+  /** Stop the answer being written. */
+  onStop?: () => void;
   maxLength?: number;
   /** More about the question shown, under the card. */
   children?: ReactNode;
@@ -177,25 +180,29 @@ export function AmroPage({
           <h2>{turn ? turn.question : intro.title}</h2>
           {turn ? turn.body : intro.body}
         </div>
-        <footer className="start-foot">
-          <span className="start-hint">
-            {turn
-              ? `Question ${at} of ${turns.length}`
-              : turns.length
-                ? "Start of this chat"
-                : "Answers come up here"}
-          </span>
+        {/* The same footer as the questions and the tours: Back, where you are, Next. */}
+        <footer className="tour-nav">
           <button type="button" className="btn" disabled={at === 0} onClick={() => setAt(at - 1)}>
             Back
           </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={at === turns.length}
-            onClick={() => setAt(at + 1)}
-          >
-            Next
-          </button>
+          <span className="tour-count" aria-live="polite">
+            {turn ? `${at} of ${turns.length}` : turns.length ? "Start" : "Nothing yet"}
+          </span>
+          {/* While an answer is being written, Stop takes Next's place, so nothing moves. */}
+          {busy && onStop && at === turns.length ? (
+            <button type="button" className="btn" onClick={onStop}>
+              Stop
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-ink"
+              disabled={at === turns.length}
+              onClick={() => setAt(at + 1)}
+            >
+              Next
+            </button>
+          )}
         </footer>
       </section>
 
