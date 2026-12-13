@@ -23,9 +23,8 @@ import { HomePage } from "./components/HomePage";
 import { IdeaPage } from "./components/IdeaPage";
 import { NoDocs } from "./components/NoDocs";
 import { OverviewView } from "./components/OverviewView";
-import { OpenDialog } from "./components/OpenProject";
 import { BackTo } from "./components/SiteBar";
-import { IdeaDialog } from "./components/StartIdea";
+import { type Door, StartDialog } from "./components/StartDialog";
 import { draftName, lastIdea } from "./ideaDraft";
 import { withTransition } from "./transition";
 import { TimelineView } from "./components/TimelineView";
@@ -171,9 +170,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
   const [matchState, setMatchState] = useState<MatchState | null>(null);
   const [rescanning, setRescanning] = useState(false);
   const [rescanError, setRescanError] = useState<string | null>(null);
-  const [switching, setSwitching] = useState(false);
-  const [ideaOpen, setIdeaOpen] = useState(false);
-  const [openFill, setOpenFill] = useState<string | null>(null);
+  const [starting, setStarting] = useState<Door | null>(null);
   // The idea this tab was on before the project, for the bar's way back (read once per visit).
   const [cameFrom] = useState(lastIdea);
   const ix = useMemo(() => indexModel(scan.model), [scan]);
@@ -357,7 +354,6 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
             />
           )
         }
-        onNewIdea={() => setIdeaOpen(true)}
         view={route.view}
         onView={goToView}
         featureCount={scan.model.entities.filter((e) => e.type === "feature").length}
@@ -366,7 +362,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         onQuery={setQuery}
         onStep={(dir) => setStep((s) => ({ n: s.n + 1, dir }))}
         onRescan={() => void doRescan()}
-        onSwitch={() => setSwitching(true)}
+        onSwitch={() => setStarting("project")}
         rescanning={rescanning}
         matches={matchState}
         liveNote={
@@ -395,25 +391,13 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
             : undefined
         }
       />
-      <IdeaDialog
-        open={ideaOpen}
-        onClose={() => setIdeaOpen(false)}
-        onLink={(link) => {
-          // A link written as an idea is a project to open.
-          setIdeaOpen(false);
-          setOpenFill(link);
-          setSwitching(true);
-        }}
-      />
-      <OpenDialog
-        open={switching}
-        fill={openFill}
-        onClose={() => {
-          setSwitching(false);
-          setOpenFill(null);
-        }}
+      <StartDialog
+        open={starting !== null}
+        door={starting ?? "project"}
+        project={sourceName(scan).name}
+        onClose={() => setStarting(null)}
         onOpened={(next) => {
-          setSwitching(false);
+          setStarting(null);
           clearDocCache();
           forgetAmro();
           setQuery("");

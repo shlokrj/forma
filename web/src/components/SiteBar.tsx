@@ -119,31 +119,3 @@ export function BackTo({ label, href, title }: { label: string; href: string; ti
     </a>
   );
 }
-
-/** The bar's other way in: a project's bar starts an idea, an idea's bar opens a project. */
-export function OtherWay({
-  label,
-  icon,
-  onClick,
-}: {
-  label: string;
-  /** Drawn alone where the bar is short of room. */
-  icon: "idea" | "project";
-  onClick: () => void;
-}) {
-  return (
-    <button type="button" className="btn bar-other" onClick={onClick} title={label}>
-      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-        <path
-          d={icon === "idea" ? "M8 3.5v9M3.5 8h9" : "M2.5 4.5h4l1.5 1.5h5.5v6h-11z"}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-      <span>{label}</span>
-    </button>
-  );
-}

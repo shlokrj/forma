@@ -6,30 +6,17 @@ import { Settings } from "./Settings";
 import { cx } from "./DocMapView";
 import { CloseScene } from "./CloseScene";
 import { FormScene } from "./FormScene";
-import { OpenDialog, OpenForm, recentProjects, SAMPLE, shortName } from "./OpenProject";
-import { IdeaDialog, IdeaForm } from "./StartIdea";
+import { OpenForm, recentProjects, SAMPLE, shortName } from "./OpenProject";
+import { IdeaForm } from "./StartIdea";
+import { type Door, Doors, focusField, StartDialog } from "./StartDialog";
 import { Lines } from "./Lines";
 import { Showcase } from "./Showcase";
 import { BackTo, shortRepo, SiteBar, SiteFoot } from "./SiteBar";
 import { sourceName } from "./TopBar";
 import { reduceMotion } from "../look";
 
-type Door = "idea" | "project";
-const DOORS: { id: Door; label: string }[] = [
-  { id: "idea", label: "I have an idea" },
-  { id: "project", label: "I have a project" },
-];
-
-/** Put the cursor in one side's field, as soon as that side is in sight and can take it. */
-function focusDoor(door: Door) {
-  const until = Date.now() + 2500;
-  const focus = () => {
-    const el = document.getElementById(door === "idea" ? "front-idea" : "front-project");
-    el?.focus({ preventScroll: true });
-    if (document.activeElement !== el && Date.now() < until) setTimeout(focus, 80);
-  };
-  focus();
-}
+/** Put the cursor in one side's field. */
+const focusDoor = (door: Door) => focusField(door === "idea" ? "front-idea" : "front-project");
 
 /** Forma's front door: the two ways in, and what it does as you scroll. The name leads here. */
 export function HomePage({
@@ -95,19 +82,7 @@ export function HomePage({
             />
           </p>
           <div className="front-start">
-            <div className="front-doors" role="group" aria-label="Where to start">
-              <span className={cx("front-doors-pill", door === "project" && "is-right")} />
-              {DOORS.map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  aria-pressed={door === d.id}
-                  onClick={() => setDoor(d.id)}
-                >
-                  {d.label}
-                </button>
-              ))}
-            </div>
+            <Doors door={door} onDoor={setDoor} />
             {/* Both are always laid out, so the box is one size whichever is open. */}
             <div className="front-panels">
               <div className={cx("front-panel", door === "idea" && "is-open")}>
@@ -139,11 +114,12 @@ export function HomePage({
         />
       </main>
       <SiteFoot />
-      <IdeaDialog open={listing === "idea"} onClose={() => setListing(null)} onLink={toProject} />
-      <OpenDialog
-        open={listing === "project"}
+      <StartDialog
+        open={listing !== null}
+        door={listing ?? door}
         onClose={() => setListing(null)}
         onOpened={onOpened}
+        {...(current && { project: current })}
       />
     </div>
   );

@@ -60,6 +60,7 @@ export function IdeaForm({
   rows,
   onAll,
   current,
+  fill,
 }: FormProps & {
   /** The field's, for what puts the cursor in it. */
   id?: string;
@@ -69,6 +70,8 @@ export function IdeaForm({
   onAll?: () => void;
   /** The idea on the page now. */
   current?: string;
+  /** Words to put in the field, ready to give form. */
+  fill?: string | null;
 }) {
   const own = useId();
   const [text, setText] = useState(unsentIdea);
@@ -94,6 +97,11 @@ export function IdeaForm({
     location.hash = ideaHash(draft.id);
     onStarted?.();
   };
+  useEffect(() => {
+    if (!fill) return;
+    setText(fill);
+    keepUnsent(fill);
+  }, [fill]);
   const take = (words: string, from: string | null) => {
     write(words);
     begun.current = from;
@@ -143,25 +151,6 @@ export function IdeaForm({
         ]}
       />
     </StartBox>
-  );
-}
-
-/** "New idea", and every idea kept, from anywhere but the home page's own box. */
-export function IdeaDialog({
-  open,
-  onClose,
-  onLink,
-  current,
-}: {
-  open: boolean;
-  onClose: () => void;
-  onLink: (link: string) => void;
-  current?: string;
-}) {
-  return (
-    <Dialog open={open} onClose={onClose} title="New idea">
-      <IdeaForm onStarted={onClose} onLink={onLink} {...(current !== undefined && { current })} />
-    </Dialog>
   );
 }
 

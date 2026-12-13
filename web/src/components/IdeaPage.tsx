@@ -34,11 +34,11 @@ import { IdeaFiles } from "./IdeaFiles";
 import { IdeaMap } from "./IdeaMap";
 import { IdeaQuestions } from "./IdeaQuestions";
 import { Lines } from "./Lines";
-import { OpenDialog } from "./OpenProject";
+import { type Door, StartDialog } from "./StartDialog";
 import { Settings } from "./Settings";
 import { isTyping } from "./Shortcuts";
-import { BackTo, OtherWay, shortRepo, SiteBar, SiteFoot } from "./SiteBar";
-import { EditWords, IdeaDialog } from "./StartIdea";
+import { BackTo, shortRepo, SiteBar, SiteFoot } from "./SiteBar";
+import { EditWords } from "./StartIdea";
 import { Tabs, type TabItem } from "./Tabs";
 import { reduceMotion } from "../look";
 
@@ -82,8 +82,7 @@ function Idea({ start, show, project, onOpened }: Props & { start: ShapedDraft }
   const [draft, setDraft] = useState(start);
   const [writing, setWriting] = useState(false);
   const { busy, error, run, stop, clear } = useShaping();
-  const [opening, setOpening] = useState(false);
-  const [link, setLink] = useState<string | null>(null);
+  const [starting, setStarting] = useState<Door | null>(null);
   const page = useRef<HTMLDivElement>(null);
   const beside = useMedia(BESIDE);
   const [picked, setPicked] = useState(show);
@@ -154,7 +153,6 @@ function Idea({ start, show, project, onOpened }: Props & { start: ShapedDraft }
     ].map((t, i) => ({ ...t, digit: i + 1 })) as TabItem<IdeaTab>[];
   }, [form, draft.answers, draft.choices, beside]);
 
-  const [listing, setListing] = useState(false);
   const steps = useRef({ undo, redo });
   steps.current = { undo, redo };
   // The number keys open the tabs, as they do in a project.
@@ -181,7 +179,7 @@ function Idea({ start, show, project, onOpened }: Props & { start: ShapedDraft }
         crumb={draftName(draft)}
         crumbDetail={ideaDetail(applyEdits(form, draft.edits))}
         crumbTitle="All your ideas, or a new one"
-        onCrumb={() => setListing(true)}
+        onCrumb={() => setStarting("idea")}
         tabs={
           <Tabs label="This idea" tabs={tabs} current={tab} onPick={(to) => to !== tab && go(to)} />
         }
@@ -189,19 +187,8 @@ function Idea({ start, show, project, onOpened }: Props & { start: ShapedDraft }
         {project && (
           <BackTo label={shortRepo(project)} href="#/overview" title={`Back to ${project}`} />
         )}
-        <OtherWay label="Open a project" icon="project" onClick={() => setOpening(true)} />
         <Settings of="idea" />
       </SiteBar>
-      <IdeaDialog
-        open={listing}
-        onClose={() => setListing(false)}
-        current={draft.id}
-        onLink={(to) => {
-          setListing(false);
-          setLink(to);
-          setOpening(true);
-        }}
-      />
       <EditWords
         open={writing}
         text={draft.text}
@@ -227,18 +214,16 @@ function Idea({ start, show, project, onOpened }: Props & { start: ShapedDraft }
           setWriting(true);
         }}
         onShape={() => void shape()}
-        onOpen={() => setOpening(true)}
+        onOpen={() => setStarting("project")}
       />
       <SiteFoot />
-      <OpenDialog
-        open={opening}
-        onClose={() => {
-          setOpening(false);
-          setLink(null);
-        }}
-        fill={link}
+      <StartDialog
+        open={starting !== null}
+        door={starting ?? "idea"}
+        idea={draft.id}
+        onClose={() => setStarting(null)}
         onOpened={(scan) => {
-          setOpening(false);
+          setStarting(null);
           onOpened(scan);
         }}
       />

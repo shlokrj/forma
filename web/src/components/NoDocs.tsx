@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { fetchEarlierDocs, openProject, type EarlierPayload, type ScanPayload } from "../api";
-import { OpenDialog } from "./OpenProject";
+import { StartDialog } from "./StartDialog";
 import { Settings } from "./Settings";
 import { SiteBar, SiteFoot } from "./SiteBar";
-import { IdeaDialog } from "./StartIdea";
 import { sourceName } from "./TopBar";
 
 type Earlier = EarlierPayload["earlier"];
@@ -27,7 +26,6 @@ export function NoDocs({
   const [earlier, setEarlier] = useState<Earlier | "looking">(github ? "looking" : null);
   const [opening, setOpening] = useState(false);
   const [dialog, setDialog] = useState<"idea" | "project" | null>(null);
-  const [link, setLink] = useState<string | null>(null);
   const { name } = sourceName(scan);
   const [error, setError] = useState<string | null>(null);
 
@@ -110,22 +108,11 @@ export function NoDocs({
         </button>
       </main>
       <SiteFoot />
-      <IdeaDialog
-        open={dialog === "idea"}
+      <StartDialog
+        open={dialog !== null}
+        door={dialog ?? "project"}
+        project={name}
         onClose={() => setDialog(null)}
-        onLink={(to) => {
-          setLink(to);
-          setDialog("project");
-        }}
-      />
-      <OpenDialog
-        open={dialog === "project"}
-        onClose={() => {
-          setDialog(null);
-          setLink(null);
-        }}
-        fill={link}
-        current={name}
         onOpened={onOpened}
       />
     </div>

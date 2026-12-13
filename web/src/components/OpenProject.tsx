@@ -3,7 +3,6 @@ import { openProject, pickFolder, type ScanPayload } from "../api";
 import { storedChanged, useStored } from "../stored";
 import { useHosted } from "../useHosted";
 import { Busy } from "./Busy";
-import { Dialog } from "./Dialog";
 import { StartBox, StartList } from "./StartBox";
 
 const RECENT_KEY = "forma.recent";
@@ -222,18 +221,5 @@ export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: Op
         ]}
       />
     </StartBox>
-  );
-}
-
-/** "Open another project", from the bar. */
-export function OpenDialog({
-  open,
-  onClose,
-  ...form
-}: Pick<OpenFormProps, "onOpened" | "fill" | "current"> & { open: boolean; onClose: () => void }) {
-  return (
-    <Dialog open={open} onClose={onClose} title="Open a project">
-      <OpenForm {...form} />
-    </Dialog>
   );
 }

@@ -4,7 +4,7 @@ import { useNarrow } from "../narrow";
 import type { ScanPayload } from "../api";
 import type { View } from "../route";
 import type { MatchState } from "../search";
-import { Chevron, OtherWay, Wordmark } from "./SiteBar";
+import { Chevron, Wordmark } from "./SiteBar";
 import { Settings } from "./Settings";
 import { Tabs } from "./Tabs";
 
@@ -13,7 +13,6 @@ interface Props {
   /** The way back to the idea this tab came from, if it came from one. */
   back?: ReactNode;
   /** Starts an idea: the other way into Forma, from a project. */
-  onNewIdea: () => void;
   view: View;
   onView: (view: View) => void;
   featureCount: number;
@@ -148,7 +147,6 @@ export function TopBar({
   liveTitle,
   progress = null,
   back = null,
-  onNewIdea,
 }: Props) {
   const searchRef = useRef<HTMLInputElement>(null);
   // On a phone only the glass shows until the box is used, and then it takes the name's place.
@@ -349,10 +347,9 @@ export function TopBar({
           aria-hidden="true"
         />
       )}
-      {/* The same end as every bar: the way back, the other way in, then settings. */}
+      {/* The same end as every bar: the way back, then settings. */}
       <span className="site-bar-end">
         {back}
-        <OtherWay label="New idea" icon="idea" onClick={onNewIdea} />
         <Settings project={{ name, docs: scan.docs.length, onRescan, rescanning }} />
       </span>
     </header>

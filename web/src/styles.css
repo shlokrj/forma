@@ -6021,15 +6021,17 @@ body.is-resizing {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* It never goes below what it holds: the arrow back, and settings. */
 .site-bar-end {
-  flex: none;
+  flex: 0 1 auto;
   display: flex;
   margin-left: auto;
   gap: 8px;
-  min-width: 0;
 }
+/* The way back gives up its name before anything in the bar is cut off; the arrow stays. */
 .site-back {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 40px;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -6198,7 +6200,7 @@ body.is-resizing {
 
 @media (max-width: 760px) {
   /* An idea's name opens the same box. */
-  :is(.site-back, .bar-other) {
+  .site-back {
     display: none;
   }
   .idea-chip {
@@ -8630,8 +8632,15 @@ body.is-resizing {
   margin-top: 8px;
   font-size: 13px;
 }
+.amro-copy {
+  justify-self: start;
+  width: 28px;
+  height: 28px;
+  margin: -4px 0 0 -6px;
+  color: var(--muted);
+}
 
-/* The search gives way first: the end of the bar (back, the other way in, settings) keeps its size. */
+/* The search gives way first; then the way back gives up its name, and settings keeps its size. */
 .topbar .topbar-search {
   min-width: 120px;
 }
@@ -8677,33 +8686,6 @@ body.is-resizing {
   }
   .topbar:has(.topbar-search input:is(:focus, :not(:placeholder-shown)))
     :is(.topbar-source, .crumb-slash) {
-    display: none;
-  }
-}
-.bar-other {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-}
-.bar-other svg {
-  display: none;
-  color: var(--ink-2);
-}
-/* Just wider than a phone, both bars keep the other way in as an icon, and the way back goes. */
-@media (min-width: 761px) and (max-width: 1040px) {
-  .site-back {
-    display: none;
-  }
-  .bar-other {
-    justify-content: center;
-    width: 40px;
-    padding-inline: 0;
-  }
-  .bar-other svg {
-    display: block;
-  }
-  .bar-other > span {
     display: none;
   }
 }
