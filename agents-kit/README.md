@@ -11,3 +11,4 @@ Planning and context docs for **Forma**, a visual workspace that turns a repo's 
 | [roadmap.md](roadmap.md)           | Phased plan with checklists                                       |
 | [progress.md](progress.md)         | Current phase and dated progress log                              |
 | [AGENTS.md](AGENTS.md)             | Rules for AI coding agents, including git and commit conventions  |
+| [running.md](running.md)           | Running it locally, models, and hosting with private repos        |
