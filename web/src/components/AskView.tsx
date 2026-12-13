@@ -123,11 +123,14 @@ export function AskView({ scan, ix, route, navigate }: Props) {
             body: <AgentAnswer run={t.run} onOpen={open} />,
           }))}
           asked={asked}
-          onShow={(q) => q !== asked && navigate({ q: q || null, entity: null }, { replace: true })}
-          onAsk={(q) =>
+          onShow={(q) => {
+            if (q !== asked) navigate({ q: q || null, entity: null }, { replace: true });
+          }}
+          onAsk={(q) => {
             // The same again, after it failed: ask it again.
-            q === asked ? askAmro(q, { view: "ask" }, null) : navigate({ q, entity: null })
-          }
+            if (q === asked) askAmro(q, { view: "ask" }, null);
+            else navigate({ q, entity: null });
+          }}
           chats={chats}
           onNewChat={newAmroChat}
           onOpenChat={openAmroChat}

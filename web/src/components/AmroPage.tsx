@@ -94,7 +94,9 @@ export function AmroPage({
   const showing = turn?.question ?? "";
   const told = useRef(onShow);
   told.current = onShow;
-  useEffect(() => told.current?.(showing), [showing]);
+  useEffect(() => {
+    told.current?.(showing);
+  }, [showing]);
 
   const ask = (q: string) => {
     const text = q.trim();
