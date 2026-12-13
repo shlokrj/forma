@@ -7899,31 +7899,76 @@ body.is-resizing {
 .amro-sheen {
   display: none;
 }
-/* The face sits in the middle, close together: two dots and a flat mouth, ._. */
+/*
+ * The face sits in the middle, close together: two dots and a flat mouth, ._. Every expression is
+ * the same few layers faded and scaled, all on one timing, so a change of mood reads as one move.
+ * Moods and antics only set the custom properties below.
+ */
+.amro {
+  --ink-w: max(1.5px, calc(var(--s) * 0.03));
+  --face-t: 320ms var(--ease);
+  --eye-x: 1;
+  --eye-y: 1;
+  --eye-l: 1;
+  --dot: 1;
+  --arch: 0;
+  --line: 1;
+  --smile: 0;
+  --o: 0;
+  --o-s: 1;
+  --cheeks: 0;
+}
 .amro-face {
   position: absolute;
   inset: 0;
   transform: translate(var(--lx), var(--ly));
-  transition: transform 260ms var(--ease);
+  transition: transform var(--face-t);
 }
 .amro-eye {
   position: absolute;
-  top: 44%;
-  width: 9%;
-  height: 9%;
-  border-radius: 50%;
-  background: #2b2233;
-  transition:
-    width 200ms var(--ease),
-    height 200ms var(--ease),
-    top 200ms var(--ease),
-    border-radius 200ms var(--ease);
+  top: 41.5%;
+  width: 14%;
+  height: 14%;
 }
 .amro-eye:nth-child(1) {
-  left: 33%;
+  left: 30.5%;
 }
 .amro-eye:nth-child(2) {
-  right: 33%;
+  right: 30.5%;
+}
+.amro-eye::before,
+.amro-eye::after,
+.amro-mouth::before,
+.amro-mouth::after,
+.amro-o {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  transition:
+    transform var(--face-t),
+    opacity var(--face-t);
+}
+.amro-eye::before {
+  inset: 18%;
+  border-radius: 50%;
+  background: #2b2233;
+  opacity: var(--dot);
+  transform: scale(var(--eye-x), var(--eye-y));
+}
+.amro-eye:nth-child(1)::before {
+  transform: scale(calc(var(--eye-x) * var(--eye-l)), calc(var(--eye-y) * var(--eye-l)));
+}
+/* Happy and shy: the eyes are little arches. */
+.amro-eye::after {
+  left: 8%;
+  right: 8%;
+  top: 30%;
+  height: 46%;
+  border: var(--ink-w) solid #2b2233;
+  border-bottom: 0;
+  border-radius: 999px 999px 0 0;
+  opacity: var(--arch);
+  transform: scale(calc(0.5 + var(--arch) * 0.5));
 }
 /* Both eyes blink as one: the blink squashes the pair around their middle. */
 .amro-eyes {
@@ -7939,8 +7984,8 @@ body.is-resizing {
   height: 7%;
   border-radius: 50%;
   background: #f47f7f;
-  opacity: 0;
-  transition: opacity 300ms var(--ease);
+  opacity: var(--cheeks);
+  transition: opacity var(--face-t);
 }
 .amro-cheek.is-l {
   left: 19%;
@@ -7950,18 +7995,43 @@ body.is-resizing {
 }
 .amro-mouth {
   position: absolute;
-  left: 50%;
-  top: 53%;
-  width: 11%;
-  height: 0;
-  border: 0;
-  border-top: max(1.5px, calc(var(--s) * 0.03)) solid #2b2233;
+  left: 42%;
+  top: 51.5%;
+  width: 16%;
+  height: 10%;
+}
+/* The flat line, ._. */
+.amro-mouth::before {
+  left: 15%;
+  right: 15%;
+  top: 30%;
+  border-top: var(--ink-w) solid #2b2233;
   border-radius: 999px;
-  transform: translateX(-50%);
-  transition:
-    width 240ms var(--ease),
-    height 240ms var(--ease),
-    border-radius 240ms var(--ease);
+  opacity: var(--line);
+  transform: scaleX(var(--line));
+}
+/* A smile. */
+.amro-mouth::after {
+  left: 6%;
+  right: 6%;
+  top: 20%;
+  height: 60%;
+  border: var(--ink-w) solid #2b2233;
+  border-top: 0;
+  border-radius: 0 0 999px 999px;
+  opacity: var(--smile);
+  transform: scale(calc(0.4 + var(--smile) * 0.6));
+}
+/* A little o, thinking or surprised. */
+.amro-o {
+  left: 23%;
+  top: 10%;
+  width: 54%;
+  height: 86%;
+  border: var(--ink-w) solid #2b2233;
+  border-radius: 50%;
+  opacity: var(--o);
+  transform: scale(calc(var(--o-s) * (0.3 + var(--o) * 0.7)));
 }
 
 /* Listening: the panel is open; it looks up at it. */
@@ -7970,6 +8040,10 @@ body.is-resizing {
 }
 
 /* Thinking: the clay swirls faster, an aura turns behind it, and it looks up, wondering. */
+.amro.is-thinking {
+  --line: 0;
+  --o: 1;
+}
 .amro.is-thinking .amro-aura {
   opacity: 0.55;
   transform: scale(1);
@@ -7982,14 +8056,15 @@ body.is-resizing {
   transform: none;
   animation: amro-ponder 2.8s ease-in-out infinite;
 }
-.amro.is-thinking .amro-mouth {
-  width: 7%;
-  height: 7%;
-  border: max(1.5px, calc(var(--s) * 0.03)) solid #2b2233;
-  border-radius: 50%;
-}
 
-/* Happy: eyes turn to little arches, the cheeks show, and it hops once. */
+/* Happy: eyes turn to little arches, the cheeks show, it smiles and hops once. */
+.amro.is-happy {
+  --dot: 0;
+  --arch: 1;
+  --line: 0;
+  --smile: 1;
+  --cheeks: 0.45;
+}
 .amro.is-happy .amro-bob {
   animation:
     amro-hop 700ms cubic-bezier(0.3, 1.6, 0.5, 1) both,
@@ -7998,35 +8073,16 @@ body.is-resizing {
 .amro.is-happy .amro-eyes {
   animation: none;
 }
-.amro.is-happy .amro-eye {
-  top: 43%;
-  width: 11%;
-  height: 6%;
-  background: transparent;
-  border: max(1.5px, calc(var(--s) * 0.03)) solid #2b2233;
-  border-bottom: 0;
-  border-radius: 999px 999px 0 0;
-  animation: none;
-}
-.amro.is-happy .amro-cheek {
-  opacity: 0.45;
-}
-.amro.is-happy .amro-mouth {
-  width: 14%;
-  height: 6%;
-  border: max(1.5px, calc(var(--s) * 0.03)) solid #2b2233;
-  border-top: 0;
-  border-radius: 0 0 999px 999px;
-}
 
 /* Puzzled: it tilts its head, one eye bigger than the other. */
-.amro.is-puzzled .amro-bob {
-  transform: rotate(-9deg);
-  animation: none;
+.amro-bob {
+  transition: rotate 420ms var(--ease);
 }
-.amro.is-puzzled .amro-eye:nth-child(1) {
-  width: 11%;
-  height: 11%;
+.amro.is-puzzled {
+  --eye-l: 1.3;
+}
+.amro.is-puzzled .amro-bob {
+  rotate: -9deg;
 }
 
 @keyframes amro-morph {
@@ -8071,9 +8127,12 @@ body.is-resizing {
 @keyframes amro-ponder {
   0%,
   100% {
+    transform: translate(0, calc(var(--s) * -0.05));
+  }
+  25% {
     transform: translate(calc(var(--s) * 0.05), calc(var(--s) * -0.06));
   }
-  50% {
+  75% {
     transform: translate(calc(var(--s) * -0.05), calc(var(--s) * -0.05));
   }
 }
@@ -8108,34 +8167,28 @@ body.is-resizing {
 .amro.do-wink .amro-eye:nth-child(2) {
   animation: amro-wink 900ms ease-in-out;
 }
-.amro.do-wink .amro-mouth {
-  width: 14%;
+.amro.do-wink {
+  --line: 1.25;
 }
 .amro.do-look .amro-face {
   animation: amro-look 2.2s ease-in-out;
 }
-.amro.do-surprise .amro-eye {
-  top: 41%;
-  width: 14%;
-  height: 14%;
-}
-.amro.do-surprise .amro-mouth {
-  top: 58%;
-  width: 9%;
-  height: 9%;
-  border: max(1.5px, calc(var(--s) * 0.03)) solid #2b2233;
-  border-radius: 50%;
+.amro.do-surprise {
+  --eye-x: 1.4;
+  --eye-y: 1.4;
+  --line: 0;
+  --o: 1;
+  --o-s: 1.3;
 }
 .amro.do-surprise .amro-bob {
   animation: amro-jolt 500ms cubic-bezier(0.3, 1.6, 0.5, 1);
 }
+.amro.do-sleepy {
+  --eye-y: 0.28;
+  --eye-x: 1.15;
+}
 .amro.do-sleepy .amro-eyes {
   animation: none;
-}
-.amro.do-sleepy .amro-eye {
-  top: 47%;
-  height: 2.5%;
-  border-radius: 999px;
 }
 .amro.do-sleepy .amro-bob {
   animation: amro-doze 3.4s ease-in-out;
@@ -8149,18 +8202,13 @@ body.is-resizing {
 .amro.do-spin .amro-bob {
   animation: amro-spin 1.1s cubic-bezier(0.5, 0, 0.3, 1);
 }
-.amro.do-shy .amro-cheek {
-  opacity: 0.75;
+.amro.do-shy {
+  --dot: 0;
+  --arch: 1;
+  --cheeks: 0.75;
 }
 .amro.do-shy .amro-eyes {
   animation: none;
-}
-.amro.do-shy .amro-eye {
-  height: 5%;
-  background: transparent;
-  border: max(1.5px, calc(var(--s) * 0.03)) solid #2b2233;
-  border-bottom: 0;
-  border-radius: 999px 999px 0 0;
 }
 .amro.do-shy .amro-face {
   transform: translate(calc(var(--s) * -0.06), calc(var(--s) * 0.04));
@@ -8619,8 +8667,38 @@ body.is-resizing {
   margin-top: 8px;
   font-size: 12px;
 }
+/* The suggestions run past the panel: drag them, or turn the wheel; a fade marks each side with more. */
 .amro-chips {
-  mask-image: linear-gradient(90deg, #000 85%, transparent);
+  --fade-l: 0px;
+  --fade-r: 0px;
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    #000 var(--fade-l),
+    #000 calc(100% - var(--fade-r)),
+    transparent
+  );
+  cursor: grab;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 24px;
+}
+.amro-chips > li {
+  scroll-snap-align: start;
+}
+.amro-chips.has-before {
+  --fade-l: 32px;
+}
+.amro-chips.has-after {
+  --fade-r: 40px;
+}
+.amro-chips.is-dragging {
+  cursor: grabbing;
+  scroll-snap-type: none;
+  user-select: none;
+}
+.amro-chips.is-dragging .idea-chip {
+  pointer-events: none;
 }
 .amro-note {
   margin: 0 0 8px;

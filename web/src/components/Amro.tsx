@@ -7,6 +7,7 @@ import { AgentAnswer } from "./AgentAnswer";
 import { AmroBlob } from "./AmroBlob";
 import { cx } from "./DocMapView";
 import { isTyping } from "./Shortcuts";
+import { useDragScroll } from "../dragScroll";
 
 const icon = (d: string) => (
   <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
@@ -87,6 +88,10 @@ export function AmroDock({
   const input = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const launch = useRef<HTMLButtonElement>(null);
+  const chips = useRef<HTMLUListElement>(null);
+  /** How far back through the questions Up has gone; 0 is what is being written. */
+  const back = useRef(0);
+  const more = useDragScroll(chips);
 
   // "a" calls Amro from anywhere; Esc sends it back.
   useEffect(() => {
@@ -114,6 +119,7 @@ export function AmroDock({
     const text = q.trim();
     if (!text || busy || disabled) return;
     setDraft("");
+    back.current = 0;
     onAsk(text);
   };
   const close = () => {
@@ -196,8 +202,12 @@ export function AmroDock({
 
         <div className="amro-foot">
           {note && <p className="amro-note">{note}</p>}
-          <ul className="amro-chips" aria-label="Try asking">
-            {suggestions.slice(0, 3).map((q) => (
+          <ul
+            ref={chips}
+            className={cx("amro-chips", more.start && "has-before", more.end && "has-after")}
+            aria-label="Try asking"
+          >
+            {suggestions.slice(0, 5).map((q) => (
               <li key={q}>
                 <button
                   type="button"
@@ -223,7 +233,23 @@ export function AmroDock({
               aria-label="Ask Amro"
               placeholder={placeholder}
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              onChange={(e) => {
+                back.current = 0;
+                setDraft(e.target.value);
+              }}
+              onKeyDown={(e) => {
+                // Up and down go through what was asked before, as in a terminal.
+                if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+                const asked = [...new Set(turns.map((t) => t.question))].reverse();
+                if (!asked.length || (e.key === "ArrowUp" && draft && !back.current)) return;
+                e.preventDefault();
+                const to = Math.max(
+                  0,
+                  Math.min(asked.length, back.current + (e.key === "ArrowUp" ? 1 : -1)),
+                );
+                back.current = to;
+                setDraft(to ? asked[to - 1]! : "");
+              }}
               maxLength={500}
               autoComplete="off"
               disabled={disabled}

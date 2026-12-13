@@ -14,7 +14,7 @@ import { clearDocCache, DocPanel } from "./components/DocPanel";
 import { ArchitectureView } from "./components/ArchitectureView";
 import { AskView } from "./components/AskView";
 import { Amro } from "./components/Amro";
-import { forgetAmro } from "./amro";
+import { amroFor, forgetAmro } from "./amro";
 import { ChecksView } from "./components/ChecksView";
 import { CodePanel } from "./components/CodePanel";
 import { cx, DocMapView } from "./components/DocMapView";
@@ -174,6 +174,8 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
   // The idea this tab was on before the project, for the bar's way back (read once per visit).
   const [cameFrom] = useState(lastIdea);
   useEffect(rememberProjectVisit, []);
+  const projectName = sourceName(scan).name;
+  useEffect(() => amroFor(projectName), [projectName]);
   const ix = useMemo(() => indexModel(scan.model), [scan]);
   const codeIx = useMemo(() => indexModel(codeModel(scan.codeMap)), [scan]);
   const tabs = tabViews(scan);

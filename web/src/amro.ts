@@ -20,8 +20,46 @@ let nextId = 1;
 const running = new Map<number, AbortController>();
 const listeners = new Set<() => void>();
 const tell = () => {
+  keep();
   for (const l of listeners) l();
 };
+
+/**
+ * The conversation is kept for the tab, per project, so a reload doesn't lose it. Only finished
+ * answers are kept: one still coming in can't be picked up again.
+ */
+const KEEP_KEY = "forma.amro";
+let keptFor: string | null = null;
+function keep() {
+  if (keptFor === null) return;
+  try {
+    const done = turns.filter((t) => t.run.status === "done");
+    sessionStorage.setItem(KEEP_KEY, JSON.stringify({ project: keptFor, turns: done }));
+  } catch {
+    // Without storage it lasts as long as the page.
+  }
+}
+
+/** Amro's conversation is the one about `project`: the kept one, if this tab had it open. */
+export function amroFor(project: string) {
+  if (keptFor === project) return;
+  keptFor = project;
+  let kept: AmroTurn[] = [];
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(KEEP_KEY) ?? "null") as {
+      project?: string;
+      turns?: AmroTurn[];
+    } | null;
+    if (raw?.project === project && Array.isArray(raw.turns)) kept = raw.turns;
+  } catch {
+    // Nothing kept, or nothing readable: start fresh.
+  }
+  for (const stop of running.values()) stop.abort();
+  running.clear();
+  turns = kept;
+  nextId = Math.max(0, ...kept.map((t) => t.id)) + 1;
+  tell();
+}
 
 const subscribe = (l: () => void) => {
   listeners.add(l);

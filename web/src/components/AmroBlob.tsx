@@ -122,7 +122,9 @@ export function AmroBlob({
           </span>
           <span className="amro-cheek is-l" />
           <span className="amro-cheek is-r" />
-          <span className="amro-mouth" />
+          <span className="amro-mouth">
+            <span className="amro-o" />
+          </span>
         </span>
         <span className="amro-z">z</span>
       </span>
