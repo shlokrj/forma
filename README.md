@@ -36,12 +36,12 @@ Without one, Forma's own rules read the usual ways docs are written: specs with 
 
 ## Private repos
 
-Press "Private repo" beside the GitHub link and sign in, with GitHub or with a fine-grained token that can read Contents. Your repos are then listed in the project box. Only you see what you open, and the copy is deleted when you open something else, sign out, or leave for 45 minutes. On your own computer, git's own credentials already work.
+Press "Private repo" beside the GitHub link and sign in, with GitHub or with a fine-grained token that can read Contents. Your repos are then listed in the project box. Only you see what you open, and the copy is deleted when you open something else, sign out, or leave for 45 minutes. You stay signed in for 30 days, through restarts, in a sealed cookie only the server can read. On your own computer, git's own credentials already work.
 
 "Continue with GitHub" needs a GitHub App, made by whoever runs the site:
 
 1. At [github.com/settings/apps/new](https://github.com/settings/apps/new), set the Callback URL and the Setup URL to `https://<your site>/api/github/callback` and check "Redirect on update". Turn off the webhook. Give it read-only access to Contents.
 2. Generate a client secret.
-3. Set `FORMA_GITHUB_CLIENT_ID`, `FORMA_GITHUB_CLIENT_SECRET` and `FORMA_GITHUB_APP` (the name in `github.com/apps/<name>`). Behind a proxy that changes the address, set `FORMA_PUBLIC_URL` too.
+3. Set `FORMA_GITHUB_CLIENT_ID`, `FORMA_GITHUB_CLIENT_SECRET` and `FORMA_GITHUB_APP` (the name in `github.com/apps/<name>`). Behind a proxy that changes the address, set `FORMA_PUBLIC_URL` too. The sign-in cookie is sealed with the client secret, or with `FORMA_SECRET` if you set one; changing it signs everyone out.
 
 More on how it works is in [agents-kit/](agents-kit/): the architecture, the decisions behind it, and the log of what was done.

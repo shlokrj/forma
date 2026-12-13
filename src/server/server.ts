@@ -25,7 +25,7 @@ import { ask, contextOf, suggest, type AskResult, type QueryContext } from "../q
 import { remodel, scan, type ScanOptions, type ScanResult, type ScannedDoc } from "../scan.js";
 import { createReader, type Reader } from "../reader/reader.js";
 import type { DocReading, ReadingStatus } from "../reader/types.js";
-import { isCommitRef, parseGithubUrl } from "../ingest/github.js";
+import { CANT_READ, isCommitRef, parseGithubUrl } from "../ingest/github.js";
 import { readHistory, type History } from "../ingest/history.js";
 import {
   exchangeCode,
@@ -35,6 +35,7 @@ import {
   revoke,
   githubAppFrom,
   isPrivateRepo,
+  cantRead,
   liveToken,
   reposOf,
   loginsOf,
@@ -49,6 +50,7 @@ import {
   type GithubStatus,
 } from "./githubAuth.js";
 import { randomBytes } from "node:crypto";
+import { keeper } from "./keep.js";
 import { createSessions, overHttps } from "./sessions.js";
 import { pickFolder } from "./pickFolder.js";
 import { watchSource, type WatchOptions } from "./watch.js";
@@ -738,9 +740,17 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
   });
   const sweeping = setInterval(() => void sessions.sweep(), 5 * 60_000);
   sweeping.unref();
+  /** A hosted Forma's GitHub sign-ins, kept sealed in each visitor's browser (decision 038). */
+  const keep = keeper(process.env.FORMA_SECRET?.trim() || app?.clientSecret);
   const workspaceOf = async (req: IncomingMessage, res: ServerResponse): Promise<Workspace> => {
     const ws = only ?? sessions.of(req, res);
     await ws.ready.catch(() => {});
+    if (!only) {
+      // A workspace started after a restart or time away gets its sign-in back, renewed if due.
+      keep.restore(req, ws.auth);
+      if (ws.auth.token) await liveToken(ws.auth, app, ends);
+      keep.save(req, res, ws.auth);
+    }
     return ws;
   };
 
@@ -810,6 +820,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         if (auth.via === "app" && auth.token && app) await revoke(app, auth.token, ends);
         forget(auth);
         Object.assign(auth, { token, login, via: "token" as const });
+        keep.save(req, res, auth);
         return sendJson(res, 200, githubStatus(ws));
       } catch (err) {
         return sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
@@ -819,6 +830,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       if (!fromThisApp(req, res)) return;
       if (auth.via === "app" && auth.token && app) await revoke(app, auth.token, ends);
       forget(auth);
+      keep.save(req, res, auth);
       await signedOutOf(ws);
       return sendJson(res, 200, githubStatus(ws));
     }
@@ -847,6 +859,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         const login = await userOf(got.token!, ends);
         forget(auth);
         Object.assign(auth, got, { login, via: "app" as const });
+        keep.save(req, res, auth);
       } catch {
         return redirect(res, "/#/?github=failed");
       }
@@ -946,7 +959,14 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         res.on("close", () => stop.abort());
         try {
           const ws = await workspaceOf(req, res);
-          return sendJson(res, 200, ws.withReading(await ws.open(next, stop.signal)));
+          try {
+            return sendJson(res, 200, ws.withReading(await ws.open(next, stop.signal)));
+          } catch (err) {
+            const said = err instanceof Error ? err.message : String(err);
+            return sendJson(res, 400, {
+              error: said === CANT_READ ? cantRead(next, ws.auth, shared) : said,
+            });
+          }
         } catch (err) {
           return sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
         }

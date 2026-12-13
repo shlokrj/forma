@@ -3,6 +3,7 @@
  * read-only and for just the repos they pick, or a token they make themselves. The token is held
  * in this server's memory for their session only: never written down, logged or sent to the page.
  */
+import { parseGithubUrl } from "../ingest/github.js";
 
 /** A GitHub App's details, from the environment; null when this Forma has none. */
 export interface GithubApp {
@@ -319,4 +320,23 @@ export async function loginsOf(
     if (email && c.author?.login && !logins.has(email)) logins.set(email, c.author.login);
   }
   return logins;
+}
+
+/**
+ * Why a repo couldn't be read, for this visitor. GitHub answers "not found" both for a repo that
+ * isn't there and for one the asker may not see, so the reason depends on who asked.
+ */
+export function cantRead(input: string, auth: GithubSignIn, hosted: boolean): string {
+  const ref = parseGithubUrl(input);
+  const name = ref ? `${ref.owner}/${ref.repo}` : "that repo";
+  if (!hosted)
+    return `Forma couldn’t read ${name}. Check the spelling, or, if it’s private, that git on this computer can reach it.`;
+  if (!auth.token)
+    return `Forma couldn’t find a public repo called ${name}. If it’s private, sign in with “Private repo” and open it again. If not, check the spelling.`;
+  const listed = auth.repos?.list.some((r) => r.name.toLowerCase() === name.toLowerCase());
+  if (listed)
+    return `GitHub didn’t let your sign-in read ${name} just now, though it lists it. Sign out of GitHub from “${auth.login}” and sign in again, then open it.`;
+  return auth.via === "app"
+    ? `Your GitHub sign-in can’t read ${name}. If it’s yours, let Forma read it with “Choose repositories” under “${auth.login}”. If not, check the spelling.`
+    : `Your token can’t read ${name}. Check the spelling, or make a token with access to it.`;
 }

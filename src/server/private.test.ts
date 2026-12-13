@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { gitEnv } from "../ingest/github.js";
-import type { GithubStatus } from "./githubAuth.js";
+import { cantRead, signedOut, type GithubSignIn, type GithubStatus } from "./githubAuth.js";
 import { createSessions } from "./sessions.js";
 import { serve, type RunningServer, type ScanPayload } from "./server.js";
 
@@ -191,6 +191,54 @@ describe("private repos on a hosted Forma", () => {
     expect((await a("/api/scan")).status).toBe(404);
   });
 
+  it("keeps a sign-in through a restart, sealed so the page can't read or change it", async () => {
+    const a = visitor(app.url);
+    const signed = await a("/api/github/token", { json: { token: TOKEN } });
+    const kept = signed.headers
+      .getSetCookie()
+      .map((c) => c.split(";")[0]!)
+      .find((c) => c.startsWith("forma_github="))!;
+    expect(kept).toBeDefined();
+    expect(decodeURIComponent(kept)).not.toContain(TOKEN);
+    expect(decodeURIComponent(kept)).not.toContain("octo");
+    // The same Forma started again: nothing in memory, only the visitor's cookie.
+    const again = await serve({
+      port: 0,
+      host: "0.0.0.0",
+      webDir: null,
+      watch: false,
+      read: false,
+      readerCache: false,
+      agent: { env: {}, probeLocal: false },
+      github: {
+        app: { clientId: "Iv1.test", clientSecret: "shh", slug: "forma-test" },
+        endpoints: { api: gh.url, web: gh.url },
+        publicUrl: "https://forma.example",
+      },
+    });
+    try {
+      const status = async (cookie: string) =>
+        (await (
+          await fetch(`${again.url}/api/github`, { headers: { cookie } })
+        ).json()) as GithubStatus;
+      expect(await status(kept)).toMatchObject({ connected: true, login: "octo" });
+      // Changed by even one character, it is nobody's.
+      const [name, value] = [kept.slice(0, 13), kept.slice(13)];
+      const flipped = value.slice(0, -2) + (value.at(-2) === "A" ? "B" : "A") + value.at(-1);
+      expect((await status(`${name}${flipped}`)).connected).toBe(false);
+      expect((await status("forma_github=nonsense")).connected).toBe(false);
+    } finally {
+      await again.close();
+    }
+  });
+
+  it("forgets the kept sign-in on signing out", async () => {
+    const a = visitor(app.url);
+    await a("/api/github/token", { json: { token: TOKEN } });
+    const out = await a("/api/github/sign-out", { json: {} });
+    expect(out.headers.getSetCookie().some((c) => /^forma_github=;.*Max-Age=0/.test(c))).toBe(true);
+  });
+
   it("signs in through the GitHub App, checking GitHub answered this sign-in", async () => {
     const a = visitor(app.url);
     const go = await a("/api/github/sign-in");
@@ -281,5 +329,52 @@ describe("gitEnv", () => {
       `Authorization: Basic ${Buffer.from("x-access-token:tok").toString("base64")}`,
     );
     expect(gitEnv().GIT_CONFIG_COUNT).toBeUndefined();
+  });
+});
+
+describe("why a repo couldn't be read", () => {
+  const signIn = (over: Partial<GithubSignIn>): GithubSignIn => ({ ...signedOut(), ...over });
+  const link = "https://github.com/shlokrj/snowglobe";
+
+  it("asks someone signed out to sign in for a private repo", () => {
+    expect(cantRead(link, signedOut(), true)).toMatch(
+      /couldn’t find a public repo called shlokrj\/snowglobe\. If it’s private, sign in/,
+    );
+  });
+
+  it("tells someone signed in whose list has it to sign in again", () => {
+    const auth = signIn({
+      token: "t",
+      login: "shlokrj",
+      via: "app",
+      repos: {
+        at: 0,
+        list: [
+          {
+            name: "shlokrj/snowglobe",
+            private: true,
+            description: null,
+            pushedAt: null,
+            url: link,
+          },
+        ],
+      },
+    });
+    expect(cantRead(link, auth, true)).toMatch(
+      /though it lists it\. Sign out .* and sign in again/,
+    );
+  });
+
+  it("points an app sign-in at choosing the repo, and a token at its access", () => {
+    expect(cantRead(link, signIn({ token: "t", login: "s", via: "app" }), true)).toMatch(
+      /Choose repositories/,
+    );
+    expect(cantRead(link, signIn({ token: "t", login: "s", via: "token" }), true)).toMatch(
+      /Your token can’t read shlokrj\/snowglobe/,
+    );
+  });
+
+  it("on someone's own computer, points at git there", () => {
+    expect(cantRead(link, signedOut(), false)).toMatch(/git on this computer/);
   });
 });

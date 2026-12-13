@@ -7,7 +7,7 @@ import { StartBox, StartList } from "./StartBox";
 import { GithubMark, LockMark, PrivateRepos } from "./PrivateRepos";
 import { cx } from "./DocMapView";
 import { ago } from "../ago";
-import { refreshRepos, useGithub, useRepos } from "../github";
+import { refreshGithub, refreshRepos, useGithub, useGithubEnded, useRepos } from "../github";
 import type { GithubRepo, SourceInfo } from "../api";
 import type { StartItem } from "./StartBox";
 
@@ -297,6 +297,7 @@ export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: Op
   // A hosted Forma runs on a server: it can't see folders on your computer, so it doesn't offer them.
   const hosted = useHosted();
   const github = useGithub();
+  const ended = useGithubEnded();
   const [privateOpen, setPrivate] = useState(false);
   const repos = useRepos();
   const signedIn = !!hosted && !!github?.connected;
@@ -449,6 +450,8 @@ export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: Op
       onOpened(scan, target);
     } catch (err) {
       if (!mine.signal.aborted) setError((err as Error).message);
+      // A repo that couldn't be read may mean the sign-in has gone: the button should say so.
+      if (hosted) void refreshGithub();
       setBusy(null);
     } finally {
       request.current = null;
@@ -476,9 +479,11 @@ export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: Op
         hint={
           match
             ? `Enter opens ${match.name}`
-            : hosted
-              ? "A branch, folder or commit link works too."
-              : "A folder path or a commit works too."
+            : ended
+              ? `The GitHub sign-in for ${ended} ended. Sign in again with “Private repo”.`
+              : hosted
+                ? "A branch, folder or commit link works too."
+                : "A folder path or a commit works too."
         }
         error={
           error &&

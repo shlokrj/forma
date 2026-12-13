@@ -109,12 +109,16 @@ export interface GithubIngestResult extends IngestResult {
   dispose(): Promise<void>;
 }
 
+/** GitHub said no repo is there for whoever asked: the server says why it may be (`cantRead`). */
+export const CANT_READ =
+  "Forma couldn’t read a repo at that link. Check the spelling, or, if it’s private, that you’re signed in to GitHub with access to it.";
+
 /** What git's own words come down to, for the few things that usually go wrong. */
 function plainReason(stderr: string): string | null {
   const branch = stderr.match(/Remote branch (.+) not found/)?.[1];
   if (branch) return `The repo has no branch or tag called ${branch}.`;
   if (/Repository not found|could not read Username|Authentication failed/i.test(stderr))
-    return "Forma can’t read a repo at that link. It may be private, or spelled differently.";
+    return CANT_READ;
   if (/Could not resolve host|Failed to connect|timed out/i.test(stderr))
     return "GitHub could not be reached.";
   return null;

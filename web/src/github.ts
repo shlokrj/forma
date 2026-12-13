@@ -21,6 +21,8 @@ export type Repos = GithubRepo[] | "failed" | null;
 let repos: Repos = null;
 let listing: Promise<void> | null = null;
 let listedAt = 0;
+/** Who was signed in until GitHub or the server let the sign-in go, without them signing out. */
+let ended: string | null = null;
 /** Coming back to the page this long after the last list asks GitHub again. */
 const STALE_MS = 20_000;
 
@@ -28,7 +30,9 @@ const listeners = new Set<() => void>();
 const changed = () => {
   for (const l of listeners) l();
 };
-const set = (next: GithubStatus) => {
+const set = (next: GithubStatus, chosen = false) => {
+  if (status?.connected && !next.connected && !chosen) ended = status.login;
+  if (next.connected || chosen) ended = null;
   // Someone else, or nobody: what was listed was theirs.
   if (next.login !== status?.login || !next.connected) {
     repos = null;
@@ -59,9 +63,14 @@ export function refreshRepos(fresh = false): Promise<void> {
       (list) => list,
       () => "failed" as const,
     )
-    .then((list) => {
+    .then(async (list) => {
       // Signed out, or in as someone else, while it was asked.
       if (status?.login !== login) return;
+      // Not listed: maybe the sign-in itself is gone. Then the page says so, not "didn't list".
+      if (list === "failed") {
+        await refreshGithub();
+        if (!status?.connected) return;
+      }
       repos = list;
       listedAt = Date.now();
       changed();
@@ -74,7 +83,8 @@ export function refreshRepos(fresh = false): Promise<void> {
 if (typeof window !== "undefined") {
   const back = () => {
     if (document.visibilityState !== "visible" || !status?.connected) return;
-    if (Date.now() - listedAt > STALE_MS) void refreshRepos(true);
+    // Whether it is still signed in, then what it can read.
+    if (Date.now() - listedAt > STALE_MS) void refreshGithub().then(() => refreshRepos(true));
   };
   window.addEventListener("focus", back);
   document.addEventListener("visibilitychange", back);
@@ -104,5 +114,8 @@ export async function connectToken(token: string): Promise<void> {
 }
 
 export async function signOut(): Promise<void> {
-  set(await signOutGithub());
+  set(await signOutGithub(), true);
 }
+
+/** The login whose sign-in ended without them signing out, until they sign in again. */
+export const useGithubEnded = () => useSyncExternalStore(subscribe, () => ended);
