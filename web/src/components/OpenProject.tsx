@@ -12,6 +12,8 @@ import type { GithubRepo, SourceInfo } from "../api";
 import type { StartItem } from "./StartBox";
 
 const RECENT_KEY = "forma.recent";
+/** When each recent project was last opened, by its name. */
+const OPENED_KEY = "forma.openedAt";
 /** Signed in, which list the project box shows: the visitor's repos, or what was opened lately. */
 const SHOWS_KEY = "forma.projectList";
 type Shows = "repos" | "recent";
@@ -80,10 +82,42 @@ export function recentProjects(): string[] {
 }
 
 export function rememberProject(input: string) {
-  keepProjects(
-    [input, ...recentProjects().filter((x) => !sameProject(x, input))].slice(0, MAX_RECENT),
+  const kept = [input, ...recentProjects().filter((x) => !sameProject(x, input))].slice(
+    0,
+    MAX_RECENT,
   );
+  keepProjects(kept);
+  const when = openedTimes();
+  when[openedKey(input)] = new Date().toISOString();
+  keepOpened(when, kept);
 }
+
+const openedKey = (input: string) => shortName(input).toLowerCase();
+
+function openedTimes(): Record<string, string> {
+  try {
+    const m = JSON.parse(localStorage.getItem(OPENED_KEY) ?? "{}") as unknown;
+    return m && typeof m === "object" && !Array.isArray(m) ? (m as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Keeps the times of the projects still listed, and no others. */
+function keepOpened(when: Record<string, string>, listed: string[]) {
+  const keys = new Set(listed.map(openedKey));
+  try {
+    localStorage.setItem(
+      OPENED_KEY,
+      JSON.stringify(Object.fromEntries(Object.entries(when).filter(([k]) => keys.has(k)))),
+    );
+  } catch {
+    // As for the list itself.
+  }
+}
+
+/** When a recent project was last opened here, if that was noted. */
+export const openedAt = (input: string): string | undefined => openedTimes()[openedKey(input)];
 
 /**
  * The same project twice: one repo, branch or folder however it was written. A repo opened at a
@@ -143,12 +177,15 @@ export function markPrivate(repo: string) {
 }
 
 export function forgetProject(input: string) {
-  keepProjects(recentProjects().filter((x) => x !== input));
+  const kept = recentProjects().filter((x) => x !== input);
+  keepProjects(kept);
+  keepOpened(openedTimes(), kept);
   storedChanged();
 }
 
 export function clearProjects() {
   keepProjects([]);
+  keepOpened({}, []);
   storedChanged();
 }
 
@@ -209,25 +246,21 @@ export interface Offered {
 }
 
 /**
- * Signed in, the repos to offer: the ones opened lately first, as they were (at a commit, say),
- * then the rest of the visitor's own by when they last changed, all narrowed to what is typed.
+ * Signed in, "Your repositories": only what the sign-in can read, the one changed last first,
+ * narrowed to what is typed. What was opened, yours or not and at whatever version, is "Recent".
  */
-export function reposToOffer(recent: string[], repos: GithubRepo[], typed: string): Offered[] {
-  const mine = new Map(repos.map((r) => [r.name.toLowerCase(), r]));
-  const opened = recent.filter(isGithub).map((input) => {
-    const name = repoOf(input) ?? shortName(input);
-    return { input, name, repo: mine.get(name.toLowerCase()) };
-  });
-  // A repo opened at a commit is listed at that commit and as itself.
-  const seen = new Set(opened.filter((o) => !versionOf(o.input)).map((o) => o.repo?.name));
-  const all = [
-    ...opened,
-    ...repos
-      .filter((r) => !seen.has(r.name))
-      .map((repo) => ({ input: repo.url, name: repo.name, repo })),
-  ];
+export function reposToOffer(repos: GithubRepo[], typed: string): Offered[] {
   const q = repoQuery(typed);
-  return q ? all.filter((x) => x.name.toLowerCase().includes(q)) : all;
+  return [...repos]
+    .sort((a, b) => (b.pushedAt ?? "").localeCompare(a.pushedAt ?? ""))
+    .filter((r) => !q || r.name.toLowerCase().includes(q))
+    .map((repo) => ({ input: repo.url, name: repo.name, repo }));
+}
+
+/** "Recent", narrowed to what is typed, as the repos are. */
+export function recentToOffer(recent: string[], typed: string): string[] {
+  const q = repoQuery(typed);
+  return q ? recent.filter((r) => shortName(r).toLowerCase().includes(q)) : recent;
 }
 
 /** Forma's own repo, for someone with few or none of their own to open yet. */
@@ -272,17 +305,26 @@ export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: Op
   const allRecent = useStored(recentProjects);
   const privates = useStored(privateRepos);
   const mine = hosted ? allRecent.filter(isGithub) : allRecent;
-  const offered = Array.isArray(repos) ? reposToOffer(mine, repos, value) : [];
-  // A few letters of a name, not a link: Enter opens the first of the visitor's repos it fits.
-  const match = listRepos && value.trim() && !isGithub(value.trim()) ? offered[0] : undefined;
-  const recent = mine.slice(0, rows ?? MAX_RECENT);
+  const offered = Array.isArray(repos) ? reposToOffer(repos, value) : [];
+  // Signed in, typing narrows whichever list is shown.
+  const found = signedIn ? recentToOffer(mine, value) : mine;
+  const recent = found.slice(0, rows ?? MAX_RECENT);
+  // A few letters of a name, not a link: Enter opens the first line of the list shown that fits.
+  const named = value.trim() && !isGithub(value.trim());
+  const match = !named
+    ? undefined
+    : listRepos
+      ? offered[0]
+      : signedIn && recent[0]
+        ? { input: recent[0], name: shortName(recent[0]) }
+        : undefined;
   const sample =
     !signedIn &&
     recent.length < (rows ?? 1) &&
     !recent.some((r) => shortName(r) === shortName(SAMPLE));
 
   /** One line, for a recent project or one of the visitor's repos. */
-  const line = ({ input, name, repo }: Offered, removable: boolean): StartItem => {
+  const line = ({ input, name, repo }: Offered, list: "repos" | "recent"): StartItem => {
     const short = shortName(input);
     const version = versionOf(input);
     const here = !!current && short.toLowerCase() === current.toLowerCase();
@@ -295,6 +337,18 @@ export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: Op
         ? `Commit ${version.slice(7)}`
         : `Branch ${version}`
       : null;
+    // Your repositories say when GitHub last saw a change; Recent says when you opened it.
+    const opened = list === "recent" ? openedAt(input) : undefined;
+    const about =
+      list === "repos"
+        ? repo?.pushedAt
+          ? `Changed ${ago(repo.pushedAt)}`
+          : "Yours"
+        : opened
+          ? said
+            ? `${said}, opened ${ago(opened)}`
+            : `Opened ${ago(opened)}`
+          : (said ?? (isGithub(input) ? "Opened before" : input));
     return {
       key: input,
       name,
@@ -306,18 +360,10 @@ export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: Op
           : "Open now"
         : needsSignIn
           ? "Sign in to open"
-          : (said ??
-            (repo?.pushedAt
-              ? `Changed ${ago(repo.pushedAt)}`
-              : repo
-                ? "Yours"
-                : isGithub(input)
-                  ? signedIn
-                    ? "Opened before"
-                    : "GitHub"
-                  : input)),
+          : about,
       go: needsSignIn ? () => setPrivate(true) : () => void submit(input),
-      ...(removable && !rows && { drop: { word: "Remove", go: () => forgetProject(input) } }),
+      ...(list === "recent" &&
+        !rows && { drop: { word: "Remove", go: () => forgetProject(input) } }),
     };
   };
   const recentItems: StartItem[] = [
@@ -326,7 +372,7 @@ export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: Op
       const repo = Array.isArray(repos)
         ? repos.find((r) => r.name.toLowerCase() === name.toLowerCase())
         : undefined;
-      return line({ input, name, repo }, true);
+      return line({ input, name, repo }, "recent");
     }),
     ...(sample
       ? [
@@ -340,7 +386,7 @@ export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: Op
       : []),
   ];
   const repoShown = rows ? offered.slice(0, rows) : offered;
-  const repoItems = repoShown.map((o) => line(o, false));
+  const repoItems = repoShown.map((o) => line(o, "repos"));
   const typing = repoQuery(value) !== "";
   const repoEmpty: ReactNode =
     repos === null ? (
@@ -372,7 +418,7 @@ export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: Op
     onAll &&
     (listRepos
       ? offered.length > repoShown.length && { count: offered.length, go: onAll }
-      : mine.length > recent.length && { count: mine.length, go: onAll });
+      : found.length > recent.length && { count: found.length, go: onAll });
 
   // Closing the box stops what it was reading, as Stop does.
   useEffect(() => () => request.current?.abort(), []);
@@ -511,13 +557,16 @@ export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: Op
                 <StartList items={repoItems} empty={repoEmpty} />
               </div>
               <div className={cx("swap-panel", !listRepos && "is-open")} inert={listRepos}>
-                <StartList items={recentItems} empty="Nothing opened here yet" />
+                <StartList
+                  items={recentItems}
+                  empty={typing ? "Nothing you opened matches" : "Nothing opened here yet"}
+                />
               </div>
             </div>
           </>
         ) : (
           <StartList
-            title={recent.length ? "Your projects" : "Or try one"}
+            title={recent.length ? "Recent" : "Or try one"}
             {...(all && { all })}
             items={recentItems}
           />

@@ -3,6 +3,7 @@ import {
   ago,
   projectKey,
   repoOf,
+  recentToOffer,
   reposToOffer,
   sameProject,
   shortName,
@@ -36,28 +37,39 @@ describe("the repos a signed-in visitor is offered", () => {
   });
   const mine = [repo("acme/api", true), repo("acme/site"), repo("me/notes", true)];
 
-  it("puts what was opened lately first, then the rest, without listing one twice", () => {
-    const offered = reposToOffer(
-      ["github.com/me/notes", "github.com/facebook/react", "/some/folder"],
-      mine,
-      "",
-    );
+  it("lists only the visitor's own repos, the one changed last first", () => {
+    const older = { ...repo("me/old"), pushedAt: "2026-01-01T00:00:00Z" };
+    const newer = { ...repo("me/new"), pushedAt: "2026-12-12T00:00:00Z" };
+    const offered = reposToOffer([older, ...mine, newer], "");
     expect(offered.map((x) => x.name)).toEqual([
-      "me/notes",
-      "facebook/react",
+      "me/new",
       "acme/api",
       "acme/site",
+      "me/notes",
+      "me/old",
     ]);
-    expect(offered[0]!.repo?.private).toBe(true);
-    expect(offered[1]!.repo).toBeUndefined();
+    // Someone else's repo that was opened is in Recent, never here.
+    expect(offered.some((x) => x.name === "facebook/react")).toBe(false);
+    expect(offered.every((x) => x.input === x.repo?.url)).toBe(true);
+  });
+
+  it("narrows Recent by what is typed too", () => {
+    const recent = [
+      "github.com/facebook/react",
+      "https://github.com/a/b/commit/9da2d20",
+      "/x/notes",
+    ];
+    expect(recentToOffer(recent, "react")).toEqual(["github.com/facebook/react"]);
+    expect(recentToOffer(recent, "")).toEqual(recent);
+    expect(recentToOffer(recent, "a/b")).toEqual(["https://github.com/a/b/commit/9da2d20"]);
   });
 
   it("narrows to what is typed, a link or a part of a name", () => {
-    expect(reposToOffer([], mine, "acme").map((x) => x.name)).toEqual(["acme/api", "acme/site"]);
-    expect(reposToOffer([], mine, "https://github.com/acme/api/").map((x) => x.name)).toEqual([
+    expect(reposToOffer(mine, "acme").map((x) => x.name)).toEqual(["acme/api", "acme/site"]);
+    expect(reposToOffer(mine, "https://github.com/acme/api/").map((x) => x.name)).toEqual([
       "acme/api",
     ]);
-    expect(reposToOffer([], mine, "nothing")).toEqual([]);
+    expect(reposToOffer(mine, "nothing")).toEqual([]);
   });
 
   it("says how long ago a repo changed", () => {
@@ -98,7 +110,7 @@ describe("the same project, however it was written", () => {
     expect(projectKey({ ...at, pinned: false })).toBe("a/b");
   });
 
-  it("lists a repo opened at a commit at that commit and again as itself", () => {
+  it("lists a repo opened at a commit in Recent only; Your repositories has the repo itself", () => {
     const repo = {
       name: "a/b",
       private: true,
@@ -106,10 +118,6 @@ describe("the same project, however it was written", () => {
       pushedAt: null,
       url: "https://github.com/a/b",
     };
-    const offered = reposToOffer(["https://github.com/a/b/commit/9da2d20"], [repo], "");
-    expect(offered.map((o) => [o.name, o.input])).toEqual([
-      ["a/b", "https://github.com/a/b/commit/9da2d20"],
-      ["a/b", "https://github.com/a/b"],
-    ]);
+    expect(reposToOffer([repo], "").map((o) => o.input)).toEqual(["https://github.com/a/b"]);
   });
 });
