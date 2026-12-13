@@ -3,6 +3,19 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+      // The theme, before anything is drawn. `look.ts` takes it from here.
+      (() => {
+        let look = null;
+        try {
+          look = localStorage.getItem("forma.look");
+        } catch {}
+        const dark =
+          look === "dark" ||
+          (look !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      })();
+    </script>
     <title>forma</title>
     <meta name="theme-color" content="#f6f6f3" />
     <link

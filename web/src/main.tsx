@@ -7,8 +7,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { restorePanelWidth } from "./components/PanelChrome";
+import { startLook } from "./look";
 
 restorePanelWidth();
+startLook();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

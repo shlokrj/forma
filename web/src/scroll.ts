@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { reduceMotion } from "./components/DocMapView";
+import { reduceMotion } from "./look";
 
 export const clamp = (n: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n));
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;

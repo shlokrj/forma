@@ -1,5 +1,4 @@
-import { useEffect, useRef } from "react";
-import { Dialog } from "./Dialog";
+import { useEffect, useRef, useState } from "react";
 
 const MAC = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 const MOD = MAC ? "⌘" : "Ctrl";
@@ -72,19 +71,21 @@ export const SHORTCUTS: Record<"project" | "idea", Keys[]> = {
   ],
 };
 
-/** The list of shortcuts, opened with "?" or from the bar. */
-export function ShortcutsDialog({
-  of,
-  open,
-  onClose,
-}: {
-  of: keyof typeof SHORTCUTS;
-  open: boolean;
-  onClose: () => void;
-}) {
+export type KeysOf = keyof typeof SHORTCUTS;
+
+/** The shortcuts of one place, the one you are in first, and the other a press away. */
+export function ShortcutList({ of }: { of: KeysOf }) {
+  const [at, setAt] = useState(of);
   return (
-    <Dialog open={open} onClose={onClose} title="Shortcuts" className="shortcuts-dialog">
-      {SHORTCUTS[of].map((g) => (
+    <>
+      <div className="switch" role="group" aria-label="Shortcuts in">
+        {(["idea", "project"] as const).map((x) => (
+          <button key={x} type="button" aria-pressed={at === x} onClick={() => setAt(x)}>
+            {x === "idea" ? "In an idea" : "In a project"}
+          </button>
+        ))}
+      </div>
+      {SHORTCUTS[at].map((g) => (
         <section key={g.title} className="shortcuts-group">
           <h3>{g.title}</h3>
           <dl>
@@ -108,30 +109,7 @@ export function ShortcutsDialog({
           </dl>
         </section>
       ))}
-    </Dialog>
-  );
-}
-
-/** Opens that list, at the end of a project's bar and an idea's. */
-export function KeysButton({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      className="btn icon-btn keys-btn"
-      onClick={onClick}
-      aria-label="Shortcuts"
-      title="Shortcuts (?)"
-    >
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-        <path
-          d="M5.7 6.1a2.3 2.3 0 1 1 3.5 2c-.8.5-1.2.9-1.2 1.7M8 12.3v.01"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </button>
+    </>
   );
 }
 

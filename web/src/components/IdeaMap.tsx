@@ -91,7 +91,7 @@ export function IdeaMap({
             markerHeight="7"
             orient="auto"
           >
-            <path d="M0,0.5 L7.5,4 L0,7.5 z" fill="rgba(23,23,26,0.5)" />
+            <path d="M0,0.5 L7.5,4 L0,7.5 z" className="arrow-tip" />
           </marker>
           <radialGradient id="idea-part-dot" cx="0.28" cy="0.22" r="1">
             <stop offset="0" stopColor={SWATCHES[ENTITY_SWATCH.component][0]} />

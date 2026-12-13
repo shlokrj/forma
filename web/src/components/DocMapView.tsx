@@ -21,11 +21,10 @@ import { Legend } from "./Legend";
 import { LinkEdge } from "./LinkEdge";
 import { useMatchCursor, type MatchState, type SearchStep } from "../search";
 import { searchDocs } from "../docSearch";
+import { reduceMotion } from "../look";
 
 const nodeTypes: NodeTypes = { doc: DocCard, file: FileChip, label: GroupLabel };
 const edgeTypes: EdgeTypes = { doc: LinkEdge };
-
-export const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export const cx = (...c: (string | false | null | undefined)[]) =>
   c.filter(Boolean).join(" ") || undefined;

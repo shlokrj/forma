@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { buildPrompt } from "../../../src/idea/brief";
 import { applyEdits, hasEdits, keyed, NO_EDITS, withEdit } from "../../../src/idea/edits";
-import { askIdea, fetchInfo, type IdeaForm, type ScanPayload } from "../api";
+import { askIdea, type IdeaForm, type ScanPayload } from "../api";
 import {
   answerTo,
   draftName,
@@ -21,10 +21,11 @@ import { useMedia } from "../narrow";
 import { HOME_HASH, ideaHash, type IdeaTab } from "../route";
 import { useRequest, useShaping } from "../shaping";
 import { useStored } from "../stored";
+import { useHosted } from "../useHosted";
 import { onTwice } from "../twice";
 import { withTransition } from "../transition";
 import { promptChange } from "../promptDiff";
-import { cx, reduceMotion } from "./DocMapView";
+import { cx } from "./DocMapView";
 import { EditIdea, type Editing } from "./EditIdea";
 import { IdeaAsk } from "./IdeaAsk";
 import { IdeaFiles } from "./IdeaFiles";
@@ -32,10 +33,12 @@ import { IdeaMap } from "./IdeaMap";
 import { IdeaQuestions } from "./IdeaQuestions";
 import { Lines } from "./Lines";
 import { OpenDialog } from "./OpenProject";
-import { isTyping, KeysButton, ShortcutsDialog } from "./Shortcuts";
+import { Settings } from "./Settings";
+import { isTyping } from "./Shortcuts";
 import { SiteBar, SiteFoot } from "./SiteBar";
 import { EditWords, IdeaDialog } from "./StartIdea";
 import { Tabs, type TabItem } from "./Tabs";
+import { reduceMotion } from "../look";
 
 /** What ⌘Z steps through: not the words and answers, whose fields have an undo of their own. */
 type ByHand = Pick<IdeaDraft, "edits" | "choices">;
@@ -142,10 +145,9 @@ function Idea({ start, show, project, onOpened }: Props & { start: ShapedDraft }
   }, [form, draft.answers, draft.choices, beside]);
 
   const [listing, setListing] = useState(false);
-  const [showKeys, setShowKeys] = useState(false);
   const steps = useRef({ undo, redo });
   steps.current = { undo, redo };
-  // The number keys open the tabs, as they do in a project, and ? lists every key.
+  // The number keys open the tabs, as they do in a project.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e) || e.altKey || document.querySelector("dialog[open]")) return;
@@ -155,10 +157,6 @@ function Idea({ start, show, project, onOpened }: Props & { start: ShapedDraft }
         if (e.shiftKey) steps.current.redo();
         else steps.current.undo();
         return;
-      }
-      if (e.key === "?") {
-        e.preventDefault();
-        setShowKeys(true);
       }
       const to = tabs.find((t) => String(t.digit) === e.key);
       if (to && to.id !== tab) go(to.id);
@@ -182,12 +180,11 @@ function Idea({ start, show, project, onOpened }: Props & { start: ShapedDraft }
             <span>Back to {project}</span>
           </a>
         )}
-        <button type="button" className="btn" onClick={() => setListing(true)}>
+        <button type="button" className="btn idea-new" onClick={() => setListing(true)}>
           New idea
         </button>
-        <KeysButton onClick={() => setShowKeys(true)} />
+        <Settings of="idea" />
       </SiteBar>
-      <ShortcutsDialog of="idea" open={showKeys} onClose={() => setShowKeys(false)} />
       <IdeaDialog
         open={listing}
         onClose={() => setListing(false)}
@@ -240,19 +237,6 @@ function Idea({ start, show, project, onOpened }: Props & { start: ShapedDraft }
       />
     </div>
   );
-}
-
-/** Whether this Forma is a hosted site, which can't see folders. Null until it is known. */
-function useHosted(): boolean | null {
-  const [hosted, setHosted] = useState<boolean | null>(null);
-  useEffect(() => {
-    let live = true;
-    void fetchInfo().then((i) => live && setHosted(i.hosted));
-    return () => {
-      live = false;
-    };
-  }, []);
-  return hosted;
 }
 
 function Shaped({

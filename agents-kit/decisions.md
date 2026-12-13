@@ -253,3 +253,11 @@ Template:
 - context: Ideas and projects looked alike but answered to different gestures: a double-click zoomed a project's map and did nothing on an idea's. Removing a part meant opening its form, and a change could only be taken back all at once.
 - decision: One click picks something and shows what it is, everywhere. A double-click goes further: in a project it opens the card (a feature's page, or the part up close), in an idea it changes the thing clicked, and on empty room in an idea's map it adds a part. Enter on a picked part does the same. Removing a part asks nothing and offers Undo; an idea's changes by hand can be stepped back and forward. The name in the bar opens the list of ideas or projects, and "?" lists the shortcuts of the place you are in.
 - consequences: Every gesture also has a button that does the same, since a gesture can't be seen and touch has none. Maps no longer zoom on a double-click; the buttons, the wheel and a pinch do. A selection waits a moment before the map moves, so the second click lands on the same card. Undo lasts as long as the page is open.
+
+## 027: one box to start from, and settings in every bar
+
+- date: 2026-12-12
+- status: accepted
+- context: Opening a project happened in a box over the page, but a new idea had a screen of its own, and so did changing an idea's words. The bars ended in a "?" that only listed shortcuts, and nothing could be set, dark pages were missing, and what Forma keeps in the browser could only be deleted idea by idea.
+- decision: An idea is started, and its words changed, in the same box over the page as a project; home has that box open. Every bar, home's too, ends in Settings: the theme (system, light, dark), less motion and what is connected; the shortcuts; and what is kept here, to copy, bring back or delete. Colors are named in one place (`styles.css`) with a dark value beside each light one, and dark is the same page at night: neutral surfaces, the same swatches as deeper tints, ink buttons turned light.
+- consequences: A new color goes in as a token with both values, never in a rule. Home's pictures are taken twice, so there are 24. The theme follows the computer unless one is chosen, so someone with a dark computer sees a dark Forma on their next visit. Reading a project again sits in Settings where the bar has no room for its button.

@@ -159,7 +159,7 @@ export function IdeaDialog({
   current?: string;
 }) {
   return (
-    <Dialog open={open} onClose={onClose} title="Start an idea">
+    <Dialog open={open} onClose={onClose} title="New idea">
       <IdeaForm onStarted={onClose} onLink={onLink} {...(current !== undefined && { current })} />
     </Dialog>
   );

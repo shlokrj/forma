@@ -16,7 +16,7 @@ import { ENTITY_LABELS, ENTITY_SWATCH, swatchFill } from "../kinds";
 import { entityRoute, impact, type ModelIndex } from "../model";
 import type { Route } from "../route";
 import { ArchEdge } from "./ArchEdge";
-import { cx, reduceMotion } from "./DocMapView";
+import { cx } from "./DocMapView";
 import { CloseUpView } from "./CloseUpView";
 import { EntityDetails } from "./EntityDetails";
 import { EntityNode } from "./EntityNode";
@@ -26,6 +26,7 @@ import { withTransition } from "../transition";
 import { architectureTour } from "../tour";
 import { GroupLabel } from "./GroupLabel";
 import { useMatchCursor, type MatchState, type SearchStep } from "../search";
+import { reduceMotion } from "../look";
 
 const nodeTypes: NodeTypes = { entity: EntityNode, label: GroupLabel };
 const edgeTypes: EdgeTypes = { arch: ArchEdge };
@@ -358,7 +359,7 @@ export function ArchitectureView({
   };
 
   const modeSwitch = (
-    <div className="mode-switch glass" role="group" aria-label="Show the architecture as">
+    <div className="switch mode-switch glass" role="group" aria-label="Show the architecture as">
       {(["map", "close"] as const).map((m) => (
         <button
           key={m}

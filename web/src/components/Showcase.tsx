@@ -1,4 +1,5 @@
-import { SWATCHES, type Swatch } from "../kinds";
+import { deepOf, tintOf, type Swatch } from "../kinds";
+import { useTheme } from "../look";
 import { Lines } from "./Lines";
 import { cx } from "./DocMapView";
 
@@ -77,6 +78,7 @@ const CAN: { title: string; items: Can[] }[] = [
 
 /** What Forma does. It stands still: the one thing that moves is the picture under the pointer. */
 export function Showcase() {
+  const shot = useTheme() === "dark" ? "-dark" : "";
   return (
     <div className="can">
       {CAN.map((group) => (
@@ -89,8 +91,8 @@ export function Showcase() {
                 className={cx(c.wide && "is-wide")}
                 style={
                   {
-                    "--light": SWATCHES[c.swatch][0],
-                    "--deep": SWATCHES[c.swatch][1],
+                    "--light": tintOf(c.swatch),
+                    "--deep": deepOf(c.swatch),
                     "--width": `${c.width ?? 940}px`,
                   } as React.CSSProperties
                 }
@@ -103,9 +105,9 @@ export function Showcase() {
                   <picture>
                     <source
                       media="(max-width: 560px)"
-                      srcSet={SHOTS[`../shots/${c.id}-phone.webp`]}
+                      srcSet={SHOTS[`../shots/${c.id}-phone${shot}.webp`]}
                     />
-                    <img src={SHOTS[`../shots/${c.id}.webp`]} alt="" loading="lazy" />
+                    <img src={SHOTS[`../shots/${c.id}${shot}.webp`]} alt="" loading="lazy" />
                   </picture>
                 </div>
               </li>

@@ -19,9 +19,10 @@ import { ProgressBar, StatusBadge } from "./StatusBadge";
 import { TourCard } from "./TourCard";
 import { Presence } from "./Presence";
 import { withTransition } from "../transition";
-import { cx, reduceMotion } from "./DocMapView";
+import { cx } from "./DocMapView";
 import { useMatchCursor, type MatchState, type SearchStep } from "../search";
 import { useListKeys } from "./Shortcuts";
+import { reduceMotion } from "../look";
 
 interface Props {
   scan: ScanPayload;

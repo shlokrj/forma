@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { fetchEarlierDocs, openProject, type EarlierPayload, type ScanPayload } from "../api";
 import { OpenDialog } from "./OpenProject";
+import { Settings } from "./Settings";
 import { SiteBar, SiteFoot } from "./SiteBar";
 import { IdeaDialog } from "./StartIdea";
 import { sourceName } from "./TopBar";
@@ -55,11 +56,9 @@ export function NoDocs({
 
   return (
     <div className="site">
-      <SiteBar
-        crumb={name}
-        crumbTitle="Open another project"
-        onCrumb={() => setDialog("project")}
-      />
+      <SiteBar crumb={name} crumbTitle="Open another project" onCrumb={() => setDialog("project")}>
+        <Settings />
+      </SiteBar>
       <main className="state no-docs">
         <h1>No Markdown files found</h1>
         <p>

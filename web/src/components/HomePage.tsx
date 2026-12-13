@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { fetchInfo, type ScanPayload } from "../api";
+import { type ScanPayload } from "../api";
 import { HOME_HASH, placeOf } from "../route";
-import { cx, reduceMotion } from "./DocMapView";
+import { useHosted } from "../useHosted";
+import { Settings } from "./Settings";
+import { cx } from "./DocMapView";
 import { CloseScene } from "./CloseScene";
 import { FormScene } from "./FormScene";
 import { OpenDialog, OpenForm, recentProjects, SAMPLE, shortName } from "./OpenProject";
@@ -10,6 +12,7 @@ import { Lines } from "./Lines";
 import { Showcase } from "./Showcase";
 import { SiteBar, SiteFoot } from "./SiteBar";
 import { sourceName } from "./TopBar";
+import { reduceMotion } from "../look";
 
 type Door = "idea" | "project";
 const DOORS: { id: Door; label: string }[] = [
@@ -78,6 +81,7 @@ export function HomePage({
             <span>Back to {current}</span>
           </a>
         )}
+        <Settings of="idea" />
       </SiteBar>
       <main className="front">
         <FormScene>
@@ -152,14 +156,7 @@ export function HomePage({
  * everyone, so there it is only offered to someone who opened it in this browser.
  */
 function useCurrent(scan: ScanPayload | null): string | null {
-  const [hosted, setHosted] = useState<boolean | null>(null);
-  useEffect(() => {
-    let live = true;
-    void fetchInfo().then((i) => live && setHosted(i.hosted));
-    return () => {
-      live = false;
-    };
-  }, []);
+  const hosted = useHosted();
   if (!scan || hosted === null) return null;
   const { name } = sourceName(scan);
   const mine = recentProjects().some(

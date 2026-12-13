@@ -1,5 +1,5 @@
 import { flushSync } from "react-dom";
-import { reduceMotion } from "./components/DocMapView";
+import { reduceMotion } from "./look";
 
 /**
  * Applies a state change inside a view transition, so elements that share a

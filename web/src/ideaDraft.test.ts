@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { shapeByRules } from "../../src/idea/rules";
 import {
+  addDrafts,
+  loadDrafts,
+  saveDraft,
   answerTo,
   draftName,
   newDraft,
@@ -65,5 +68,27 @@ describe("an idea being worked on", () => {
     expect(signature("an idea", withAnswer(answers, "Why?", "Fun"))).not.toBe(
       signature("an idea", answers),
     );
+  });
+});
+
+describe("a copy of ideas", () => {
+  it("adds the ones that are new and leaves the rest as they are", () => {
+    const kept = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: (k: string, v: string) => kept.set(k, v),
+    });
+    vi.stubGlobal("window", new EventTarget());
+    const here = { ...newDraft("an app for walks"), id: "a" };
+    saveDraft(here);
+    const copy = [
+      { ...here, text: "changed since" },
+      { ...newDraft("an app for birds"), id: "b" },
+      { nothing: true },
+    ];
+    expect(addDrafts(copy)).toBe(1);
+    expect(loadDrafts().map((d) => d.text)).toEqual(["an app for walks", "an app for birds"]);
+    expect(addDrafts("not a list")).toBe(0);
+    vi.unstubAllGlobals();
   });
 });

@@ -5,7 +5,7 @@ import type { ScanPayload } from "../api";
 import type { View } from "../route";
 import type { MatchState } from "../search";
 import { Chevron, Wordmark } from "./SiteBar";
-import { KeysButton } from "./Shortcuts";
+import { Settings } from "./Settings";
 import { Tabs } from "./Tabs";
 
 interface Props {
@@ -22,7 +22,6 @@ interface Props {
   onRescan: () => void;
   /** Open the "open a project" dialog. */
   onSwitch: () => void;
-  onKeys: () => void;
   rescanning: boolean;
   matches: MatchState | null;
   /** "Updated: docs/spec.md changed", shortly after the server scanned again on its own. */
@@ -128,7 +127,6 @@ export function TopBar({
   onStep,
   onRescan,
   onSwitch,
-  onKeys,
   rescanning,
   matches,
   liveNote,
@@ -349,7 +347,7 @@ export function TopBar({
           />
         </svg>
       </button>
-      <KeysButton onClick={onKeys} />
+      <Settings project={{ name, docs: scan.docs.length, onRescan, rescanning }} />
     </header>
   );
 }

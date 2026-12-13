@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { TourStep } from "../tour";
-import { reduceMotion } from "./DocMapView";
 import { SourceLink } from "./SourceLink";
+import { reduceMotion } from "../look";
 
 interface Props {
   steps: TourStep[];

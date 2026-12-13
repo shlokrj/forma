@@ -3,6 +3,7 @@ import { fetchFile, type ScanPayload } from "../api";
 import { isAlert } from "../checks";
 import { sourceLink } from "../links";
 import { CopyPath, PanelResizer } from "./PanelChrome";
+import { reduceMotion } from "../look";
 
 interface Props {
   scan: ScanPayload;
@@ -11,8 +12,6 @@ interface Props {
   onClose: () => void;
   onOpenDoc: (path: string, line: number) => void;
 }
-
-const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** A source file that verification points at, open at the line it found. */
 export function CodePanel({ scan, path, line = null, onClose, onOpenDoc }: Props) {

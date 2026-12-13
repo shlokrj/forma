@@ -15,7 +15,7 @@ import { ArchitectureView } from "./components/ArchitectureView";
 import { AskView } from "./components/AskView";
 import { ChecksView } from "./components/ChecksView";
 import { CodePanel } from "./components/CodePanel";
-import { cx, DocMapView, reduceMotion } from "./components/DocMapView";
+import { cx, DocMapView } from "./components/DocMapView";
 import { FeaturesView } from "./components/FeaturesView";
 import { HomePage } from "./components/HomePage";
 import { IdeaPage } from "./components/IdeaPage";
@@ -24,7 +24,7 @@ import { OverviewView } from "./components/OverviewView";
 import { OpenDialog } from "./components/OpenProject";
 import { withTransition } from "./transition";
 import { TimelineView } from "./components/TimelineView";
-import { ShortcutsDialog, isTyping } from "./components/Shortcuts";
+import { isTyping } from "./components/Shortcuts";
 import { sourceName, TAB_VIEWS, TopBar } from "./components/TopBar";
 import { isAlert } from "./checks";
 import { docRoute, indexModel } from "./model";
@@ -39,6 +39,7 @@ import {
   type Route,
   type View,
 } from "./route";
+import { reduceMotion } from "./look";
 
 export function App() {
   const [scan, setScan] = useState<ScanPayload | null>(null);
@@ -304,16 +305,10 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
   );
 
   // 1 to 7 switch views, in the order of the tabs; ? lists every key.
-  const [showKeys, setShowKeys] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e) || e.metaKey || e.ctrlKey || e.altKey) return;
       if (document.querySelector("dialog[open]")) return;
-      if (e.key === "?") {
-        e.preventDefault();
-        setShowKeys(true);
-        return;
-      }
       const view = TAB_VIEWS[Number(e.key) - 1];
       if (/^[1-9]$/.test(e.key) && view) {
         e.preventDefault();
@@ -340,7 +335,6 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         onStep={(dir) => setStep((s) => ({ n: s.n + 1, dir }))}
         onRescan={() => void doRescan()}
         onSwitch={() => setSwitching(true)}
-        onKeys={() => setShowKeys(true)}
         rescanning={rescanning}
         matches={matchState}
         liveNote={
@@ -369,7 +363,6 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
             : undefined
         }
       />
-      <ShortcutsDialog of="project" open={showKeys} onClose={() => setShowKeys(false)} />
       <OpenDialog
         open={switching}
         onClose={() => setSwitching(false)}

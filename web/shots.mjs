@@ -1,7 +1,7 @@
 /**
  * The pictures on the home page, taken from the app itself so they can be taken again when it
  * changes: `pnpm build && pnpm shots && pnpm build`. Shows the sample project the tests use, and a
- * made-up idea, each at the size of a window and of a phone.
+ * made-up idea, each at the size of a window and of a phone, in light and in dark.
  * Needs Chrome; CHROME names it when it isn't in the usual place.
  */
 import { spawn } from "node:child_process";
@@ -148,20 +148,24 @@ try {
   await sleep(1500);
   await run(`localStorage.setItem("forma.ideas", ${JSON.stringify(JSON.stringify([IDEA]))})`);
   mkdirSync(out, { recursive: true });
-  for (const { suffix, ...size } of SIZES) {
-    for (const s of SHOTS) {
-      const width = size.mobile ? size.width : (s.width ?? size.width);
-      await send("Emulation.setDeviceMetricsOverride", { ...size, width });
-      await run(`location.hash = ${JSON.stringify(s.hash)}; location.reload()`);
-      await sleep(s.wait + 1000);
-      if (s.run) {
-        await run(`{ ${s.run} }`);
-        await sleep(s.after);
+  for (const look of ["light", "dark"]) {
+    await run(`localStorage.setItem("forma.look", "${look}")`);
+    const tail = look === "dark" ? "-dark" : "";
+    for (const { suffix, ...size } of SIZES) {
+      for (const s of SHOTS) {
+        const width = size.mobile ? size.width : (s.width ?? size.width);
+        await send("Emulation.setDeviceMetricsOverride", { ...size, width });
+        await run(`location.hash = ${JSON.stringify(s.hash)}; location.reload()`);
+        await sleep(s.wait + 1000);
+        if (s.run) {
+          await run(`{ ${s.run} }`);
+          await sleep(s.after);
+        }
+        const { data } = await send("Page.captureScreenshot", { format: "webp", quality: 82 });
+        const bytes = Buffer.from(data, "base64");
+        writeFileSync(path.join(out, `${s.id}${suffix}${tail}.webp`), bytes);
+        console.log(`${s.id}${suffix}${tail}.webp  ${Math.round(bytes.length / 1024)} KB`);
       }
-      const { data } = await send("Page.captureScreenshot", { format: "webp", quality: 82 });
-      const bytes = Buffer.from(data, "base64");
-      writeFileSync(path.join(out, `${s.id}${suffix}.webp`), bytes);
-      console.log(`${s.id}${suffix}.webp  ${Math.round(bytes.length / 1024)} KB`);
     }
   }
   ws.close();

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { fetchInfo, openProject, pickFolder, type ScanPayload } from "../api";
+import { openProject, pickFolder, type ScanPayload } from "../api";
 import { storedChanged, useStored } from "../stored";
+import { useHosted } from "../useHosted";
 import { Busy } from "./Busy";
 import { Dialog } from "./Dialog";
 import { StartBox, StartList } from "./StartBox";
@@ -23,6 +24,11 @@ export function rememberProject(input: string) {
 
 export function forgetProject(input: string) {
   keepProjects(recentProjects().filter((x) => x !== input));
+  storedChanged();
+}
+
+export function clearProjects() {
+  keepProjects([]);
   storedChanged();
 }
 
@@ -97,14 +103,7 @@ export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: Op
   const field = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
   const request = useRef<AbortController | null>(null);
   // A hosted Forma runs on a server: it can't see folders on your computer, so it doesn't offer them.
-  const [hosted, setHosted] = useState<boolean | null>(null);
-  useEffect(() => {
-    let live = true;
-    void fetchInfo().then((i) => live && setHosted(i.hosted));
-    return () => {
-      live = false;
-    };
-  }, []);
+  const hosted = useHosted();
   const allRecent = useStored(recentProjects);
   const mine = hosted ? allRecent.filter(isGithub) : allRecent;
   const recent = mine.slice(0, rows ?? MAX_RECENT);

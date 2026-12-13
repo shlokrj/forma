@@ -5,7 +5,7 @@ import type { Entity } from "../api";
 import { ENTITY_SWATCH, swatchFill } from "../kinds";
 import { displayName, entityRoute, timeline, type ModelIndex } from "../model";
 import type { Route } from "../route";
-import { cx, reduceMotion } from "./DocMapView";
+import { cx } from "./DocMapView";
 import { EntityDetails } from "./EntityDetails";
 import { SourceLink } from "./SourceLink";
 import { ProgressBar, StatusBadge } from "./StatusBadge";
@@ -14,6 +14,7 @@ import { TourCard } from "./TourCard";
 import { Presence } from "./Presence";
 import { withTransition } from "../transition";
 import { useMatchCursor, type MatchState, type SearchStep } from "../search";
+import { reduceMotion } from "../look";
 
 interface Props {
   scan: ScanPayload;

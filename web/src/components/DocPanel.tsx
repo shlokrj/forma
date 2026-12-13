@@ -6,6 +6,7 @@ import { highlightSearch } from "../highlight";
 import { findDoc } from "../paths";
 import { Markdown } from "./Markdown";
 import { CopyPath, PanelResizer } from "./PanelChrome";
+import { reduceMotion } from "../look";
 
 interface Props {
   scan: ScanPayload;
@@ -32,8 +33,6 @@ export function loadDoc(path: string) {
   }
   return p;
 }
-
-const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function Outline({ sections, onJump }: { sections: Section[]; onJump: (id: string) => void }) {
   return (

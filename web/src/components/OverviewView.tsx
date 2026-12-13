@@ -16,7 +16,9 @@ import {
   KIND_SWATCH,
   SWATCHES,
   kindLabel,
+  deepOf,
   swatchFill,
+  tintOf,
   type Swatch,
 } from "../kinds";
 import { displayName, type ModelIndex } from "../model";
@@ -151,8 +153,8 @@ export function OverviewView({ scan, ix, navigate, onOpened }: Props) {
             className="home-way-panel"
             style={
               {
-                "--light": SWATCHES[way.swatch][0],
-                "--deep": SWATCHES[way.swatch][1],
+                "--light": tintOf(way.swatch),
+                "--deep": deepOf(way.swatch),
               } as React.CSSProperties
             }
           >
@@ -642,7 +644,7 @@ function MiniMap({
               markerHeight="7"
               orient="auto"
             >
-              <path d="M0,0.5 L7.5,4 L0,7.5 z" fill="rgba(23,23,26,0.45)" />
+              <path d="M0,0.5 L7.5,4 L0,7.5 z" className="arrow-tip" />
             </marker>
           </defs>
           {layout.groups.map((g) => g.cards.map((n) => link(layout, g, n)))}
@@ -739,7 +741,7 @@ function DocKinds({ scan, onDocs }: { scan: ScanPayload; onDocs: () => void }) {
                   style={
                     {
                       width: `${Math.max(3, (n / top) * 100)}%`,
-                      "--bar": SWATCHES[KIND_SWATCH[kind]][1],
+                      "--bar": deepOf(KIND_SWATCH[kind]),
                     } as React.CSSProperties
                   }
                 />

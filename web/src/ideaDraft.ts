@@ -104,6 +104,12 @@ export function removeDraft(id: string) {
   storedChanged();
 }
 
+export function clearDrafts() {
+  store([]);
+  keepUnsent("");
+  storedChanged();
+}
+
 /** Adds ideas from a copy saved earlier; one already here stays as it is. Says how many are new. */
 export function addDrafts(raw: unknown): number {
   const here = loadDrafts();

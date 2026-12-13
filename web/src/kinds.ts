@@ -22,6 +22,10 @@ export const SWATCHES = {
 } as const satisfies Record<string, readonly [string, string]>;
 export type Swatch = keyof typeof SWATCHES;
 
+/** A swatch's light tint and deep tone as the page's theme has them, for washes and lines. */
+export const tintOf = (s: Swatch) => `var(--${s})`;
+export const deepOf = (s: Swatch) => `var(--${s}-deep)`;
+
 /** The soft chip a swatch is drawn as: light in the upper left, deep in the lower right. */
 export const swatchFill = (s: Swatch) =>
   `radial-gradient(120% 120% at 28% 22%, ${SWATCHES[s][0]} 0%, ${SWATCHES[s][1]} 100%)`;
@@ -29,8 +33,8 @@ export const swatchFill = (s: Swatch) =>
 /** What a kind's card needs: --kind for lines and marks, --kind-light for washes, --kind-fill for chips. */
 export const swatchVars = (s: Swatch) =>
   ({
-    "--kind": SWATCHES[s][1],
-    "--kind-light": SWATCHES[s][0],
+    "--kind": deepOf(s),
+    "--kind-light": tintOf(s),
     "--kind-fill": swatchFill(s),
   }) as React.CSSProperties;
 

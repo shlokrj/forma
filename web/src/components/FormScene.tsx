@@ -3,7 +3,7 @@ import { swatchFill } from "../kinds";
 import { useNarrow } from "../narrow";
 import { mix, span, useScrollScene, type Frame } from "../scroll";
 import { connect, fitMap, NODE, SHEET_H, SHEETS } from "../sheets";
-import { reduceMotion } from "./DocMapView";
+import { reduceMotion } from "../look";
 
 /**
  * The home page's opening: pages of Markdown float around what is passed in, and as the page is
@@ -131,7 +131,7 @@ export function FormScene({ children }: { children: ReactNode }) {
                   markerHeight="7"
                   orient="auto"
                 >
-                  <path d="M0,0.5 L7.5,4 L0,7.5 z" fill="#17171a" />
+                  <path d="M0,0.5 L7.5,4 L0,7.5 z" className="arrow-tip" />
                 </marker>
               </defs>
               <g ref={joins}>

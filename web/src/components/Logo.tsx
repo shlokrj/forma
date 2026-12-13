@@ -23,7 +23,7 @@ export function LogoMark({ size = 22 }: { size?: number }) {
           key={i}
           d={`M16 ${p.cy - 7}L29.5 ${p.cy}L16 ${p.cy + 7}L2.5 ${p.cy}Z`}
           fill={`url(#${id}-${i})`}
-          stroke="#fff"
+          stroke="var(--mark-line)"
           strokeWidth="1.4"
           strokeLinejoin="round"
         />

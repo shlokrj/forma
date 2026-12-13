@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTheme } from "../look";
 import { renderMermaid } from "../mermaid";
 import { mermaidErrorSummary } from "../mermaidSource";
 
@@ -8,12 +9,13 @@ type State =
 export function MermaidBlock({ code }: { code: string }) {
   const [state, setState] = useState<State>({ status: "drawing" });
   const [showSource, setShowSource] = useState(false);
+  const theme = useTheme();
   const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     let live = true;
     setState({ status: "drawing" });
-    renderMermaid(code).then(
+    renderMermaid(code, theme).then(
       (svg) => live && setState({ status: "ready", svg }),
       (err: unknown) =>
         live &&
@@ -25,7 +27,7 @@ export function MermaidBlock({ code }: { code: string }) {
     return () => {
       live = false;
     };
-  }, [code]);
+  }, [code, theme]);
 
   const source = (
     <pre className="mermaid-source">

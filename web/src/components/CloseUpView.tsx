@@ -13,9 +13,10 @@ import {
 } from "../closeUp";
 import { ENTITY_LABELS, ENTITY_SWATCH, swatchFill } from "../kinds";
 import { displayName, impact, type ModelIndex } from "../model";
-import { cx, reduceMotion } from "./DocMapView";
+import { cx } from "./DocMapView";
 import { loadDoc } from "./DocPanel";
 import { SourceLink } from "./SourceLink";
+import { reduceMotion } from "../look";
 
 interface Props {
   ix: ModelIndex;

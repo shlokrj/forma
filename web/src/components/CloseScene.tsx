@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { span, useScrollScene } from "../scroll";
 import { LogoMark } from "./Logo";
-import { reduceMotion } from "./DocMapView";
+import { reduceMotion } from "../look";
 
 /** The end of the home page: the mark's three plates come together over the ways in. */
 export function CloseScene({
