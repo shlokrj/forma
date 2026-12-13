@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { type ScanPayload } from "../api";
-import { HOME_HASH, placeOf } from "../route";
+import { HOME_HASH, ideaHash, placeOf } from "../route";
+import { draftName, lastIdea, lastPlace } from "../ideaDraft";
 import { useHosted } from "../useHosted";
 import { Settings } from "./Settings";
 import { cx } from "./DocMapView";
@@ -34,6 +35,13 @@ export function HomePage({
   const [listing, setListing] = useState<Door | null>(null);
   const page = useRef<HTMLDivElement>(null);
   const current = useCurrent(scan);
+  // The way back is to the page this tab came from: the idea, or else the project.
+  const [from] = useState(() => (lastPlace() === "idea" ? lastIdea() : null));
+  const back = from ? (
+    <BackTo label={draftName(from)} href={ideaHash(from.id)} title={`Back to ${draftName(from)}`} />
+  ) : (
+    current && <BackTo label={shortRepo(current)} href="#/overview" title={`Back to ${current}`} />
+  );
   // "#/idea" names no idea: an old address for writing one, which is done here now.
   useEffect(() => {
     const settle = () => {
@@ -65,9 +73,7 @@ export function HomePage({
   return (
     <div className="site front-page" ref={page}>
       <SiteBar>
-        {current && (
-          <BackTo label={shortRepo(current)} href="#/overview" title={`Back to ${current}`} />
-        )}
+        {back}
         <Settings of="idea" />
       </SiteBar>
       <main className="front">

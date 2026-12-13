@@ -25,7 +25,7 @@ import { NoDocs } from "./components/NoDocs";
 import { OverviewView } from "./components/OverviewView";
 import { BackTo } from "./components/SiteBar";
 import { type Door, StartDialog } from "./components/StartDialog";
-import { draftName, lastIdea } from "./ideaDraft";
+import { draftName, lastIdea, rememberProjectVisit } from "./ideaDraft";
 import { withTransition } from "./transition";
 import { TimelineView } from "./components/TimelineView";
 import { isTyping } from "./components/Shortcuts";
@@ -173,6 +173,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
   const [starting, setStarting] = useState<Door | null>(null);
   // The idea this tab was on before the project, for the bar's way back (read once per visit).
   const [cameFrom] = useState(lastIdea);
+  useEffect(rememberProjectVisit, []);
   const ix = useMemo(() => indexModel(scan.model), [scan]);
   const codeIx = useMemo(() => indexModel(codeModel(scan.codeMap)), [scan]);
   const tabs = tabViews(scan);

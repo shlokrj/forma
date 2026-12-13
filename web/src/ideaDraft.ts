@@ -192,11 +192,13 @@ export function questionsToShow(form: IdeaForm, answers: readonly IdeaAnswer[]) 
 }
 
 const LAST_IDEA_KEY = "forma.lastIdea";
+const LAST_PLACE_KEY = "forma.lastPlace";
 
 /** The idea last open in this tab, so a project's bar can lead back to it. */
 export function rememberLastIdea(id: string) {
   try {
     sessionStorage.setItem(LAST_IDEA_KEY, id);
+    sessionStorage.setItem(LAST_PLACE_KEY, "idea");
   } catch {
     // Without storage there is no way back, only the home page.
   }
@@ -206,6 +208,26 @@ export function lastIdea(): IdeaDraft | null {
   try {
     const id = sessionStorage.getItem(LAST_IDEA_KEY);
     return (id && loadDrafts().find((d) => d.id === id)) || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Where this tab was last: an idea or the project, so the home page leads back to that one. */
+export type Place = "idea" | "project";
+
+export function rememberProjectVisit() {
+  try {
+    sessionStorage.setItem(LAST_PLACE_KEY, "project");
+  } catch {
+    // As above: only the home page.
+  }
+}
+
+export function lastPlace(): Place | null {
+  try {
+    const at = sessionStorage.getItem(LAST_PLACE_KEY);
+    return at === "idea" || at === "project" ? at : null;
   } catch {
     return null;
   }
