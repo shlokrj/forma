@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTheme } from "../look";
 import { renderMermaid } from "../mermaid";
 import { mermaidErrorSummary } from "../mermaidSource";
+import { Dialog } from "./Dialog";
 
 type State =
   { status: "drawing" } | { status: "ready"; svg: string } | { status: "error"; message: string };
@@ -10,7 +11,7 @@ export function MermaidBlock({ code }: { code: string }) {
   const [state, setState] = useState<State>({ status: "drawing" });
   const [showSource, setShowSource] = useState(false);
   const theme = useTheme();
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const [full, setFull] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -62,29 +63,17 @@ export function MermaidBlock({ code }: { code: string }) {
           {showSource ? "Hide source" : "Show source"}
         </button>
         {state.status === "ready" && (
-          <button type="button" onClick={() => dialogRef.current?.showModal()}>
+          <button type="button" onClick={() => setFull(true)}>
             Open full size
           </button>
         )}
       </figcaption>
       {showSource && source}
       {state.status === "ready" && (
-        <dialog
-          ref={dialogRef}
-          className="mermaid-dialog"
-          aria-label="Diagram, full size"
-          onClick={(e) => {
-            // Clicking the backdrop closes the dialog.
-            if (e.target === e.currentTarget) e.currentTarget.close();
-          }}
-        >
+        // The same dialog as everywhere else: a title, and × to close it.
+        <Dialog open={full} onClose={() => setFull(false)} title="Diagram" className="mermaid-full">
           <div className="mermaid-dialog-body" dangerouslySetInnerHTML={{ __html: state.svg }} />
-          <form method="dialog">
-            <button type="submit" className="btn">
-              Close
-            </button>
-          </form>
-        </dialog>
+        </Dialog>
       )}
     </figure>
   );

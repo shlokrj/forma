@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-13
 
+- Every dialog closes the same way: its × (and Esc, or a click beside it). The sign-in box loses "Done" and "Cancel", and its buttons sit on the left like the others'. A diagram at full size opens in the same dialog as everything else, titled "Diagram", in place of its own with a "Close" button at the bottom.
 - The README is for visitors to the site: what Forma does from an idea and from a repo, Amro, and private repos, with a link to open it. Running it, models and hosting moved to `agents-kit/running.md`.
 - A GitHub sign-in no longer quietly ends (decision 038). It was kept only in the server's memory, so a restart (a free host sleeps after 15 minutes) or 45 minutes away lost it while the page still showed the name: the list said "GitHub didn't list your repositories" and a private repo failed to open. Now it is also kept in a sealed, HttpOnly cookie for 30 days and put back on the next request. If a sign-in really has ended, the box says so and the button goes back to "Private repo". A repo that can't be opened says why for you: signed out, signed in but not given to Forma, a token without access, or a sign-in GitHub stopped accepting.
 - Versions' "Back to the latest" arrow sits in the middle of its circle, and the circle on the same line as the text and the faces under it: the rule that spaces a lock beside a name was also moving the arrow, and the circle was lined up by what was inside it. Faces and marks now sit on the text's middle the same way.

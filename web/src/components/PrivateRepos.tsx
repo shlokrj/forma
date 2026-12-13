@@ -98,9 +98,6 @@ export function PrivateRepos({ open, onClose }: { open: boolean; onClose: () => 
                 : `Forma can read ${count} of your repositories${privates ? `, ${privates} of them private` : ""}. They’re listed under the link field, the ones you changed last first. Only you see what you open.`}
           </p>
           <div className="private-actions">
-            <button type="button" className={cx("btn", count !== 0 && "btn-ink")} onClick={onClose}>
-              Done
-            </button>
             {github.manage && (
               <a
                 className={cx("btn", count === 0 && "btn-ink")}
@@ -199,9 +196,6 @@ export function PrivateRepos({ open, onClose }: { open: boolean; onClose: () => 
             <div className="private-foot">
               <button type="button" className="link-btn" onClick={() => setWithToken((t) => !t)}>
                 {typing ? "Continue with GitHub instead" : "Use a personal access token instead"}
-              </button>
-              <button type="button" className="btn" onClick={onClose}>
-                Cancel
               </button>
             </div>
           )}
