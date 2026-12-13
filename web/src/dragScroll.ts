@@ -1,25 +1,19 @@
-import { useEffect, useState, type RefObject } from "react";
-
-/** Which ends of a row have more past them, for its fades. */
-export interface Ends {
-  start: boolean;
-  end: boolean;
-}
+import { useEffect, type RefObject } from "react";
 
 /**
- * A row that runs past its box: drag it with the mouse, turn the wheel over it, and know which
- * ends have more, so the fade shows only there. A drag doesn't count as a click on what it began on.
+ * A row that runs past its box: drag it with the mouse, turn the wheel over it, and mark which
+ * ends have more (`has-before`, `has-after`), so the fade shows only there. A drag doesn't count
+ * as a click on what it began on. The classes are set on the row itself, not through React, so a
+ * render during a drag can't take them away.
  */
-export function useDragScroll(ref: RefObject<HTMLElement | null>): Ends {
-  const [ends, setEnds] = useState<Ends>({ start: false, end: false });
+export function useDragScroll(ref: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     const measure = () => {
       const max = el.scrollWidth - el.clientWidth;
-      const start = el.scrollLeft > 1;
-      const end = el.scrollLeft < max - 1;
-      setEnds((e) => (e.start === start && e.end === end ? e : { start, end }));
+      el.classList.toggle("has-before", el.scrollLeft > 1);
+      el.classList.toggle("has-after", el.scrollLeft < max - 1);
     };
     let from: { x: number; left: number; id: number } | null = null;
     let dragged = false;
@@ -34,12 +28,17 @@ export function useDragScroll(ref: RefObject<HTMLElement | null>): Ends {
       if (!dragged && Math.abs(dx) < 4) return;
       if (!dragged) {
         dragged = true;
-        el.setPointerCapture(from.id);
+        try {
+          el.setPointerCapture(from.id);
+        } catch {
+          // A pointer the browser no longer knows: the drag goes on without holding it.
+        }
         el.classList.add("is-dragging");
       }
       el.scrollLeft = from.left - dx;
     };
-    const up = () => {
+    const up = (e: PointerEvent) => {
+      if (from && el.hasPointerCapture(e.pointerId)) el.releasePointerCapture(e.pointerId);
       from = null;
       el.classList.remove("is-dragging");
     };
@@ -49,10 +48,12 @@ export function useDragScroll(ref: RefObject<HTMLElement | null>): Ends {
       e.preventDefault();
       e.stopPropagation();
     };
+    // A wheel turned over the row moves it sideways; a trackpad's own sideways swipe is left be.
     const wheel = (e: WheelEvent) => {
       if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || el.scrollWidth <= el.clientWidth) return;
       e.preventDefault();
-      el.scrollLeft += e.deltaY;
+      const step = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? el.clientWidth : 1;
+      el.scrollLeft += e.deltaY * step;
     };
     measure();
     const seen = new ResizeObserver(measure);
@@ -79,5 +80,4 @@ export function useDragScroll(ref: RefObject<HTMLElement | null>): Ends {
       el.removeEventListener("wheel", wheel);
     };
   }, [ref]);
-  return ends;
 }

@@ -91,7 +91,7 @@ export function AmroDock({
   const chips = useRef<HTMLUListElement>(null);
   /** How far back through the questions Up has gone; 0 is what is being written. */
   const back = useRef(0);
-  const more = useDragScroll(chips);
+  useDragScroll(chips);
 
   // "a" calls Amro from anywhere; Esc sends it back.
   useEffect(() => {
@@ -204,7 +204,7 @@ export function AmroDock({
           {note && <p className="amro-note">{note}</p>}
           <ul
             ref={chips}
-            className={cx("amro-chips", more.start && "has-before", more.end && "has-after")}
+            className="amro-chips"
             aria-label="Try asking"
           >
             {suggestions.slice(0, 5).map((q) => (

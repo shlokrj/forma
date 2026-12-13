@@ -1,3 +1,15 @@
+/* Lengths the browser can ease between, for fades that come and go smoothly. */
+@property --fade-l {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-r {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* forma: drafting table. Graph paper, index cards with kind tabs, a highlighter for connections. */
 
 :root {
@@ -8680,11 +8692,12 @@ body.is-resizing {
   );
   cursor: grab;
   overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
-  scroll-padding-inline: 24px;
+  transition:
+    --fade-l 200ms var(--ease),
+    --fade-r 200ms var(--ease);
 }
 .amro-chips > li {
-  scroll-snap-align: start;
+  flex: none;
 }
 .amro-chips.has-before {
   --fade-l: 32px;
@@ -8694,7 +8707,6 @@ body.is-resizing {
 }
 .amro-chips.is-dragging {
   cursor: grabbing;
-  scroll-snap-type: none;
   user-select: none;
 }
 .amro-chips.is-dragging .idea-chip {
@@ -8823,3 +8835,4 @@ body.is-resizing {
     display: none;
   }
 }
+

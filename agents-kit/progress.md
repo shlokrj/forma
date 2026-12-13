@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-12
 
+- Amro's suggestion row drags without glitching. Each scroll re-rendered the row and wiped its "dragging" state mid-drag; the row now marks itself, so React can't undo it. The snapping that fought the drag and the wheel is gone, the fades at either end ease in and out, and a mouse wheel that scrolls by lines moves it a sensible amount.
 - The hosted site no longer offers "Choose a folder". If the page couldn't reach the server to ask whether it is hosted, as while Render wakes the server up, it took it for a Forma on your own computer and kept that answer for the whole visit. Now it asks again next time and, meanwhile, offers folders only on localhost.
 - Every tour starts the same way: "Walk me through it" on features, the architecture and the timeline, and "Take the tour" on the overview, all lead with the same play mark. A check's group name cut short in the side list shows in full on hover.
 - Amro's faces change in one move: the eyes, mouth and cheeks are now layers that only fade and scale, all on one timing, so happy, thinking, surprised, sleepy and shy no longer pop part by part, and puzzled tilts its head instead of snapping. Its suggestions are a row you can drag or scroll sideways, with a fade only on the side that has more, and up to five of them. Up and Down in its field bring back what you asked before. A project's conversation now survives a reload of the tab.
