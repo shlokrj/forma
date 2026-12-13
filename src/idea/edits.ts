@@ -2,7 +2,7 @@
  * What the user changed in an idea's form by hand. Kept apart from the form and laid over it, so
  * their corrections are still there after the idea is shaped again.
  */
-import type { IdeaFeature, IdeaForm, IdeaPart, IdeaSuggestion } from "./types.js";
+import type { IdeaFeature, IdeaForm, IdeaPart, IdeaRule, IdeaSuggestion } from "./types.js";
 
 /**
  * Changed items by key: the name Forma gave it, or "+…" for one the user added. Null is one they
@@ -12,12 +12,16 @@ export interface IdeaEdits {
   name?: string;
   features: Record<string, IdeaFeature | null>;
   parts: Record<string, IdeaPart | null>;
+  /** Rules for the docs taken up from Amro, by their name in lower case. */
+  rules?: Record<string, IdeaRule>;
 }
 
 export const NO_EDITS: IdeaEdits = { features: {}, parts: {} };
 
 export const hasEdits = (e: IdeaEdits) =>
-  e.name !== undefined || Object.keys(e.features).length + Object.keys(e.parts).length > 0;
+  e.name !== undefined ||
+  Object.keys(e.features).length + Object.keys(e.parts).length + Object.keys(e.rules ?? {}).length >
+    0;
 
 const isAdded = (key: string) => key.startsWith("+");
 
@@ -59,8 +63,10 @@ export function applyEdits(form: IdeaForm, edits: IdeaEdits): IdeaForm {
   if (!hasEdits(edits)) return form;
   const parts = keyed(form.parts, edits.parts);
   const names = new Map(parts.map((p) => [p.key, p.item.name]));
+  const rules = Object.values(edits.rules ?? {});
   return {
     ...form,
+    ...(rules.length ? { rules } : {}),
     name: edits.name !== undefined ? edits.name || null : form.name,
     features: keyed(form.features, edits.features).map((f) => f.item),
     parts: parts.map(({ key, item }) => ({
@@ -87,7 +93,9 @@ const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** Whether the idea, as it is now, already follows a suggestion. */
 export const follows = (form: IdeaForm, s: IdeaSuggestion) =>
-  form.features.some((f) => sameName(f.name, s.name)) === (s.do === "add");
+  s.do === "rule"
+    ? (form.rules ?? []).some((r) => sameName(r.name, s.name))
+    : form.features.some((f) => sameName(f.name, s.name)) === (s.do === "add");
 
 /** The edits after taking up a suggestion, or taking it back. `form` is without any edits. */
 export function followed(
@@ -96,6 +104,11 @@ export function followed(
   s: IdeaSuggestion,
   on: boolean,
 ): IdeaEdits {
+  if (s.do === "rule") {
+    const { [s.name.toLowerCase()]: _was, ...rest } = edits.rules ?? {};
+    const rule = { name: s.name, text: s.what, file: s.file ?? "AGENTS.md" };
+    return { ...edits, rules: on ? { ...rest, [s.name.toLowerCase()]: rule } : rest };
+  }
   const there = (s.do === "add") === on;
   const key = keyed(form.features, edits.features).find((f) => sameName(f.item.name, s.name))?.key;
   if (there === (key !== undefined)) return edits;

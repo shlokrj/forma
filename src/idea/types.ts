@@ -30,12 +30,23 @@ export interface IdeaQuestion {
 
 /** A change worth making to the idea: a feature to add, or one of its own to leave out. */
 export interface IdeaSuggestion {
-  do: "add" | "drop";
+  /** Add a feature, leave one out, or have one of the docs say something (a rule). */
+  do: "add" | "drop" | "rule";
   /** The feature's name; for one to leave out, as the idea has it. */
   name: string;
   what: string;
   /** What it is good for, in this project. */
   why: string;
+  /** For a rule: the doc it goes in, as the prompt names it ("AGENTS.md"). */
+  file?: string;
+}
+
+/** Something one of the docs should say, which the user took up from Amro. */
+export interface IdeaRule {
+  name: string;
+  /** The rule, as the doc should say it. */
+  text: string;
+  file: string;
 }
 
 /** Something asked about the idea, and what came back. */
@@ -71,6 +82,8 @@ export interface IdeaForm {
   files: IdeaFile[];
   /** Worth adding, though the idea doesn't ask for it. Not in a form from before there were any. */
   suggestions?: IdeaSuggestion[];
+  /** What the docs should say, taken up from Amro (only ever from the user's edits). */
+  rules?: IdeaRule[];
   /** The model that shaped it, or null for Forma's own rules. */
   by: { provider: string; model: string } | null;
   /** Why a connected model did not shape it. */

@@ -75,6 +75,13 @@ export function buildPrompt({ idea, form, picked, answers = [] }: BriefInput): s
       open.map((q) => `- ${q.ask}`).join("\n"),
     );
 
+  if (form.rules?.length)
+    section(
+      "Write these down too",
+      "Put each in the file named, in your own words, where it fits:",
+      form.rules.map((r) => `- In \`${r.file}\`: ${sentence(r.text)}`).join("\n"),
+    );
+
   section(one ? "The file to write" : "The files to write");
   for (const f of files) {
     out.push(`### \`${f.path}\``, f.why);

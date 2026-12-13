@@ -129,6 +129,16 @@ describe("buildPrompt", () => {
     expect(text).toContain("CLAUDE.md");
   });
 
+  it("asks for the rules taken up, each in its file", () => {
+    const rules = [{ name: "No co-authors", text: "commit as the user alone", file: "AGENTS.md" }];
+    const text = buildPrompt({ idea: CHORES, form: { ...form, rules }, picked: ["AGENTS.md"] });
+    expect(text).toContain("## Write these down too");
+    expect(text).toContain("- In `AGENTS.md`: commit as the user alone.");
+    expect(buildPrompt({ idea: CHORES, form, picked: ["AGENTS.md"] })).not.toContain(
+      "Write these down",
+    );
+  });
+
   it("moves a question from open to decided once answered", () => {
     const { ask } = form.questions[0]!;
     const open = buildPrompt({ idea: CHORES, form, picked: ["docs/spec.md"] });
@@ -361,6 +371,28 @@ describe("asking about an idea", () => {
       { do: "drop", name: "Swap turns", what: "Trade a chore.", why: "It needs two people." },
     ]);
     expect(() => checkTurn({ suggestions: [] }, QUERY)).toThrow();
+  });
+
+  it("puts a rule for the agent in one of the docs asked for, else in AGENTS.md", () => {
+    const q = { ...QUERY, files: [{ path: "docs/spec.md", why: "" }] };
+    const rule = (file: string) => ({
+      do: "rule",
+      file,
+      name: `No co-authors in ${file}`,
+      what: "Commit as the user alone.",
+      why: "They are the only author.",
+    });
+    const turn = checkTurn(
+      { answer: "Say it in AGENTS.md.", suggestions: [rule("./DOCS/SPEC.md"), rule("x.md")] },
+      q,
+    );
+    expect(turn.suggestions.map((s) => s.file)).toEqual(["docs/spec.md", "AGENTS.md"]);
+    expect(
+      checkTurn({ answer: "So.", suggestions: [{ do: "rule", name: "Empty" }] }, q).suggestions,
+    ).toEqual([]);
+    const text = askAbout({ ...q, rules: [{ file: "AGENTS.md", text: "Commit alone." }] });
+    expect(text).toContain("docs/spec.md");
+    expect(text).toContain("- In AGENTS.md: Commit alone.");
   });
 
   it("says why when no model can answer", async () => {

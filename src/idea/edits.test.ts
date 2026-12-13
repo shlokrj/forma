@@ -119,4 +119,22 @@ describe("taking up a suggestion", () => {
     expect(names(gone)).toEqual(["Lend a book"]);
     expect(names(take(s("Undo", "Back."), false, gone))).toEqual(["Lend a book", "Undo"]);
   });
+
+  it("writes a rule down in the file named, and takes it back", () => {
+    const s: IdeaSuggestion = {
+      do: "rule",
+      name: "No co-authors",
+      what: "Commit as the user alone.",
+      why: "",
+      file: "AGENTS.md",
+    };
+    expect(follows(form, s)).toBe(false);
+    const on = take(s, true);
+    expect(applyEdits(form, on).rules).toEqual([
+      { name: "No co-authors", text: "Commit as the user alone.", file: "AGENTS.md" },
+    ]);
+    expect(follows(applyEdits(form, on), s)).toBe(true);
+    expect(hasEdits(on)).toBe(true);
+    expect(hasEdits(take(s, false, on))).toBe(false);
+  });
 });

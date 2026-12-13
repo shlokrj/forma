@@ -1033,6 +1033,14 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
               question: textOf(t.question, MAX_QUESTION),
               answer: textOf(t.answer, 900),
             })),
+            files: recordsOf(body.files, 12).map((f) => ({
+              path: textOf(f.path, 80),
+              why: textOf(f.why, 240),
+            })),
+            rules: recordsOf(body.rules, 20).map((r) => ({
+              file: textOf(r.file, 80),
+              text: textOf(r.text, 300),
+            })),
           };
           return sendJson(res, 200, (await askIdea({ query, ...by })) satisfies IdeaTurn);
         } catch (err) {

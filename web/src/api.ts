@@ -176,6 +176,8 @@ export const askIdea = (
     parts: IdeaForm["parts"];
     question: string;
     earlier: Pick<IdeaTurn, "question" | "answer">[];
+    files?: { path: string; why: string }[];
+    rules?: { file: string; text: string }[];
   },
   signal: AbortSignal,
 ) =>
