@@ -4,7 +4,6 @@ import type {
   AgentStatus,
   AskResult,
   DocPayload,
-  EarlierPayload,
   FilePayload,
   IdeaAnswer,
   IdeaForm,
@@ -22,7 +21,6 @@ export type {
   AgentStatus,
   AskResult,
   DocPayload,
-  EarlierPayload,
   FilePayload,
   GithubStatus,
   IdeaAnswer,
@@ -98,7 +96,6 @@ export const fetchFile = (path: string) =>
   request<FilePayload>(`/api/file?path=${encodeURIComponent(path)}`);
 export const fetchAnswer = (q: string) => request<AskResult>(`/api/ask?q=${encodeURIComponent(q)}`);
 export const fetchQuestions = () => request<QuestionsPayload>("/api/questions");
-export const fetchEarlierDocs = () => request<EarlierPayload>("/api/earlier-docs");
 /** Whether this Forma is a hosted site, which opens GitHub links only. Asked once. */
 let info: Promise<InfoPayload> | null = null;
 export const fetchInfo = () =>

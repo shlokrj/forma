@@ -427,18 +427,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
       </Presence>
       <div className="workspace">
         {route.view === "overview" ? (
-          <OverviewView
-            scan={scan}
-            ix={ix}
-            codeIx={codeIx}
-            navigate={navigate}
-            onOpened={(next) => {
-              clearDocCache();
-              forgetAmro();
-              setQuery("");
-              onScan(next);
-            }}
-          />
+          <OverviewView scan={scan} ix={ix} codeIx={codeIx} navigate={navigate} />
         ) : route.view === "features" ? (
           <FeaturesView {...viewProps} ix={ix} />
         ) : route.view === "architecture" ? (

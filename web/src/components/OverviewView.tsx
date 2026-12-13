@@ -1,13 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Credit } from "./Credit";
-import {
-  fetchEarlierDocs,
-  fetchQuestions,
-  openProject,
-  type DocKind,
-  type EarlierPayload,
-  type ScanPayload,
-} from "../api";
+import { fetchQuestions, type DocKind, type ScanPayload } from "../api";
 import { architectureGraph } from "../archGraph";
 import { isAlert } from "../checks";
 import {
@@ -36,8 +29,6 @@ interface Props {
   /** The project read from its code alone (decision 028). */
   codeIx: ModelIndex;
   navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
-  /** A project was opened from here (the repo at an earlier commit). */
-  onOpened: (scan: ScanPayload) => void;
 }
 
 const plural = (n: number, one: string, many = `${one}s`) =>
@@ -55,7 +46,7 @@ const listing = (parts: string[]) =>
   parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 
 /** The project's first page: what the docs describe, drawn small, and the ways to read it. */
-export function OverviewView({ scan, ix, codeIx, navigate, onOpened }: Props) {
+export function OverviewView({ scan, ix, codeIx, navigate }: Props) {
   const { name, detail } = sourceName(scan);
   const facts = useMemo(() => projectFacts(scan, ix), [scan, ix]);
   const ways = useMemo(() => waysToRead(scan, facts), [scan, facts]);
@@ -170,7 +161,6 @@ export function OverviewView({ scan, ix, codeIx, navigate, onOpened }: Props) {
               )}
             </>
           )}
-          <EarlierDocsNote scan={scan} onOpened={onOpened} />
         </div>
         <MiniMap
           ix={drawn === "code" ? codeIx : ix}
@@ -850,64 +840,5 @@ function DocKinds({ scan, onDocs }: { scan: ScanPayload; onDocs: () => void }) {
       </ul>
       {rest > 0 && <p className="home-kinds-more">and {plural(rest, "other doc")}</p>}
     </div>
-  );
-}
-
-const day = (iso: string) =>
-  new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
-
-/**
- * A GitHub repo whose docs were mostly removed at some point: say so, and offer to read it as it
- * was before. Shown only when that commit had clearly more docs than the repo has now.
- */
-function EarlierDocsNote({
-  scan,
-  onOpened,
-}: {
-  scan: ScanPayload;
-  onOpened: (scan: ScanPayload) => void;
-}) {
-  const [earlier, setEarlier] = useState<EarlierPayload["earlier"]>(null);
-  const [opening, setOpening] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const github = scan.source.type === "github" && !scan.source.pinned;
-
-  useEffect(() => {
-    setEarlier(null);
-    if (!github) return;
-    let live = true;
-    fetchEarlierDocs().then(
-      (r) => live && setEarlier(r.earlier),
-      () => {},
-    );
-    return () => {
-      live = false;
-    };
-  }, [github, scan.scannedAt]);
-
-  // A repo with no docs now is worth reading as it was with even a few.
-  if (!earlier || earlier.docs < (scan.docs.length ? scan.docs.length + 5 : 1)) return null;
-  const open = async () => {
-    setOpening(true);
-    setError(null);
-    try {
-      onOpened(await openProject(earlier.link));
-    } catch (err) {
-      setError((err as Error).message);
-      setOpening(false);
-    }
-  };
-  return (
-    <aside className="home-earlier" aria-label="Docs in the history">
-      <p>
-        On {day(earlier.date)} this repo had {plural(earlier.docs, "doc")}. Most were removed in{" "}
-        <code>{earlier.removedIn.slice(0, 7)}</code>
-        {earlier.removedMessage ? ` (“${earlier.removedMessage}”)` : ""}.
-      </p>
-      <button type="button" className="link-btn" disabled={opening} onClick={() => void open()}>
-        {opening ? "Reading…" : `Read the docs from ${day(earlier.date)}`}
-      </button>
-      {error && <p role="alert">{error}</p>}
-    </aside>
   );
 }

@@ -24,7 +24,7 @@ const TOPICS: { when: RegExp; text: string }[] = [
   },
   {
     when: /\b(no docs|without docs|docs? (were|was) deleted|empty)\b/i,
-    text: "If a repo has no docs, Forma says so and can write you a prompt that has your coding agent write them. If they were deleted, it finds the last commit that had them.",
+    text: "If a repo has no docs, Forma says so and can write you a prompt that has your coding agent write them.",
   },
   {
     when: /\b(private|local|folder|my computer|offline)\b/i,

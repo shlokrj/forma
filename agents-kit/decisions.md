@@ -181,7 +181,7 @@ Template:
 ## 018: reading a repo at a commit, and offering docs its history had
 
 - date: 2026-12-11
-- status: accepted
+- status: accepted; the offer of docs from history was dropped on 2026-12-13
 - context: Some people delete their Markdown once a project is built, to keep notes for agents and plans out of the repo. Pasting a commit link from before that read the repo's latest version instead, since `/commit/<sha>` was not understood, and a repo whose docs were removed gave Forma little to show.
 - decision: A GitHub link that names a commit reads the repo at that commit, labelled "commit 9da2d20" and never polled, since it cannot change. For a repo on a branch, Forma looks through its recent history (the last 1,000 commits, without file contents) for the newest commit that removed three or more Markdown files at once, and offers to read the commit before it: on the no-docs screen, and on the home page when that commit had at least five docs more than now. Nothing about commits needs to be learned: a commit link just works, and the offer appears by itself.
 - consequences: Opening such a repo makes one more clone, of history only, after the page asks; on a slow network that is seconds. The old docs are compared with the code of the same commit, which is what they described. Local folders are not looked at; a commit of a local folder can't be opened from a link. A repo that removed its docs bit by bit, a file or two at a time, is not noticed.

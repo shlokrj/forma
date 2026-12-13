@@ -8,6 +8,10 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Log
 
+### 2026-12-13
+
+- The search for docs a repo used to have is gone. It looked for a commit that deleted many docs at once, which rarely happens outside the repo it was made for. A commit link still opens a repo as it was.
+
 ### 2026-12-12
 
 - Private repos (decision 033). "Private repo" beside the GitHub link opens a sign-in box like GitDiagram's: "Continue with GitHub" through a GitHub App (read-only, for just the repos you pick), or a personal access token instead, with how your data is used spelled out. A hosted Forma now gives every visitor their own workspace (open project, readings, watcher, sign-in), held by a random HttpOnly cookie, so nobody sees what anyone else opened, public or private. Before, everyone shared one open project. The token stays in the server's memory and reaches git only through its environment. A private project shows a lock beside its name, and signing out (in Settings or the box) closes it. The app's sign-in checks a one-time state, refreshes and revokes its tokens, and sends people on to pick repos if they have picked none. The README says how to make the app and which `FORMA_GITHUB_*` variables to set. Tested against a stand-in GitHub: two visitors kept apart, the token never sent back, a bad token refused, sign-out closing the project, a forged sign-in answer refused, and a cross-site sign-in blocked.

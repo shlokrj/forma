@@ -26,7 +26,6 @@ import { remodel, scan, type ScanOptions, type ScanResult, type ScannedDoc } fro
 import { createReader, type Reader } from "../reader/reader.js";
 import type { DocReading, ReadingStatus } from "../reader/types.js";
 import { isCommitRef, parseGithubUrl } from "../ingest/github.js";
-import { earlierDocs, type EarlierDocs } from "../ingest/history.js";
 import {
   exchangeCode,
   GITHUB,
@@ -70,11 +69,6 @@ export interface InfoPayload {
 }
 
 export type { GithubStatus };
-
-/** GET /api/earlier-docs: for a repo with no docs now, the last commit that had them. */
-export interface EarlierPayload {
-  earlier: EarlierDocs | null;
-}
 
 /** Sent on GET /api/events (server-sent events) after every new scan. */
 export interface ScanEvent {
@@ -406,8 +400,6 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
           ? "polling"
           : "watching";
     let payload: ScanPayload | null = null;
-    /** Docs the project's history had, looked for once per source. */
-    let earlier: { key: string; found: Promise<EarlierDocs | null> } | null = null;
     /** Indexes for questions, built on the first question after each scan. */
     let queries: QueryContext | null = null;
     const queryContext = () => (queries ??= contextOf(current!));
@@ -653,7 +645,6 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       current = null;
       payload = null;
       queries = null;
-      earlier = null;
       codeWords = null;
       send("closed", {});
       if (was) await removeClone(was);
@@ -683,21 +674,6 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       },
       /** The parts as the page names them: a model's words when it gave some (decision 029). */
       words: () => (codeWords && codeWords.input === input ? codeWords.words : null),
-      earlierDocs: async () => {
-        const source = current!.source;
-        const key = JSON.stringify(source);
-        if (earlier?.key !== key) {
-          const token = await liveToken(auth, app, ends);
-          earlier = {
-            key,
-            found: earlierDocs(source, {
-              remoteUrl: scanOptions.remoteUrl,
-              ...(token ? { token } : {}),
-            }).catch(() => null),
-          };
-        }
-        return earlier.found;
-      },
       async close() {
         stopWatching();
         reading?.abort.abort();
@@ -1110,10 +1086,6 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         }
         res.end();
         return;
-      }
-      if (pathname === "/api/earlier-docs" && req.method === "GET") {
-        // Did the repo's docs get removed at some point? Looked up once per source.
-        return sendJson(res, 200, { earlier: await ws.earlierDocs() } satisfies EarlierPayload);
       }
       if (pathname === "/api/questions" && req.method === "GET") {
         return sendJson(res, 200, {

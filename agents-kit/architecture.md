@@ -66,7 +66,6 @@ flowchart LR
 ### 1. Ingestion
 
 - Inputs: a public or private GitHub repo URL, or a local folder path. A GitHub link can name a branch or tag (`/tree/<ref>`, `#ref`) or a commit (`/commit/<sha>`, `/tree/<sha>`); a commit is fetched on its own (`git fetch <sha>`, or a clone without file contents for a short id), read as it was then and never polled.
-- Docs a repo used to have (`src/ingest/history.ts`, decision 018): for a GitHub source, `/api/earlier-docs` clones the last 1,000 commits without file contents, finds the newest commit that deleted three or more Markdown files at once, and returns the commit before it with its doc count and a link. The page asks only when it needs to: the no-docs screen offers it, and the home page mentions it when that commit had at least five docs more than now.
 - Collects all `*.md` / `*.mdx` files, plus known agent files (`AGENTS.md`, `CLAUDE.md`, `.cursor/rules/*`, `.github/copilot-instructions.md`).
 - Respects `.gitignore` and skips `node_modules`, vendored folders, test fixtures (decision 017), and similar.
 - Keeps file paths and git metadata (last modified, author, commit) for provenance and freshness.
