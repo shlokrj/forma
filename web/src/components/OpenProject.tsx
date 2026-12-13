@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { fetchInfo, openProject, pickFolder, type ScanPayload } from "../api";
+import { storedChanged, useStored } from "../stored";
 import { Busy } from "./Busy";
 import { Dialog } from "./Dialog";
 import { StartBox, StartList } from "./StartBox";
@@ -17,13 +18,24 @@ export function recentProjects(): string[] {
 }
 
 export function rememberProject(input: string) {
-  const list = [input, ...recentProjects().filter((x) => x !== input)].slice(0, MAX_RECENT);
+  keepProjects([input, ...recentProjects().filter((x) => x !== input)].slice(0, MAX_RECENT));
+}
+
+export function forgetProject(input: string) {
+  keepProjects(recentProjects().filter((x) => x !== input));
+  storedChanged();
+}
+
+function keepProjects(list: string[]) {
   try {
     localStorage.setItem(RECENT_KEY, JSON.stringify(list));
   } catch {
     // Private windows may refuse storage; recent projects are a convenience.
   }
 }
+
+/** Only a link to a repo, with nothing said about it. */
+export const isRepo = (text: string) => isGithub(text.trim()) && !/\s/.test(text.trim());
 
 export const isGithub = (s: string) => /^(https?:\/\/)?(www\.)?github\.com\/|^github:/.test(s);
 
@@ -58,7 +70,6 @@ export const SAMPLE = "github.com/shlokrj/forma";
 
 interface FormProps {
   onOpened: (scan: ScanPayload, input: string) => void;
-  autoFocus?: boolean;
 }
 
 interface OpenFormProps extends FormProps {
@@ -66,6 +77,10 @@ interface OpenFormProps extends FormProps {
   fill?: string | null;
   /** A project to open at once, as if it had been typed in. */
   start?: string | null;
+  /** The field's, for what puts the cursor in it. */
+  id?: string;
+  /** The name of the project on the page now. */
+  current?: string;
   /** List exactly this many lines, so the box they are in is always the same height. */
   rows?: number;
   /** Where all of them are, when there are more than that. */
@@ -73,7 +88,8 @@ interface OpenFormProps extends FormProps {
 }
 
 /** A GitHub link or a folder path, the recent ones, and what happens while it is read. */
-export function OpenForm({ onOpened, autoFocus, start, fill, rows, onAll }: OpenFormProps) {
+export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: OpenFormProps) {
+  const own = useId();
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -89,15 +105,14 @@ export function OpenForm({ onOpened, autoFocus, start, fill, rows, onAll }: Open
       live = false;
     };
   }, []);
-  const [allRecent] = useState(recentProjects);
+  const allRecent = useStored(recentProjects);
   const mine = hosted ? allRecent.filter(isGithub) : allRecent;
   const recent = mine.slice(0, rows ?? MAX_RECENT);
   const sample =
     recent.length < (rows ?? 1) && !recent.some((r) => shortName(r) === shortName(SAMPLE));
 
-  useEffect(() => {
-    if (autoFocus) field.current?.focus();
-  }, [autoFocus]);
+  // Closing the box stops what it was reading, as Stop does.
+  useEffect(() => () => request.current?.abort(), []);
 
   const browse = async () => {
     setPicking(true);
@@ -141,7 +156,7 @@ export function OpenForm({ onOpened, autoFocus, start, fill, rows, onAll }: Open
 
   return (
     <StartBox
-      id="open-input"
+      id={id ?? own}
       label={hosted ? "GitHub link" : "GitHub link or folder path"}
       value={value}
       onChange={setValue}
@@ -190,8 +205,10 @@ export function OpenForm({ onOpened, autoFocus, start, fill, rows, onAll }: Open
           ...recent.map((r) => ({
             key: r,
             name: shortName(r),
-            note: isGithub(r) ? "GitHub" : r,
+            note: shortName(r) === current ? "Open now" : isGithub(r) ? "GitHub" : r,
+            here: shortName(r) === current,
             go: () => void submit(r),
+            ...(!rows && { drop: { word: "Remove", go: () => forgetProject(r) } }),
           })),
           ...(sample
             ? [
@@ -213,11 +230,11 @@ export function OpenForm({ onOpened, autoFocus, start, fill, rows, onAll }: Open
 export function OpenDialog({
   open,
   onClose,
-  onOpened,
-}: FormProps & { open: boolean; onClose: () => void }) {
+  ...form
+}: Pick<OpenFormProps, "onOpened" | "fill" | "current"> & { open: boolean; onClose: () => void }) {
   return (
     <Dialog open={open} onClose={onClose} title="Open a project">
-      <OpenForm onOpened={onOpened} autoFocus />
+      <OpenForm {...form} />
     </Dialog>
   );
 }

@@ -55,13 +55,12 @@ export const HOME_HASH = "#/";
 export const IDEA_TABS = ["overview", "questions", "files", "ask", "prompt"] as const;
 export type IdeaTab = (typeof IDEA_TABS)[number];
 
-/** A new idea. `ideaHash(id)` is one begun before. */
-export const IDEA_HASH = "#/idea";
+/** Where an idea is. Without its id it names none, and is home, where one is written. */
+const IDEA_HASH = "#/idea";
 export const ideaHash = (id: string, tab: IdeaTab = "overview") =>
   `${IDEA_HASH}?id=${encodeURIComponent(id)}${tab === "overview" ? "" : `&show=${tab}`}`;
 
-export type Place =
-  { at: "home" } | { at: "idea"; id: string | null; tab: IdeaTab } | { at: "project" };
+export type Place = { at: "home" } | { at: "idea"; id: string; tab: IdeaTab } | { at: "project" };
 
 /** Which of the three places a hash is in; null when it names none, as on a first visit. */
 export function placeOf(hash: string): Place | null {
@@ -70,9 +69,11 @@ export function placeOf(hash: string): Place | null {
   const idea = hash.match(/^#\/idea(?:\?(.*))?$/);
   if (idea) {
     const params = new URLSearchParams(idea[1] ?? "");
+    const id = params.get("id");
+    if (!id) return { at: "home" };
     const show = params.get("show");
     const tab = IDEA_TABS.find((t) => t === show) ?? "overview";
-    return { at: "idea", id: params.get("id"), tab };
+    return { at: "idea", id, tab };
   }
   return { at: "project" };
 }

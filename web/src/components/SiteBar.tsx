@@ -38,11 +38,14 @@ export function Chevron() {
 /** The bar on pages that are not about an open project. `crumb` says where this one is. */
 export function SiteBar({
   crumb,
+  crumbTitle,
   onCrumb,
   tabs,
   children,
 }: {
   crumb?: string;
+  /** What pressing it is for. */
+  crumbTitle?: string;
   /** Opens the list this one is in, as a project's name does in its bar. */
   onCrumb?: () => void;
   tabs?: ReactNode;
@@ -60,7 +63,7 @@ export function SiteBar({
             <button
               type="button"
               className="topbar-source site-source"
-              title={`${crumb}. See all your ideas`}
+              title={crumbTitle && `${crumb}. ${crumbTitle}`}
               onClick={onCrumb}
             >
               <span className="topbar-name">

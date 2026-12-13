@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { addedKey, keyed, withEdit, type IdeaEdits } from "../../../src/idea/edits";
 import type { IdeaForm } from "../api";
-import { useLinger } from "./Presence";
+import { Dialog } from "./Dialog";
 
 /** What is being changed: the idea's name, or one feature or part, by key. No key adds one. */
 export type Editing = { kind: "name" } | { kind: "feature" | "part"; key: string | null };
@@ -32,29 +32,25 @@ export function EditIdea({
   onEdits: (edits: IdeaEdits) => void;
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  const open = editing !== null;
-  useEffect(() => {
-    const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) d.showModal();
-    if (!open && d.open) d.close();
-  }, [open]);
   // Its words stay while it fades away.
   const last = useRef(editing);
   if (editing) last.current = editing;
-  const shown = useLinger(open) ? last.current : null;
+  const shown = last.current;
+  const words = shown && WORDS[shown.kind].title;
   const save = (next: IdeaEdits) => {
     onEdits(next);
     onClose();
   };
   return (
-    <dialog
-      ref={ref}
-      className="open-dialog edit-idea"
+    <Dialog
+      open={editing !== null}
       onClose={onClose}
-      onClick={(e) => e.target === ref.current && onClose()}
-      aria-labelledby="edit-idea-title"
+      className="edit-idea"
+      title={
+        shown?.kind === "name"
+          ? words!
+          : `${shown?.key === null ? "Add a" : "Change this"} ${words}`
+      }
     >
       {shown && (
         <Fields
@@ -63,10 +59,9 @@ export function EditIdea({
           form={form}
           edits={edits}
           onSave={save}
-          onClose={onClose}
         />
       )}
-    </dialog>
+    </Dialog>
   );
 }
 
@@ -75,13 +70,11 @@ function Fields({
   form,
   edits: now,
   onSave,
-  onClose,
 }: {
   editing: Editing;
   form: IdeaForm;
   edits: IdeaEdits;
   onSave: (edits: IdeaEdits) => void;
-  onClose: () => void;
 }) {
   const id = useId();
   // As they were on opening: what is saved must not change the words while the dialog fades.
@@ -130,31 +123,11 @@ function Fields({
   const rest = parts.filter((p) => p.key !== key);
   return (
     <form
-      className="open-dialog-body"
       onSubmit={(e) => {
         e.preventDefault();
         save();
       }}
     >
-      <header>
-        <h2 id="edit-idea-title">
-          {editing.kind === "name"
-            ? words.title
-            : key === null
-              ? `Add a ${words.title}`
-              : `Change this ${words.title}`}
-        </h2>
-        <button type="button" className="panel-close" onClick={onClose} aria-label="Close">
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path
-              d="M4 4l8 8M12 4l-8 8"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-            />
-          </svg>
-        </button>
-      </header>
       <label htmlFor={`${id}-name`}>{words.name}</label>
       <input
         id={`${id}-name`}

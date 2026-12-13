@@ -23,7 +23,11 @@ export function Dialog({
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      // Ready to type in what there is to type in; otherwise the browser picks the close button.
+      d.querySelector<HTMLElement>("textarea, input:not([type])")?.focus();
+    }
     if (!open && d.open) d.close();
   }, [open]);
   const filled = useLinger(open);

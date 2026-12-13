@@ -1,5 +1,6 @@
 import { applyEdits, NO_EDITS, type IdeaEdits } from "../../src/idea/edits";
 import type { IdeaAnswer, IdeaForm, IdeaTurn } from "./api";
+import { storedChanged } from "./stored";
 
 /** An idea as it is being worked on. Kept in this browser only, so a reload loses nothing. */
 export interface IdeaDraft {
@@ -98,7 +99,43 @@ export function saveDraft(draft: IdeaDraft) {
   store(draft.text.trim() ? [draft, ...others] : others);
 }
 
-export const removeDraft = (id: string) => store(loadDrafts().filter((d) => d.id !== id));
+export function removeDraft(id: string) {
+  store(loadDrafts().filter((d) => d.id !== id));
+  storedChanged();
+}
+
+/** Adds ideas from a copy saved earlier; one already here stays as it is. Says how many are new. */
+export function addDrafts(raw: unknown): number {
+  const here = loadDrafts();
+  const list = Array.isArray(raw) ? raw.map(readDraft).filter((d) => d !== null) : [];
+  const fresh = list
+    .filter((d) => !here.some((h) => h.id === d.id))
+    .slice(0, MAX_IDEAS - here.length);
+  if (fresh.length) {
+    store([...here, ...fresh]);
+    storedChanged();
+  }
+  return fresh.length;
+}
+
+const UNSENT_KEY = "forma.unsent";
+
+/** Words written for an idea and not given form yet, so closing the box doesn't lose them. */
+export function unsentIdea(): string {
+  try {
+    return sessionStorage.getItem(UNSENT_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+export function keepUnsent(text: string) {
+  try {
+    if (text.trim()) sessionStorage.setItem(UNSENT_KEY, text);
+    else sessionStorage.removeItem(UNSENT_KEY);
+  } catch {
+    // Without storage the words last as long as the box is open.
+  }
+}
 
 /** What to call an idea in a list: its name, or how it starts. */
 export function draftName(draft: IdeaDraft): string {
@@ -122,16 +159,6 @@ export const settled = (answers: readonly IdeaAnswer[]) => answers.filter((a) =>
 
 export const signature = (text: string, answers: readonly IdeaAnswer[]) =>
   JSON.stringify([text.trim(), settled(answers).map((a) => [a.ask, a.answer.trim()])]);
-
-/** The idea as it was when it was last given form, for leaving an edit. */
-export function shapedText(draft: IdeaDraft): string {
-  try {
-    const [text] = JSON.parse(draft.shapedFrom) as [unknown];
-    return typeof text === "string" ? text : draft.text;
-  } catch {
-    return draft.text;
-  }
-}
 
 /** The files the prompt asks for: what Forma suggests, with the user's own changes on top. */
 export const pickedFiles = (form: IdeaForm, choices: Record<string, boolean>) =>

@@ -169,11 +169,6 @@ code {
   margin: 12px 0 0;
   color: var(--alert, #c2410c);
 }
-.no-docs-other {
-  margin-top: 32px;
-  padding-top: 24px;
-  border-top: 1px solid var(--rule);
-}
 
 /* App frame */
 
@@ -5891,41 +5886,6 @@ body.is-resizing {
   text-overflow: ellipsis;
 }
 
-.idea-write {
-  display: flex;
-  flex-direction: column;
-  width: min(720px, 100%);
-  margin: 0 auto;
-  padding: clamp(32px, 10vh, 112px) 24px 24px;
-  animation: view-in 460ms var(--ease) backwards;
-}
-.idea-write h1 {
-  margin: 0;
-  font-size: clamp(34px, 4.6vw, 52px);
-  font-weight: 600;
-  line-height: 1.05;
-  letter-spacing: -0.04em;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-.idea-lede {
-  max-width: 38rem;
-  margin: 16px 0 0;
-  font-size: 18px;
-  line-height: 1.5;
-  color: var(--ink-2);
-  text-wrap: pretty;
-}
-.idea-reader {
-  min-height: 40px;
-  margin: 12px 16px 0;
-  font-size: 13px;
-  line-height: 20px;
-  color: var(--muted);
-}
-.idea-reader span {
-  animation: fade-in 240ms ease-out backwards;
-}
 .idea-chip {
   min-height: 32px;
   padding: 5px 14px;
@@ -6077,9 +6037,6 @@ body.is-resizing {
 }
 
 @media (max-width: 760px) {
-  .idea-write {
-    padding-inline: 20px;
-  }
   .site-back {
     display: none;
   }
@@ -6756,6 +6713,30 @@ body.is-resizing {
   cursor: pointer;
   transition: background-color 150ms var(--ease);
 }
+/* Dropping one from the list in a dialog: wide enough for "Delete it", so asking moves nothing. */
+.start-list li:has(.link-btn) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 8px;
+}
+.start-list li:has(.link-btn) .start-item {
+  flex: 1;
+  min-width: 0;
+}
+.start-list li .link-btn {
+  flex: none;
+  width: 60px;
+  font-size: 13px;
+  text-align: right;
+}
+.open-dialog .start-list ul {
+  max-height: min(328px, 45vh);
+  overflow: auto;
+}
+.start-item[aria-current] {
+  background: rgba(23, 23, 26, 0.05);
+}
 .start-item:hover {
   background: rgba(23, 23, 26, 0.05);
 }
@@ -6776,57 +6757,6 @@ body.is-resizing {
   font-size: 13px;
   color: var(--muted);
 }
-.start-try {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  padding: 0 8px;
-  font-size: 13px;
-  color: var(--muted);
-}
-.start-try .idea-chip {
-  color: var(--ink);
-}
-
-/* Every idea kept, in a dialog: the same lines, with a way to delete each */
-.ideas-list {
-  max-height: min(420px, 55vh);
-  margin: 0 -8px;
-  padding: 0;
-  overflow: auto;
-  list-style: none;
-}
-.ideas-list li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding-right: 8px;
-}
-.ideas-list .start-item {
-  flex: 1;
-  min-width: 0;
-  padding-block: 10px;
-}
-.ideas-list .start-item[aria-current] {
-  background: rgba(23, 23, 26, 0.05);
-}
-/* Wide enough for "Delete it", so asking again moves nothing. */
-.ideas-list .link-btn {
-  flex: none;
-  width: 60px;
-  font-size: 13px;
-  text-align: right;
-}
-.ideas-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-top: 20px;
-}
-
 /* On the home page the box around it is the surface, over a colored field. */
 .front-panel .start-card {
   flex: none;
@@ -6843,13 +6773,6 @@ body.is-resizing {
 }
 
 /* An idea, laid out as a project is: tabs in the bar, one thing to a tab, its prompt beside it. */
-.idea-write .start {
-  flex: none;
-  margin-top: 32px;
-}
-.idea-write .start-card {
-  min-height: 248px;
-}
 .idea-shaped {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 400px;
@@ -7513,9 +7436,6 @@ body.is-resizing {
   }
   .idea-prompt {
     height: calc(100vh - 240px);
-  }
-  .idea-write .start-card {
-    min-height: 232px;
   }
   .start-foot {
     padding-left: 18px;

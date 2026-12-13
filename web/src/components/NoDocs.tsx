@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { fetchEarlierDocs, openProject, type EarlierPayload, type ScanPayload } from "../api";
-import { IDEA_HASH } from "../route";
-import { OpenForm } from "./OpenProject";
+import { OpenDialog } from "./OpenProject";
 import { SiteBar, SiteFoot } from "./SiteBar";
+import { IdeaDialog } from "./StartIdea";
 import { sourceName } from "./TopBar";
 
 type Earlier = EarlierPayload["earlier"];
@@ -25,6 +25,9 @@ export function NoDocs({
   const where = scan.source.type === "github" ? scan.source.url : scan.source.root;
   const [earlier, setEarlier] = useState<Earlier | "looking">(github ? "looking" : null);
   const [opening, setOpening] = useState(false);
+  const [dialog, setDialog] = useState<"idea" | "project" | null>(null);
+  const [link, setLink] = useState<string | null>(null);
+  const { name } = sourceName(scan);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -52,7 +55,11 @@ export function NoDocs({
 
   return (
     <div className="site">
-      <SiteBar crumb={sourceName(scan).name} />
+      <SiteBar
+        crumb={name}
+        crumbTitle="Open another project"
+        onCrumb={() => setDialog("project")}
+      />
       <main className="state no-docs">
         <h1>No Markdown files found</h1>
         <p>
@@ -94,17 +101,34 @@ export function NoDocs({
         )}
         <p>
           Still at the start?{" "}
-          <a className="link-btn" href={IDEA_HASH}>
+          <button type="button" className="link-btn" onClick={() => setDialog("idea")}>
             Describe the idea
-          </a>{" "}
+          </button>{" "}
           and get a prompt that has your agent write the docs.
         </p>
-        <div className="no-docs-other">
-          <h2>Open another project</h2>
-          <OpenForm onOpened={(next) => onOpened(next)} />
-        </div>
+        <button type="button" className="btn" onClick={() => setDialog("project")}>
+          Open another project
+        </button>
       </main>
       <SiteFoot />
+      <IdeaDialog
+        open={dialog === "idea"}
+        onClose={() => setDialog(null)}
+        onLink={(to) => {
+          setLink(to);
+          setDialog("project");
+        }}
+      />
+      <OpenDialog
+        open={dialog === "project"}
+        onClose={() => {
+          setDialog(null);
+          setLink(null);
+        }}
+        fill={link}
+        current={name}
+        onOpened={onOpened}
+      />
     </div>
   );
 }

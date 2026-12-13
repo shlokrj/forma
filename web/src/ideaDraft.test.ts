@@ -7,7 +7,6 @@ import {
   pickedFiles,
   questionsToShow,
   readDraft,
-  shapedText,
   signature,
   withAnswer,
 } from "./ideaDraft";
@@ -30,12 +29,6 @@ describe("an idea being worked on", () => {
       form.questions.map((q) => q.ask),
     );
     expect(answerTo(withAnswer(answers, ask, "Other"), ask)).toBe("Other");
-  });
-
-  it("goes back to the text it was made from when an edit is left", () => {
-    const draft = { ...newDraft("edited"), shapedFrom: signature("the idea", []) };
-    expect(shapedText(draft)).toBe("the idea");
-    expect(shapedText({ ...draft, shapedFrom: "" })).toBe("edited");
   });
 
   it("is named by its name, or by how it starts", () => {

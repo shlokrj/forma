@@ -1,29 +1,26 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { buildPrompt } from "../../../src/idea/brief";
 import { applyEdits, hasEdits, keyed, NO_EDITS, withEdit } from "../../../src/idea/edits";
-import { MAX_IDEA } from "../../../src/idea/types";
-import { useAgentStatus } from "../agentStatus";
 import { askIdea, fetchInfo, type IdeaForm, type ScanPayload } from "../api";
 import {
   answerTo,
   draftName,
   loadDrafts,
+  keepUnsent,
   MAX_TURNS,
-  newDraft,
   pickedFiles,
   questionsToShow,
-  removeDraft,
   saveDraft,
   settled,
-  shapedText,
   signature,
   withAnswer,
   type IdeaDraft,
 } from "../ideaDraft";
 import { swatchVars } from "../kinds";
 import { useMedia } from "../narrow";
-import { HOME_HASH, IDEA_HASH, ideaHash, type IdeaTab } from "../route";
+import { HOME_HASH, ideaHash, type IdeaTab } from "../route";
 import { useRequest, useShaping } from "../shaping";
+import { useStored } from "../stored";
 import { onTwice } from "../twice";
 import { withTransition } from "../transition";
 import { promptChange } from "../promptDiff";
@@ -33,70 +30,57 @@ import { IdeaAsk } from "./IdeaAsk";
 import { IdeaFiles } from "./IdeaFiles";
 import { IdeaMap } from "./IdeaMap";
 import { IdeaQuestions } from "./IdeaQuestions";
-import { IdeasDialog } from "./IdeasDialog";
 import { Lines } from "./Lines";
-import { Busy } from "./Busy";
 import { OpenDialog } from "./OpenProject";
 import { isTyping, KeysButton, ShortcutsDialog } from "./Shortcuts";
 import { SiteBar, SiteFoot } from "./SiteBar";
-import { StartBox, StartTry } from "./StartBox";
+import { EditWords, IdeaDialog } from "./StartIdea";
 import { Tabs, type TabItem } from "./Tabs";
-
-export const EXAMPLES: { label: string; text: string }[] = [
-  {
-    label: "Chores for roommates",
-    text: "A phone app for roommates to split chores. People can add a chore, swap turns with someone and see who is behind. It reminds whoever is next.",
-  },
-  {
-    label: "Birds in a recording",
-    text: "A web app for birdwatchers. They upload a recording from a walk, an AI model names the birds in it, and it keeps a list of what they heard, where and when.",
-  },
-  {
-    label: "Tidy a photo folder",
-    text: "A command line tool that sorts a folder of photos into folders by trip. It can undo what it did, show what it would do first, and it never deletes anything. No accounts and no server.",
-  },
-];
 
 /** What ⌘Z steps through: not the words and answers, whose fields have an undo of their own. */
 type ByHand = Pick<IdeaDraft, "edits" | "choices">;
 const byHand = ({ edits, choices }: IdeaDraft): ByHand => ({ edits, choices });
 const MAX_UNDO = 50;
 
-/** Enough to go on. */
-export const enoughWords = (text: string) => text.trim().split(/\s+/).length >= 3;
-
 /** Narrower than this the prompt has no room beside the rest, and is a tab of its own. */
 const BESIDE = "(min-width: 1101px)";
 
-/** An idea given form: what it is made of, what is open, and a prompt that gets its docs written. */
-export function IdeaPage({
-  id,
-  show,
-  project,
-  onOpened,
-}: {
-  /** One begun before; a new one without it. */
-  id: string | null;
+interface Props {
   show: IdeaTab;
   /** The project that is open behind this page, if one is. */
   project: string | null;
   onOpened: (scan: ScanPayload) => void;
-}) {
-  const [draft, setDraft] = useState<IdeaDraft>(
-    () => loadDrafts().find((d) => d.id === id) ?? newDraft(),
-  );
-  const [writing, setWriting] = useState(!draft.form);
+}
+
+/** An idea given form: what it is made of, what is open, and a prompt that gets its docs written. */
+export function IdeaPage({ id, ...props }: Props & { id: string }) {
+  const draft = useStored(loadDrafts).find((d) => d.id === id);
+  const form = draft?.form;
+  // Deleted, or never given form: back to where one is written, with its words if it has any.
+  useEffect(() => {
+    if (form) return;
+    if (draft) keepUnsent(draft.text);
+    location.replace(HOME_HASH);
+  }, [draft, form]);
+  return draft && form ? <Idea start={{ ...draft, form }} {...props} /> : null;
+}
+
+type ShapedDraft = IdeaDraft & { form: IdeaForm };
+
+function Idea({ start, show, project, onOpened }: Props & { start: ShapedDraft }) {
+  const [draft, setDraft] = useState(start);
+  const [writing, setWriting] = useState(false);
   const { busy, error, run, stop, clear } = useShaping();
   const [opening, setOpening] = useState(false);
+  const [link, setLink] = useState<string | null>(null);
   const page = useRef<HTMLDivElement>(null);
   const beside = useMedia(BESIDE);
   const [picked, setPicked] = useState(show);
   const tab = beside && picked === "prompt" ? "overview" : picked;
 
-  // The address names the idea once there is one, so a reload or a link from home finds it again.
   useEffect(() => {
     saveDraft(draft);
-    history.replaceState(null, "", draft.text.trim() ? ideaHash(draft.id, picked) : IDEA_HASH);
+    history.replaceState(null, "", ideaHash(draft.id, picked));
   }, [draft, picked]);
 
   /** Each tab is a step back for the browser, as a project's views are. */
@@ -109,7 +93,7 @@ export function IdeaPage({
   // What was changed by hand, to step back through and forward again.
   const past = useRef<ByHand[]>([]);
   const future = useRef<ByHand[]>([]);
-  const change = (next: Partial<IdeaDraft>) => {
+  const change = (next: Partial<ShapedDraft>) => {
     if (next.edits || next.choices) {
       past.current = [...past.current, byHand(draft)].slice(-MAX_UNDO);
       future.current = [];
@@ -126,23 +110,19 @@ export function IdeaPage({
   const undo = () => step(past, future);
   const redo = () => step(future, past);
 
-  const shape = async () => {
-    const { text, answers } = draft;
-    if (!text.trim()) return;
+  const shape = async (text = draft.text) => {
+    const { answers } = draft;
     const form = await run(text, settled(answers));
     if (!form) return;
     withTransition(() => {
-      change({ form, shapedFrom: signature(text, answers) });
+      change({ text, form, shapedFrom: signature(text, answers) });
       setWriting(false);
-      page.current?.scrollTo(0, 0);
     });
   };
 
   const { form } = draft;
-  const shaped = form && !writing ? form : null;
   const tabs = useMemo((): TabItem<IdeaTab>[] => {
-    if (!shaped) return [];
-    const open = questionsToShow(shaped, draft.answers).filter(
+    const open = questionsToShow(form, draft.answers).filter(
       (q) => !answerTo(draft.answers, q.ask).trim(),
     ).length;
     return [
@@ -152,14 +132,14 @@ export function IdeaPage({
         id: "files",
         label: "Files",
         about: "The docs your agent will write",
-        count: pickedFiles(shaped, draft.choices).length,
+        count: pickedFiles(form, draft.choices).length,
       },
       { id: "ask", label: "Ask", about: "Suggestions, and answers about your idea" },
       ...(beside
         ? []
         : [{ id: "prompt" as const, label: "Prompt", about: "What to give your agent" }]),
     ].map((t, i) => ({ ...t, digit: i + 1 })) as TabItem<IdeaTab>[];
-  }, [shaped, draft.answers, draft.choices, beside]);
+  }, [form, draft.answers, draft.choices, beside]);
 
   const [listing, setListing] = useState(false);
   const [showKeys, setShowKeys] = useState(false);
@@ -170,7 +150,7 @@ export function IdeaPage({
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e) || e.altKey || document.querySelector("dialog[open]")) return;
       if (e.metaKey || e.ctrlKey) {
-        if (!tabs.length || e.key.toLowerCase() !== "z") return;
+        if (e.key.toLowerCase() !== "z") return;
         e.preventDefault();
         if (e.shiftKey) steps.current.redo();
         else steps.current.undo();
@@ -190,17 +170,11 @@ export function IdeaPage({
   return (
     <div className="site idea" ref={page}>
       <SiteBar
-        crumb={form ? draftName(draft) : "New idea"}
+        crumb={draftName(draft)}
+        crumbTitle="All your ideas, or a new one"
         onCrumb={() => setListing(true)}
         tabs={
-          tabs.length > 0 && (
-            <Tabs
-              label="This idea"
-              tabs={tabs}
-              current={tab}
-              onPick={(to) => to !== tab && go(to)}
-            />
-          )
+          <Tabs label="This idea" tabs={tabs} current={tab} onPick={(to) => to !== tab && go(to)} />
         }
       >
         {project && (
@@ -208,177 +182,63 @@ export function IdeaPage({
             <span>Back to {project}</span>
           </a>
         )}
-        {form && (
-          <a className="btn" href={IDEA_HASH}>
-            New idea
-          </a>
-        )}
+        <button type="button" className="btn" onClick={() => setListing(true)}>
+          New idea
+        </button>
         <KeysButton onClick={() => setShowKeys(true)} />
       </SiteBar>
       <ShortcutsDialog of="idea" open={showKeys} onClose={() => setShowKeys(false)} />
-      <IdeasDialog
+      <IdeaDialog
         open={listing}
         onClose={() => setListing(false)}
         current={draft.id}
-        onDeleted={(gone) => {
-          if (gone === draft.id) location.hash = HOME_HASH;
+        onLink={(to) => {
+          setListing(false);
+          setLink(to);
+          setOpening(true);
         }}
       />
-      {writing || !form ? (
-        <WriteIdea
-          text={draft.text}
-          onText={(text) => change({ text })}
-          onSubmit={() => void shape()}
-          error={error}
-          busy={busy}
-          onStop={stop}
-          onCancel={
-            form
-              ? () =>
-                  withTransition(() => {
-                    change({ text: shapedText(draft) });
-                    setWriting(false);
-                  })
-              : undefined
-          }
-          onDelete={
-            form
-              ? () => {
-                  removeDraft(draft.id);
-                  location.hash = HOME_HASH;
-                }
-              : undefined
-          }
-        />
-      ) : (
-        <Shaped
-          draft={draft}
-          form={form}
-          tab={tab}
-          beside={beside}
-          onTab={go}
-          change={change}
-          undo={undo}
-          error={error}
-          busy={busy}
-          onStop={stop}
-          onEdit={() =>
-            withTransition(() => {
-              setWriting(true);
-              clear();
-              page.current?.scrollTo(0, 0);
-            })
-          }
-          onShape={() => void shape()}
-          onOpen={() => setOpening(true)}
-        />
-      )}
+      <EditWords
+        open={writing}
+        text={draft.text}
+        onShape={(text) => void shape(text)}
+        onClose={() => setWriting(false)}
+        busy={busy}
+        onStop={stop}
+        error={error}
+      />
+      <Shaped
+        draft={draft}
+        form={form}
+        tab={tab}
+        beside={beside}
+        onTab={go}
+        change={change}
+        undo={undo}
+        error={error}
+        busy={busy}
+        onStop={stop}
+        onEdit={() => {
+          clear();
+          setWriting(true);
+        }}
+        onShape={() => void shape()}
+        onOpen={() => setOpening(true)}
+      />
       <SiteFoot />
       <OpenDialog
         open={opening}
-        onClose={() => setOpening(false)}
+        onClose={() => {
+          setOpening(false);
+          setLink(null);
+        }}
+        fill={link}
         onOpened={(scan) => {
           setOpening(false);
           onOpened(scan);
         }}
       />
     </div>
-  );
-}
-
-/** The idea in the user's own words. */
-function WriteIdea({
-  text,
-  onText,
-  onSubmit,
-  onCancel,
-  onDelete,
-  error,
-  busy,
-  onStop,
-}: {
-  text: string;
-  onText: (text: string) => void;
-  onSubmit: () => void;
-  onCancel: (() => void) | undefined;
-  onDelete: (() => void) | undefined;
-  error: string | null;
-  busy: boolean;
-  onStop: () => void;
-}) {
-  const field = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
-  useEffect(() => {
-    const el = field.current;
-    el?.focus();
-    el?.setSelectionRange(el.value.length, el.value.length);
-  }, []);
-  const [deleting, setDeleting] = useState(false);
-  const left = MAX_IDEA - text.length;
-  return (
-    <main className="idea-write">
-      <h1>What do you want to make?</h1>
-      <p className="idea-lede">
-        <Lines
-          of={[
-            "Say it however it comes out.",
-            "Forma shows what it's made of and what's still open.",
-          ]}
-        />
-      </p>
-      <StartBox
-        id="idea-text"
-        label="Your idea"
-        lines
-        value={text}
-        maxLength={MAX_IDEA}
-        onChange={onText}
-        onSubmit={onSubmit}
-        placeholder="An app for… People can… It should never…"
-        field={field}
-        hint={
-          left < 500
-            ? `${left.toLocaleString()} characters left`
-            : onCancel
-              ? "Your changes and answers are kept."
-              : "A sentence or two is enough."
-        }
-        error={error}
-        action="Give it form"
-        ready={enoughWords(text)}
-        extra={
-          onCancel && (
-            <button type="button" className="btn" onClick={onCancel}>
-              Cancel
-            </button>
-          )
-        }
-        busy={busy && <Busy title="Giving your idea form" note={text} onStop={onStop} />}
-      >
-        {onDelete ? (
-          <p className="start-try">
-            <button
-              type="button"
-              className="link-btn"
-              onClick={() => (deleting ? onDelete() : setDeleting(true))}
-              onBlur={() => setDeleting(false)}
-            >
-              {deleting ? "Delete it for good" : "Delete this idea"}
-            </button>
-          </p>
-        ) : (
-          <StartTry
-            items={EXAMPLES.map((e) => ({
-              label: e.label,
-              go: () => {
-                onText(e.text);
-                field.current?.focus();
-              },
-            }))}
-          />
-        )}
-      </StartBox>
-      <ReaderNote />
-    </main>
   );
 }
 
@@ -393,27 +253,6 @@ function useHosted(): boolean | null {
     };
   }, []);
   return hosted;
-}
-
-/** Who will read the idea, said before it is sent. Its line is kept from the start. */
-function ReaderNote() {
-  const status = useAgentStatus();
-  const hosted = useHosted();
-  return (
-    <p className="idea-reader">
-      {status && hosted !== null && (
-        <span>
-          {status.ready
-            ? `${status.provider} (${status.model}) will read what you write${
-                status.source === "local" ? ", on this computer" : ""
-              }. Forma keeps it in this browser only.`
-            : hosted
-              ? "Forma's own rules will read it. It is kept in this browser only."
-              : "Forma's own rules will read it, and nothing leaves this computer."}
-        </span>
-      )}
-    </p>
-  );
 }
 
 function Shaped({
@@ -431,14 +270,14 @@ function Shaped({
   onShape,
   onOpen,
 }: {
-  draft: IdeaDraft;
+  draft: ShapedDraft;
   /** As Forma read it; what is shown has the user's own changes on it. */
   form: IdeaForm;
   tab: IdeaTab;
   /** Whether the prompt stands beside every tab. */
   beside: boolean;
   onTab: (tab: IdeaTab) => void;
-  change: (next: Partial<IdeaDraft>) => void;
+  change: (next: Partial<ShapedDraft>) => void;
   undo: () => void;
   error: string | null;
   busy: boolean;

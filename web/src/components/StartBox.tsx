@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 import { cx } from "./DocMapView";
 
 /**
@@ -117,6 +117,10 @@ export interface StartItem {
   note: string;
   /** Where it leads, or what it does. */
   go: string | (() => void);
+  /** It is what the page shows now. */
+  here?: boolean;
+  /** Takes it off the list. With `sure`, only once that is pressed too. */
+  drop?: { word: string; sure?: string; go: () => void };
 }
 
 /** What was begun before, to go back to. */
@@ -130,6 +134,8 @@ export function StartList({
   /** Where the rest are, when these are not all. */
   all?: { count: number; go: () => void };
 }) {
+  /** The one asked to be dropped, until it is pressed again. */
+  const [asked, setAsked] = useState<string | null>(null);
   return (
     <section className="start-list">
       <h3>
@@ -140,8 +146,14 @@ export function StartList({
           </button>
         )}
       </h3>
-      <ul>
-        {items.map(({ key, name, note, go }) => {
+      {/* Dropping a line leaves its room, so nothing under the pointer moves away from it. */}
+      <ul
+        ref={(el) => {
+          if (el && items.some((x) => x.drop) && !el.style.minHeight)
+            el.style.minHeight = `${el.offsetHeight}px`;
+        }}
+      >
+        {items.map(({ key, name, note, go, here, drop }) => {
           const words = (
             <>
               <span className="start-item-name">{name}</span>
@@ -155,8 +167,24 @@ export function StartList({
                   {words}
                 </a>
               ) : (
-                <button type="button" className="start-item" onClick={go}>
+                <button
+                  type="button"
+                  className="start-item"
+                  aria-current={here ? "page" : undefined}
+                  onClick={go}
+                >
                   {words}
+                </button>
+              )}
+              {drop && (
+                <button
+                  type="button"
+                  className="link-btn"
+                  aria-label={`${asked === key ? "Really " : ""}${drop.word} ${name}`}
+                  onClick={() => (drop.sure && asked !== key ? setAsked(key) : drop.go())}
+                  onBlur={() => setAsked(null)}
+                >
+                  {asked === key ? drop.sure : drop.word}
                 </button>
               )}
             </li>
@@ -164,19 +192,5 @@ export function StartList({
         })}
       </ul>
     </section>
-  );
-}
-
-/** Something to try, for someone who has nothing of their own here yet. */
-export function StartTry({ items }: { items: { label: string; go: () => void }[] }) {
-  return (
-    <div className="start-try">
-      <span>Try one</span>
-      {items.map((x) => (
-        <button key={x.label} type="button" className="idea-chip" onClick={x.go}>
-          {x.label}
-        </button>
-      ))}
-    </div>
   );
 }
