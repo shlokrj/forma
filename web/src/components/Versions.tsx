@@ -1,10 +1,12 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { openProject, type ScanPayload } from "../api";
 import { ago } from "../ago";
 import { handle, useProjectHistory } from "../people";
 import { Busy } from "./Busy";
 import { Dialog } from "./Dialog";
 import { Face } from "./People";
+import { StartBox, StartList, type StartItem } from "./StartBox";
+import { rememberProject } from "./OpenProject";
 
 /** Where "the latest" was, for a repo opened at an old commit from here, by repo. */
 const LATEST_KEY = "forma.latest";
@@ -54,7 +56,6 @@ export function Versions({
   onOpened: (next: ScanPayload) => void;
 }) {
   const { history } = useProjectHistory();
-  const field = useId();
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -96,6 +97,8 @@ export function Versions({
     try {
       if (!s.pinned) rememberLatest(s);
       const next = await openProject(link, mine.signal);
+      // In the lists too, as the commit it is, beside the repo itself.
+      rememberProject(link);
       onOpened(next);
     } catch (err) {
       if (!mine.signal.aborted) setError((err as Error).message);
@@ -106,6 +109,81 @@ export function Versions({
   };
 
   const here = s.commit;
+  const listed = id ? commits.find((c) => c.sha.startsWith(id)) : undefined;
+  // What Enter opens: the commit pasted, or the first one found.
+  const first = id && !listed ? null : commits[0];
+  const openFirst = () =>
+    id && !listed
+      ? void go(linkAt(s, id), `commit ${id.slice(0, 7)}`)
+      : first && first.sha !== here
+        ? void go(linkAt(s, first.sha), `commit ${first.sha.slice(0, 7)}`)
+        : undefined;
+
+  const arrow = (
+    <span className="face version-mark" aria-hidden="true">
+      <svg viewBox="0 0 16 16" width="12" height="12">
+        <path
+          d="M8 13V3M4 7l4-4 4 4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </span>
+  );
+  const items: StartItem[] = [
+    ...(s.pinned && !q
+      ? [
+          {
+            key: "latest",
+            mark: arrow,
+            name: "Back to the latest",
+            note: "What the branch has now",
+            go: () => void go(latestOf(s), "the latest"),
+          },
+        ]
+      : []),
+    ...(id && !listed
+      ? [
+          {
+            key: "typed",
+            mark: arrow,
+            name: `Commit ${id.slice(0, 7)}`,
+            note: "Not listed here; Forma will look",
+            go: () => void go(linkAt(s, id), `commit ${id.slice(0, 7)}`),
+          },
+        ]
+      : []),
+    ...(history
+      ? commits.slice(0, 200).map((c): StartItem => {
+          const p = history.people[c.by]!;
+          const now = c.sha === here;
+          return {
+            key: c.sha,
+            mark: <Face person={p} size={20} />,
+            name: (
+              <>
+                <code className="version-sha">{c.sha.slice(0, 7)}</code>
+                {c.subject || "No message"}
+              </>
+            ),
+            note: now ? "Open now" : `${handle(p)}, ${ago(c.at)}`,
+            here: now,
+            // The one open already: nothing to read again.
+            go: now ? onClose : () => void go(linkAt(s, c.sha), `commit ${c.sha.slice(0, 7)}`),
+          };
+        })
+      : []),
+  ];
+  const empty =
+    history === undefined
+      ? "Listing the commits"
+      : history === null
+        ? "Forma couldn’t read this repo’s history. Paste a commit id to open one."
+        : "No commit matches";
+
   return (
     <Dialog open={open} onClose={onClose} title="Versions" className="versions-dialog">
       <p className="versions-lede">
@@ -114,128 +192,41 @@ export function Versions({
           ? `You’re reading commit ${here?.slice(0, 7)}.`
           : `You’re reading the latest${s.ref ? ` on ${s.ref}` : ""}.`}
       </p>
-      <form
-        className="versions-find"
-        onSubmit={(e) => {
-          e.preventDefault();
-          const first = commits[0];
-          if (id && !first) void go(linkAt(s, id), `commit ${id.slice(0, 7)}`);
-          else if (first) void go(linkAt(s, first.sha), `commit ${first.sha.slice(0, 7)}`);
-        }}
+      <StartBox
+        id="versions-find"
+        label="Find a commit"
+        value={typed}
+        onChange={setTyped}
+        onSubmit={openFirst}
+        placeholder="Find by message or author, or paste a commit id"
+        hint={
+          id && !listed
+            ? `Enter opens commit ${id.slice(0, 7)}`
+            : q && first
+              ? `Enter opens ${first.sha.slice(0, 7)}`
+              : history?.more
+                ? `The last ${history.commits.length} commits. Paste an older one’s id.`
+                : "Pick one, or find one by its message or author."
+        }
+        error={error}
+        action="Open it"
+        ready={!!(id || (q && first))}
+        busy={
+          busy && (
+            <Busy
+              title={`Reading ${s.owner}/${s.repo} at ${busy}`}
+              note={
+                busy === "the latest"
+                  ? "The files as they are now, and the code beside them."
+                  : "The files as they were then, and the code beside them."
+              }
+              onStop={() => request.current?.abort()}
+            />
+          )
+        }
       >
-        <label htmlFor={field} className="sr-only">
-          Find a commit
-        </label>
-        <input
-          id={field}
-          type="search"
-          data-focus
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="Find by message, author, or paste a commit id"
-          value={typed}
-          onChange={(e) => setTyped(e.target.value)}
-          disabled={!!busy}
-        />
-      </form>
-      {busy ? (
-        <div className="versions-busy">
-          <Busy
-            title={`Reading ${s.owner}/${s.repo} at ${busy}`}
-            note={
-              busy === "the latest"
-                ? "The files as they are now, and the code beside them."
-                : "The files as they were then, and the code beside them."
-            }
-            onStop={() => request.current?.abort()}
-          />
-        </div>
-      ) : (
-        <ul className="versions-list">
-          {s.pinned && !q && (
-            <li>
-              <button
-                type="button"
-                className="version"
-                onClick={() => void go(latestOf(s), "the latest")}
-              >
-                <span className="face version-mark" aria-hidden="true">
-                  <svg viewBox="0 0 16 16" width="12" height="12">
-                    <path
-                      d="M8 13V3M4 7l4-4 4 4"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </span>
-                <span className="version-subject">Back to the latest</span>
-                <span className="version-meta">Whatever the branch has now</span>
-              </button>
-            </li>
-          )}
-          {id && !commits.some((c) => c.sha.startsWith(id)) && (
-            <li>
-              <button
-                type="button"
-                className="version"
-                onClick={() => void go(linkAt(s, id), `commit ${id.slice(0, 7)}`)}
-              >
-                <span className="version-subject">Open commit {id.slice(0, 7)}</span>
-                <span className="version-meta">Not among the ones listed; Forma will look</span>
-              </button>
-            </li>
-          )}
-          {history === undefined && <li className="versions-note">Listing the commits</li>}
-          {history === null && (
-            <li className="versions-note">
-              Forma couldn’t read this repo’s history. Paste a commit id above to open one.
-            </li>
-          )}
-          {history && !commits.length && !id && (
-            <li className="versions-note">No commit matches</li>
-          )}
-          {history &&
-            commits.slice(0, 200).map((c) => {
-              const p = history.people[c.by]!;
-              const now = c.sha === here;
-              return (
-                <li key={c.sha}>
-                  <button
-                    type="button"
-                    className="version"
-                    aria-current={now || undefined}
-                    disabled={now}
-                    onClick={() => void go(linkAt(s, c.sha), `commit ${c.sha.slice(0, 7)}`)}
-                  >
-                    <Face person={p} size={20} />
-                    <span className="version-subject" title={c.subject}>
-                      {c.subject || "No message"}
-                    </span>
-                    <span className="version-meta">
-                      {handle(p)}, {ago(c.at)}
-                      {now ? ", open now" : ""}
-                    </span>
-                    <code className="version-sha">{c.sha.slice(0, 7)}</code>
-                  </button>
-                </li>
-              );
-            })}
-          {history?.more && !q && (
-            <li className="versions-note">
-              Only the last {history.commits.length} commits are listed. Paste an older one’s id to
-              open it.
-            </li>
-          )}
-        </ul>
-      )}
-      {error && (
-        <p className="versions-error" role="alert">
-          {error}
-        </p>
-      )}
+        <StartList items={items} empty={empty} />
+      </StartBox>
     </Dialog>
   );
 }

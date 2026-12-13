@@ -116,7 +116,7 @@ export function StartBox({
 
 export interface StartItem {
   key: string;
-  name: string;
+  name: ReactNode;
   /** What or where it is, at the end of the line. */
   note: string;
   /** Where it leads, or what it does. */
@@ -136,7 +136,8 @@ export function StartList({
   all,
   empty,
 }: {
-  title: ReactNode;
+  /** Left out when the list's heading is outside it. */
+  title?: ReactNode;
   items: StartItem[];
   /** What to say, in a line's room, when there is nothing to list. */
   empty?: ReactNode;
@@ -147,14 +148,16 @@ export function StartList({
   const [asked, setAsked] = useState<string | null>(null);
   return (
     <section className="start-list">
-      <h3>
-        {title}
-        {all && (
-          <button type="button" className="link-btn" onClick={all.go}>
-            See all {all.count}
-          </button>
-        )}
-      </h3>
+      {title !== undefined && (
+        <h3>
+          {title}
+          {all && (
+            <button type="button" className="link-btn" onClick={all.go}>
+              See all {all.count}
+            </button>
+          )}
+        </h3>
+      )}
       {/* Dropping a line leaves its room, so nothing under the pointer moves away from it. */}
       <ul
         ref={(el) => {
@@ -193,7 +196,7 @@ export function StartList({
                 <button
                   type="button"
                   className="link-btn"
-                  aria-label={`${asked === key ? "Really " : ""}${drop.word} ${name}`}
+                  aria-label={`${asked === key ? "Really " : ""}${drop.word} ${typeof name === "string" ? name : key}`}
                   onClick={() => (drop.sure && asked !== key ? setAsked(key) : drop.go())}
                   onBlur={() => setAsked(null)}
                 >

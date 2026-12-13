@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from "react";
 import { GITHUB_SIGN_IN } from "../api";
 import { connectToken, signOut, useGithub, useRepos } from "../github";
 import { Dialog } from "./Dialog";
+import { Swap } from "./Swap";
 import { cx } from "./DocMapView";
 
 const NEW_TOKEN = "https://github.com/settings/personal-access-tokens/new";
@@ -86,7 +87,8 @@ export function PrivateRepos({ open, onClose }: { open: boolean; onClose: () => 
               {github.via === "token" ? ", with a token" : ""}
             </span>
           </p>
-          <p className="private-lede">
+          {/* Room for its longest wording, so the box keeps its size when the count comes. */}
+          <p className="private-lede private-count">
             {count === null
               ? "Listing the repositories Forma can read for you."
               : count === 0
@@ -118,6 +120,10 @@ export function PrivateRepos({ open, onClose }: { open: boolean; onClose: () => 
               Sign out
             </button>
           </div>
+          <p className="private-note">
+            Private repos you open stay in Recent with a lock. Once you sign out, they ask you to
+            sign in again, and nobody can open them from this browser without your GitHub.
+          </p>
           {error && (
             <p className="private-error" role="alert">
               {error}
@@ -150,7 +156,7 @@ export function PrivateRepos({ open, onClose }: { open: boolean; onClose: () => 
                   maxLength={255}
                 />
                 <button type="submit" className="btn btn-ink" disabled={busy || !token.trim()}>
-                  {busy ? "Checking" : "Connect"}
+                  <Swap options={["Connect", "Checking"]} shown={busy ? 1 : 0} />
                 </button>
               </div>
               <p className="private-note">

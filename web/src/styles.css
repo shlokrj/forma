@@ -5458,6 +5458,11 @@ body.is-resizing {
   margin-left: 8px;
   font-family: var(--sans);
   color: var(--ok);
+  opacity: 0;
+  transition: opacity 150ms var(--ease);
+}
+.copy-path-note.is-on {
+  opacity: 1;
 }
 
 /* Who made Forma: a quiet line at the foot of the first screen and of the home view. */
@@ -8916,9 +8921,18 @@ body.is-resizing {
 .private-out {
   margin-left: auto;
 }
+/* One width signed in or out, whatever the username: the hint beside it never moves. */
 .private-btn {
+  flex: none;
+  justify-content: center;
   gap: 6px;
-  max-width: 180px;
+  width: 152px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.private-btn .private-btn-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .private-btn svg {
   flex: none;
@@ -8992,8 +9006,21 @@ body.is-resizing {
   overscroll-behavior: contain;
 }
 
-/* Signed in, the list's title is a choice of two lists; the one shown reads as the title does. */
+/* Signed in, the list's heading is a choice of two lists; a line slides under the one shown. */
+.start-list-head {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 8px 2px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--muted);
+}
+.front-panel .start-list-head {
+  color: var(--ink-on-color);
+}
 .start-switch {
+  position: relative;
   display: inline-flex;
   gap: 12px;
 }
@@ -9005,16 +9032,38 @@ body.is-resizing {
   font: inherit;
   opacity: 0.6;
   cursor: pointer;
-  transition: opacity 150ms var(--ease);
+  transition: opacity 220ms var(--ease);
 }
 .start-switch button:hover,
 .start-switch button[aria-pressed="true"] {
   opacity: 1;
 }
-.start-switch button[aria-pressed="true"] {
-  text-decoration: underline;
-  text-underline-offset: 4px;
-  text-decoration-thickness: 1px;
+.start-switch-bar {
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  background: currentColor;
+  transform-origin: left;
+  transition: transform 420ms var(--ease);
+}
+/* Two things in one place, one shown: they fade, as the front page's two doors do. */
+.swap-panels {
+  display: grid;
+}
+.swap-panel {
+  grid-area: 1 / 1;
+  min-width: 0;
+  visibility: hidden;
+  opacity: 0;
+  transition:
+    opacity 220ms var(--ease),
+    visibility 220ms;
+}
+.swap-panel.is-open {
+  visibility: visible;
+  opacity: 1;
 }
 
 /* Who did what (decision 035): a face, a name, and a share. */
@@ -9193,92 +9242,42 @@ body.is-resizing {
   margin: 0 0 16px;
   color: var(--muted);
 }
-.versions-find input {
-  width: 100%;
-  height: 40px;
-  padding: 0 12px;
-  border: 1px solid rgb(var(--shade) / 0.12);
-  border-radius: 10px;
-  background: rgb(var(--shade) / 0.03);
-  color: inherit;
-  font: inherit;
-}
-.versions-list,
-.versions-busy {
-  height: min(400px, 50vh);
-  margin: 12px 0 0;
-  padding: 0;
+/* The commits: the same list as the projects', taller and scrolling, one height throughout. */
+.versions-dialog .start-list ul {
+  height: min(360px, 45vh);
   overflow: auto;
   overscroll-behavior: contain;
-  list-style: none;
 }
-.versions-busy {
-  display: grid;
-  place-items: center;
-}
-.version {
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto;
-  grid-template-areas:
-    "face subject sha"
-    "face meta sha";
-  column-gap: 10px;
-  align-items: center;
-  width: 100%;
-  padding: 8px;
-  border: 0;
-  border-radius: 10px;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color 150ms var(--ease);
-}
-.version:not(:has(.face)) {
-  grid-template-areas:
-    "subject subject sha"
-    "meta meta sha";
-}
-.version .face {
-  width: 20px;
-  height: 20px;
-  grid-area: face;
-}
-.version:hover:not(:disabled),
-.version[aria-current] {
-  background: rgb(var(--shade) / 0.05);
-}
-.version:disabled {
-  cursor: default;
-}
-.version-subject {
-  grid-area: subject;
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.version-meta {
-  grid-area: meta;
-  overflow: hidden;
-  font-size: 13px;
-  color: var(--muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.start-item-name .face {
+  margin-right: 8px;
+  vertical-align: -5px;
 }
 .version-sha {
-  grid-area: sha;
+  margin-right: 8px;
   font-size: 12px;
+  font-weight: 400;
   color: var(--muted);
 }
-.versions-note {
-  padding: 8px;
-  font-size: 13px;
-  color: var(--muted);
+
+/* Words that change in place keep the width of the longest (Swap.tsx). */
+.swap {
+  display: inline-grid;
 }
-.versions-error {
-  margin: 12px 0 0;
-  color: var(--danger, #c4472b);
-  font-size: 13px;
+.swap > span {
+  grid-area: 1 / 1;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 150ms var(--ease);
+}
+.swap > span.is-on {
+  opacity: 1;
+}
+
+/* What the start box shows, the field or the work going on, fades in when it changes. */
+.start-card > *,
+.private-body > :is(.private-token, .private-go) {
+  animation: fade-in 220ms var(--ease) backwards;
+}
+.private-count {
+  min-height: calc(3 * 1.5em);
 }

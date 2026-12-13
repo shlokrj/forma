@@ -95,8 +95,10 @@ export function CopyPath({ path }: { path: string }) {
       }}
     >
       {path}
-      <span className="copy-path-note" aria-live="polite">
-        {copied ? "Copied" : ""}
+      {/* Always laid out, so the path beside it doesn't move when it shows. */}
+      <span className={`copy-path-note${copied ? " is-on" : ""}`} aria-live="polite">
+        <span className="sr-only">{copied ? "Copied" : ""}</span>
+        <span aria-hidden="true">Copied</span>
       </span>
     </button>
   );

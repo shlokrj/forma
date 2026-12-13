@@ -206,8 +206,6 @@ export function EntityDetails({
         </section>
       ))}
 
-      <EntityPeople entity={e} others={elsewhere?.items ?? []} />
-
       <section className="details-section">
         <h3>{code ? "Files to start with" : "Where this comes from"}</h3>
         <ul className="src-list">
@@ -220,6 +218,9 @@ export function EntityDetails({
           )}
         </ul>
       </section>
+
+      {/* Last, so it coming in once the history is read moves nothing above it. */}
+      <EntityPeople entity={e} others={elsewhere?.items ?? []} />
     </article>
   );
 }

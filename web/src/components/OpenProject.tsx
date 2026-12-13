@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { openProject, pickFolder, type ScanPayload } from "../api";
 import { storedChanged, useStored } from "../stored";
 import { useHosted } from "../useHosted";
@@ -8,7 +8,8 @@ import { GithubMark, LockMark, PrivateRepos } from "./PrivateRepos";
 import { cx } from "./DocMapView";
 import { ago } from "../ago";
 import { refreshRepos, useGithub, useRepos } from "../github";
-import type { GithubRepo } from "../api";
+import type { GithubRepo, SourceInfo } from "../api";
+import type { StartItem } from "./StartBox";
 
 const RECENT_KEY = "forma.recent";
 /** Signed in, which list the project box shows: the visitor's repos, or what was opened lately. */
@@ -30,32 +31,115 @@ function show(next: Shows) {
   storedChanged();
 }
 
-/** Signed in: "Your repositories" or "Recent", one press apart. */
+/**
+ * Signed in: "Your repositories" or "Recent", one press apart, with a line under the one shown
+ * that slides to the other, as the pill under the front page's two doors does.
+ */
 function ListSwitch({ now }: { now: Shows }) {
+  const box = useRef<HTMLSpanElement>(null);
+  const [bar, setBar] = useState<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const measure = () => {
+      const on = box.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+      if (on) setBar({ x: on.offsetLeft, w: on.offsetWidth });
+    };
+    measure();
+    void document.fonts?.ready.then(measure);
+  }, [now]);
   return (
-    <span className="start-switch" role="group" aria-label="Which list">
+    <span ref={box} className="start-switch" role="group" aria-label="Which list">
       <button type="button" aria-pressed={now === "repos"} onClick={() => show("repos")}>
         Your repositories
       </button>
       <button type="button" aria-pressed={now === "recent"} onClick={() => show("recent")}>
         Recent
       </button>
+      <span
+        className="start-switch-bar"
+        aria-hidden="true"
+        style={bar ? { transform: `translateX(${bar.x}px) scaleX(${bar.w})` } : { opacity: 0 }}
+      />
     </span>
   );
 }
 const MAX_RECENT = 6;
 
+/** The projects opened here, newest first, each once. */
 export function recentProjects(): string[] {
   try {
     const list = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]") as unknown;
-    return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
+    if (!Array.isArray(list)) return [];
+    const kept: string[] = [];
+    for (const x of list) {
+      if (typeof x === "string" && !kept.some((k) => sameProject(k, x))) kept.push(x);
+    }
+    return kept;
   } catch {
     return [];
   }
 }
 
 export function rememberProject(input: string) {
-  keepProjects([input, ...recentProjects().filter((x) => x !== input)].slice(0, MAX_RECENT));
+  keepProjects(
+    [input, ...recentProjects().filter((x) => !sameProject(x, input))].slice(0, MAX_RECENT),
+  );
+}
+
+/**
+ * The same project twice: one repo, branch or folder however it was written. A repo opened at a
+ * commit is kept once, at the last commit opened, beside the repo itself.
+ */
+export function sameProject(a: string, b: string): boolean {
+  if (shortName(a).toLowerCase() === shortName(b).toLowerCase()) return true;
+  const commit = (s: string) => /^commit /.test(versionOf(s) ?? "");
+  return commit(a) && commit(b) && repoOf(a)?.toLowerCase() === repoOf(b)?.toLowerCase();
+}
+
+/** The repo a link names, as "owner/repo"; null for a folder. */
+export function repoOf(s: string): string | null {
+  const m = s.match(/github\.com\/([^/\s]+)\/([^/\s#?]+?)(?:\.git)?(?:[/#?]|$)/);
+  return m ? `${m[1]}/${m[2]}` : null;
+}
+
+/** The version a link names: "commit 9da2d20", or a branch's name; null for the latest. */
+export function versionOf(s: string): string | null {
+  if (!repoOf(s)) return null;
+  const name = shortName(s);
+  const at = name.indexOf(" at ");
+  return at > 0 ? name.slice(at + 4) : null;
+}
+
+/** What the page shows, named as `shortName` names a link to it, to mark it "Open now". */
+export function projectKey(s: SourceInfo): string {
+  if (s.type === "local") return plainName(s.root);
+  const repo = `${s.owner}/${s.repo}`;
+  if (s.pinned && s.commit) return `${repo} at commit ${s.commit.slice(0, 7)}`;
+  return s.ref ? `${repo} at ${s.ref}` : repo;
+}
+
+/*
+ * Repos known to be private, by "owner/repo", so a recent one can say it needs a sign-in once
+ * the visitor has signed out, instead of failing when pressed. Only names are kept.
+ */
+const PRIVATE_KEY = "forma.privateRepos";
+export function privateRepos(): string[] {
+  try {
+    const list = JSON.parse(localStorage.getItem(PRIVATE_KEY) ?? "[]") as unknown;
+    return Array.isArray(list) ? list.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+export function markPrivate(repo: string) {
+  const name = repo.toLowerCase();
+  const known = privateRepos();
+  if (known.includes(name)) return;
+  try {
+    localStorage.setItem(PRIVATE_KEY, JSON.stringify([name, ...known].slice(0, 100)));
+  } catch {
+    // Without storage, a private repo in the list just asks to sign in when pressed.
+  }
+  storedChanged();
 }
 
 export function forgetProject(input: string) {
@@ -117,18 +201,25 @@ export const repoQuery = (text: string) =>
     .replace(/\/+$/, "")
     .toLowerCase();
 
+/** A line in a list of projects: what to open, its name, and the repo it is, when known. */
+export interface Offered {
+  input: string;
+  name: string;
+  repo?: GithubRepo | undefined;
+}
+
 /**
- * Signed in, the repos to offer: the ones opened lately first, as they were, then the rest of
- * the visitor's own by when they last changed, all narrowed to what is typed.
+ * Signed in, the repos to offer: the ones opened lately first, as they were (at a commit, say),
+ * then the rest of the visitor's own by when they last changed, all narrowed to what is typed.
  */
-export function reposToOffer(recent: string[], repos: GithubRepo[], typed: string) {
+export function reposToOffer(recent: string[], repos: GithubRepo[], typed: string): Offered[] {
   const mine = new Map(repos.map((r) => [r.name.toLowerCase(), r]));
-  const opened = recent.filter(isGithub).map((input) => ({
-    input,
-    name: shortName(input),
-    repo: mine.get(shortName(input).split(" ")[0]!.toLowerCase()),
-  }));
-  const seen = new Set(opened.map((o) => o.repo?.name));
+  const opened = recent.filter(isGithub).map((input) => {
+    const name = repoOf(input) ?? shortName(input);
+    return { input, name, repo: mine.get(name.toLowerCase()) };
+  });
+  // A repo opened at a commit is listed at that commit and as itself.
+  const seen = new Set(opened.filter((o) => !versionOf(o.input)).map((o) => o.repo?.name));
   const all = [
     ...opened,
     ...repos
@@ -175,19 +266,113 @@ export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: Op
   const github = useGithub();
   const [privateOpen, setPrivate] = useState(false);
   const repos = useRepos();
-  const signedIn = hosted && github?.connected;
+  const signedIn = !!hosted && !!github?.connected;
   const chosen = useStored(shows);
   const listRepos = signedIn && chosen === "repos";
   const allRecent = useStored(recentProjects);
+  const privates = useStored(privateRepos);
   const mine = hosted ? allRecent.filter(isGithub) : allRecent;
+  const offered = Array.isArray(repos) ? reposToOffer(mine, repos, value) : [];
   // A few letters of a name, not a link: Enter opens the first of the visitor's repos it fits.
-  const match =
-    listRepos && Array.isArray(repos) && value.trim() && !isGithub(value.trim())
-      ? reposToOffer(mine, repos, value)[0]
-      : undefined;
+  const match = listRepos && value.trim() && !isGithub(value.trim()) ? offered[0] : undefined;
   const recent = mine.slice(0, rows ?? MAX_RECENT);
   const sample =
-    recent.length < (rows ?? 1) && !recent.some((r) => shortName(r) === shortName(SAMPLE));
+    !signedIn &&
+    recent.length < (rows ?? 1) &&
+    !recent.some((r) => shortName(r) === shortName(SAMPLE));
+
+  /** One line, for a recent project or one of the visitor's repos. */
+  const line = ({ input, name, repo }: Offered, removable: boolean): StartItem => {
+    const short = shortName(input);
+    const version = versionOf(input);
+    const here = !!current && short.toLowerCase() === current.toLowerCase();
+    const known = repoOf(input)?.toLowerCase();
+    const locked = repo?.private ?? (!!known && privates.includes(known));
+    // Signed out, a private repo can't be read: pressing it offers the sign-in instead.
+    const needsSignIn = locked && !!hosted && !github?.connected;
+    const said = version
+      ? version.startsWith("commit ")
+        ? `Commit ${version.slice(7)}`
+        : `Branch ${version}`
+      : null;
+    return {
+      key: input,
+      name,
+      ...(locked && { mark: <LockMark /> }),
+      here,
+      note: here
+        ? version
+          ? `Open now, ${version}`
+          : "Open now"
+        : needsSignIn
+          ? "Sign in to open"
+          : (said ??
+            (repo?.pushedAt
+              ? `Changed ${ago(repo.pushedAt)}`
+              : repo
+                ? "Yours"
+                : isGithub(input)
+                  ? signedIn
+                    ? "Opened before"
+                    : "GitHub"
+                  : input)),
+      go: needsSignIn ? () => setPrivate(true) : () => void submit(input),
+      ...(removable && !rows && { drop: { word: "Remove", go: () => forgetProject(input) } }),
+    };
+  };
+  const recentItems: StartItem[] = [
+    ...recent.map((input) => {
+      const name = repoOf(input) ?? shortName(input);
+      const repo = Array.isArray(repos)
+        ? repos.find((r) => r.name.toLowerCase() === name.toLowerCase())
+        : undefined;
+      return line({ input, name, repo }, true);
+    }),
+    ...(sample
+      ? [
+          {
+            key: SAMPLE,
+            name: shortName(SAMPLE),
+            note: "An example",
+            go: () => void submit(SAMPLE),
+          },
+        ]
+      : []),
+  ];
+  const repoShown = rows ? offered.slice(0, rows) : offered;
+  const repoItems = repoShown.map((o) => line(o, false));
+  const typing = repoQuery(value) !== "";
+  const repoEmpty: ReactNode =
+    repos === null ? (
+      "Listing your repositories"
+    ) : repos === "failed" ? (
+      <>
+        GitHub didn’t list your repositories.{" "}
+        <button type="button" className="link-btn" onClick={() => void refreshRepos(true)}>
+          Try again
+        </button>
+      </>
+    ) : typing ? (
+      isRepo(value) ? (
+        "None of yours. Open it to read the link."
+      ) : (
+        "None of yours match"
+      )
+    ) : (
+      <>
+        Forma can’t read any yet.{" "}
+        {github?.manage && (
+          <a className="link-btn" href={github.manage} target="_blank" rel="noreferrer">
+            Choose repositories
+          </a>
+        )}
+      </>
+    );
+  const all =
+    onAll &&
+    (listRepos
+      ? offered.length > repoShown.length && { count: offered.length, go: onAll }
+      : mine.length > recent.length && { count: mine.length, go: onAll });
 
   // Closing the box stops what it was reading, as Stop does.
   useEffect(() => () => request.current?.abort(), []);
@@ -289,7 +474,9 @@ export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: Op
                 }
               >
                 {github?.connected ? <GithubMark /> : <LockMark />}
-                {github?.connected ? github.login : "Private repo"}
+                <span className="private-btn-words">
+                  {github?.connected ? github.login : "Private repo"}
+                </span>
               </button>
             )
           )
@@ -308,130 +495,35 @@ export function OpenForm({ onOpened, start, fill, rows, onAll, id, current }: Op
           )
         }
       >
-        {listRepos ? (
-          <RepoList
-            repos={repos}
-            recent={mine}
-            typed={value}
-            rows={rows}
-            current={current}
-            manage={github?.manage}
-            onAll={onAll}
-            onPick={(input) => void submit(input)}
-          />
+        {signedIn ? (
+          <>
+            <div className="start-list-head">
+              <ListSwitch now={chosen} />
+              {all && (
+                <button type="button" className="link-btn" onClick={all.go}>
+                  See all {all.count}
+                </button>
+              )}
+            </div>
+            {/* Both lists are laid out, one over the other, and the one shown fades in. */}
+            <div className="swap-panels">
+              <div className={cx("swap-panel", listRepos && "is-open")} inert={!listRepos}>
+                <StartList items={repoItems} empty={repoEmpty} />
+              </div>
+              <div className={cx("swap-panel", !listRepos && "is-open")} inert={listRepos}>
+                <StartList items={recentItems} empty="Nothing opened here yet" />
+              </div>
+            </div>
+          </>
         ) : (
           <StartList
-            title={
-              signedIn ? (
-                <ListSwitch now="recent" />
-              ) : recent.length ? (
-                "Your projects"
-              ) : (
-                "Or try one"
-              )
-            }
-            empty="Nothing opened yet"
-            {...(onAll &&
-              mine.length > recent.length && { all: { count: mine.length, go: onAll } })}
-            items={[
-              ...recent.map((r) => ({
-                key: r,
-                name: shortName(r),
-                note: shortName(r) === current ? "Open now" : isGithub(r) ? "GitHub" : r,
-                here: shortName(r) === current,
-                go: () => void submit(r),
-                ...(!rows && { drop: { word: "Remove", go: () => forgetProject(r) } }),
-              })),
-              ...(sample
-                ? [
-                    {
-                      key: SAMPLE,
-                      name: shortName(SAMPLE),
-                      note: "An example",
-                      go: () => void submit(SAMPLE),
-                    },
-                  ]
-                : []),
-            ]}
+            title={recent.length ? "Your projects" : "Or try one"}
+            {...(all && { all })}
+            items={recentItems}
           />
         )}
       </StartBox>
       {hosted && <PrivateRepos open={privateOpen} onClose={() => setPrivate(false)} />}
     </>
-  );
-}
-
-/** Signed in to GitHub: the repos Forma can read for this visitor, to open with one press. */
-function RepoList({
-  repos,
-  recent,
-  typed,
-  rows,
-  current,
-  manage,
-  onAll,
-  onPick,
-}: {
-  repos: ReturnType<typeof useRepos>;
-  recent: string[];
-  typed: string;
-  rows: number | undefined;
-  current: string | undefined;
-  manage: string | undefined;
-  onAll: (() => void) | undefined;
-  onPick: (input: string) => void;
-}) {
-  const offered = Array.isArray(repos) ? reposToOffer(recent, repos, typed) : [];
-  const shown = rows ? offered.slice(0, rows) : offered;
-  const typing = repoQuery(typed) !== "";
-  const empty =
-    repos === null ? (
-      "Listing your repositories"
-    ) : repos === "failed" ? (
-      <>
-        GitHub didn’t list your repositories.{" "}
-        <button type="button" className="link-btn" onClick={() => void refreshRepos(true)}>
-          Try again
-        </button>
-      </>
-    ) : typing ? (
-      isRepo(typed) ? (
-        "None of yours. Open it to read the link."
-      ) : (
-        "None of yours match"
-      )
-    ) : (
-      <>
-        Forma can’t read any yet.{" "}
-        {manage && (
-          <a className="link-btn" href={manage} target="_blank" rel="noreferrer">
-            Choose repositories
-          </a>
-        )}
-      </>
-    );
-  return (
-    <StartList
-      title={<ListSwitch now="repos" />}
-      {...(onAll && offered.length > shown.length && { all: { count: offered.length, go: onAll } })}
-      empty={empty}
-      items={shown.map(({ input, name, repo }) => ({
-        key: input,
-        name,
-        mark: repo?.private ? <LockMark /> : undefined,
-        note:
-          name === current
-            ? "Open now"
-            : repo
-              ? repo.pushedAt
-                ? `Changed ${ago(repo.pushedAt)}`
-                : repo.private
-                  ? "Private"
-                  : "Public"
-              : "Opened before",
-        here: name === current,
-        go: () => onPick(input),
-      }))}
-    />
   );
 }

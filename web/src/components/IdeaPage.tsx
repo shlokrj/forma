@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Swap } from "./Swap";
 import { buildPrompt } from "../../../src/idea/brief";
 import { applyEdits, hasEdits, keyed, NO_EDITS, withEdit } from "../../../src/idea/edits";
 import { askIdea, type IdeaForm, type ScanPayload } from "../api";
@@ -482,7 +483,7 @@ function Shaped({
                   disabled={!changed && !busy}
                   onClick={busy ? onStop : onShape}
                 >
-                  {busy ? "Stop" : "Update the idea"}
+                  <Swap options={["Update the idea", "Stop"]} shown={busy ? 1 : 0} />
                 </button>
                 {error ? (
                   <span className="start-hint is-error" role="alert">

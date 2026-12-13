@@ -959,18 +959,15 @@ function VersionLine({
   onOpened: (next: ScanPayload) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const { history } = useProjectHistory();
   const s = scan.source;
   if (s.type !== "github" || !s.commit) return null;
-  const at = history?.commits.find((c) => c.sha === s.commit)?.at;
   return (
     <>
       <p className="home-version">
         {s.pinned
           ? "Reading it as it was at commit "
           : `Reading the latest${s.ref ? ` on ${s.ref}` : ""}, commit `}
-        <code>{s.commit.slice(0, 7)}</code>
-        {at ? `, from ${ago(at)}` : ""}.{" "}
+        <code>{s.commit.slice(0, 7)}</code>.{" "}
         <button type="button" className="link-btn" onClick={() => setOpen(true)}>
           {s.pinned ? "Other versions" : "Earlier versions"}
         </button>

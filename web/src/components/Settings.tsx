@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Swap } from "./Swap";
 import { useAgentStatus } from "../agentStatus";
 import { addDrafts, clearDrafts, loadDrafts } from "../ideaDraft";
 import {
@@ -321,26 +322,29 @@ function GithubRow() {
   const github = useGithub();
   const hosted = useHosted();
   const [signing, setSigning] = useState(false);
-  if (!github || (!hosted && !github.connected)) return null;
+  // Laid out while the sign-in is still being asked about, so Settings keeps its size.
+  if (!hosted && !github?.connected) return null;
+  const connected = !!github?.connected;
   return (
     <>
       <Row
         title="GitHub"
         about={
-          github.connected
-            ? `Signed in as ${github.login}, for private repos. Only you see what you open.`
-            : "Sign in to open private repos. Read-only, and only you see them."
+          github === null
+            ? "Checking whether you’re signed in to GitHub."
+            : connected
+              ? `Signed in as ${github.login}, for private repos. Only you see what you open.`
+              : "Sign in to open private repos. Read-only, and only you see them."
         }
       >
-        {github.connected ? (
-          <button type="button" className="btn settings-wide" onClick={() => void signOut()}>
-            Sign out
-          </button>
-        ) : (
-          <button type="button" className="btn settings-wide" onClick={() => setSigning(true)}>
-            Sign in
-          </button>
-        )}
+        <button
+          type="button"
+          className="btn settings-wide"
+          disabled={github === null}
+          onClick={() => (connected ? void signOut() : setSigning(true))}
+        >
+          <Swap options={["Sign in", "Sign out"]} shown={connected ? 1 : 0} />
+        </button>
       </Row>
       <PrivateRepos open={signing} onClose={() => setSigning(false)} />
     </>

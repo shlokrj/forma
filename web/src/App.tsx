@@ -31,6 +31,7 @@ import { TimelineView } from "./components/TimelineView";
 import { isTyping } from "./components/Shortcuts";
 import { sourceName, tabViews, TopBar } from "./components/TopBar";
 import { HistoryContext, useHistoryOf } from "./people";
+import { markPrivate, projectKey } from "./components/OpenProject";
 import { codeModel } from "./codeModel";
 import { isAlert } from "./checks";
 import { docRoute, indexModel } from "./model";
@@ -182,6 +183,11 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
   useEffect(() => amroFor(projectName), [projectName]);
   const ix = useMemo(() => indexModel(scan.model), [scan]);
   const codeIx = useMemo(() => indexModel(codeModel(scan.codeMap)), [scan]);
+  // A private repo is remembered as one, so the lists can say it needs a sign-in after signing out.
+  useEffect(() => {
+    const s = scan.source;
+    if (s.type === "github" && s.private) markPrivate(`${s.owner}/${s.repo}`);
+  }, [scan.source]);
   const past = useHistoryOf(scan);
   const people = useMemo(() => ({ history: past, scan }), [past, scan]);
   const tabs = tabViews(scan);
@@ -408,7 +414,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
         <StartDialog
           open={starting !== null}
           door={starting ?? "project"}
-          project={sourceName(scan).name}
+          project={projectKey(scan.source)}
           onClose={() => setStarting(null)}
           onOpened={(next) => {
             setStarting(null);
