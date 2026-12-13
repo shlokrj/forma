@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { MAX_IDEA } from "../../../src/idea/types";
 import { useAgentStatus } from "../agentStatus";
 import {
@@ -16,6 +16,7 @@ import {
 import { ideaHash } from "../route";
 import { useShaping } from "../shaping";
 import { useStored } from "../stored";
+import { AmroName } from "./AmroName";
 import { Busy } from "./Busy";
 import { Dialog } from "./Dialog";
 import { isRepo } from "./OpenProject";
@@ -38,11 +39,17 @@ const PLACEHOLDER = "An app for… People can… It should never…";
 const enoughWords = (text: string) => text.trim().split(/\s+/).length >= 3;
 
 /** How much room is left, once that matters; until then, who reads it. */
-function useHint(text: string, say: string) {
+function useHint(text: string, say: string): ReactNode {
   const status = useAgentStatus();
   const left = MAX_IDEA - text.length;
   if (left < 500) return `${left.toLocaleString()} characters left`;
-  return status?.ready ? `${say} ${status.provider} reads it.` : say;
+  return status?.ready ? (
+    <>
+      {say} <AmroName /> reads it.
+    </>
+  ) : (
+    say
+  );
 }
 
 interface FormProps {

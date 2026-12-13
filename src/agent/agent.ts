@@ -128,13 +128,13 @@ export async function* runAgent(opts: {
               yield {
                 type: "step",
                 tool: "retry",
-                label: `${short(config.model)} fumbled a step, trying it again`,
+                label: "Amro fumbled a step, trying it again",
               };
               continue;
             }
             const next = await opts.next?.(config, err);
             if (next) {
-              yield { type: "step", tool: "switch", label: switchLabel(config, next, err) };
+              yield { type: "step", tool: "switch", label: switchLabel(config, err) };
               config = next;
               garbled = 0;
               yield { type: "start", provider: config.label, model: config.model };
@@ -157,7 +157,7 @@ export async function* runAgent(opts: {
             // Another model answers now, rather than everyone waiting out this one's minute.
             const next = tries === 0 ? await opts.next?.(config, err) : null;
             if (next) {
-              yield { type: "step", tool: "switch", label: switchLabel(config, next, err) };
+              yield { type: "step", tool: "switch", label: switchLabel(config, err) };
               config = next;
               yield { type: "start", provider: config.label, model: config.model };
               break;
@@ -168,7 +168,7 @@ export async function* runAgent(opts: {
               yield {
                 type: "step",
                 tool: "wait",
-                label: `Waiting ${seconds} s for ${config.label}'s per-minute limit`,
+                label: `Waiting ${seconds} s for a per-minute limit`,
               };
               await (opts.wait ?? sleep)(seconds, signal);
               continue;
@@ -179,7 +179,7 @@ export async function* runAgent(opts: {
           yield {
             type: "step",
             tool: "switch",
-            label: switchLabel(config, next, err),
+            label: switchLabel(config, err),
           };
           config = next;
           yield { type: "start", provider: config.label, model: config.model };
@@ -235,8 +235,8 @@ export async function* runAgent(opts: {
   }
 }
 
-/** "gpt-oss-120b is used up for today, asking gemini-3.8-flash instead" */
-function switchLabel(from: { model: string }, to: { model: string }, err: unknown): string {
+/** "Asking another of Amro's models: gpt-oss-120b is used up for today" */
+function switchLabel(from: { model: string }, err: unknown): string {
   const why =
     err instanceof ModelError && err.daily
       ? "is used up for today"
@@ -245,7 +245,7 @@ function switchLabel(from: { model: string }, to: { model: string }, err: unknow
         : err instanceof ModelError && err.status === 429
           ? "is busy for a minute"
           : "can't answer right now";
-  return `${short(from.model)} ${why}, asking ${short(to.model)} instead`;
+  return `Asking another of Amro's models: ${short(from.model)} ${why}`;
 }
 
 const short = (id: string) => id.split("/").pop()!;

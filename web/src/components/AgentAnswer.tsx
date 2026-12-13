@@ -153,7 +153,8 @@ export function AgentAnswer({
       )}
       {run.status === "done" && run.provider !== "Forma" && (
         <p className="agent-by">
-          Written by {run.model} from the lines it cites. Check them before relying on it.
+          Written by <span title={run.model}>Amro</span> from the lines it cites. Check them before
+          relying on it.
         </p>
       )}
     </article>

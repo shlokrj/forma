@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AmroName } from "./AmroName";
 import { Credit } from "./Credit";
 import { fetchQuestions, type DocKind, type ScanPayload } from "../api";
 import { architectureGraph } from "../archGraph";
@@ -269,11 +270,17 @@ export function OverviewView({ scan, ix, codeIx, navigate, onOpened }: Props) {
           className="home-foot-end"
           title={
             scan.readBy
-              ? `${scan.readBy.model} read ${scan.readBy.docs} ${scan.readBy.docs === 1 ? "doc" : "docs"} to find features, components and milestones. Forma’s rules read the rest.`
+              ? `Amro (${scan.readBy.model}) read ${scan.readBy.docs} ${scan.readBy.docs === 1 ? "doc" : "docs"} to find features, components and milestones. Forma’s rules read the rest.`
               : undefined
           }
         >
-          {scan.readBy ? `Read by ${scan.readBy.model}, ` : "Last read "}
+          {scan.readBy ? (
+            <>
+              Read by <AmroName />,{" "}
+            </>
+          ) : (
+            "Last read "
+          )}
           {new Date(scan.scannedAt).toLocaleTimeString([], { timeStyle: "short" })}
         </span>
       </footer>

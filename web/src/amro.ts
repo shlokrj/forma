@@ -180,3 +180,14 @@ export function useIdeaMood(busy: boolean, error: string | null, answers: number
 /** The turn that asked this question, unless it failed. */
 export const turnFor = (question: string) =>
   turns.findLast((t) => t.question === question && t.run.status !== "error");
+
+const CALL = "forma:call-amro";
+
+/** Open Amro's panel, wherever its corner is on this page. */
+export const callAmro = () => window.dispatchEvent(new Event(CALL));
+
+/** Run `open` whenever something on the page calls Amro. */
+export function onAmroCalled(open: () => void): () => void {
+  window.addEventListener(CALL, open);
+  return () => window.removeEventListener(CALL, open);
+}

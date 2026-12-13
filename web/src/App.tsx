@@ -277,9 +277,9 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
               : reason === "opened"
                 ? "Opened another project"
                 : reason === "read"
-                  ? `Read by ${next.readBy?.model ?? "the model"}`
+                  ? "Read by Amro"
                   : reason === "described"
-                    ? `Code described by ${next.codeMap.describedBy ?? "the model"}`
+                    ? "Code described by Amro"
                     : `Updated: ${reason}`,
           );
         },
@@ -407,7 +407,7 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
                 ? `No model could read the docs. ${reading.error ?? "None answered."} Forma’s rules read them instead.`
                 : reading.state === "done" && reading.error && reading.failed > 0
                   ? `${reading.error} Forma’s rules read the other ${reading.failed} docs. Scan again later to read the rest.`
-                  : `${reading.provider} (${reading.model}) reads the docs to find features, components and milestones in any format.`
+                  : `Amro (${reading.model}) reads the docs to find features, components and milestones in any format.`
               : undefined
           }
         />

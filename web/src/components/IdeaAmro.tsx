@@ -84,7 +84,7 @@ export function IdeaAmro({
     <AmroDock
       mood={mood}
       seeing={<>Looking at {LOOKING[tab]}</>}
-      hint={{ text: "Ask about your idea" }}
+      hint={{ text: "Ask Amro about your idea" }}
       suggestions={SUGGEST[tab]}
       turns={shown}
       busy={busy}

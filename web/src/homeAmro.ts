@@ -16,11 +16,11 @@ const ASKING = /^(what|how|why|who|where|when|which|can|could|do|does|is|are|wil
 const TOPICS: { when: RegExp; text: string }[] = [
   {
     when: /\b(amro|who are you|your name|you do)\b/i,
-    text: "I'm Amro, Forma's helper. In a project I explain what's on your screen with the lines it comes from. On an idea I suggest what to add or leave out. Here I can tell you how Forma works.",
+    text: "I'm Amro, Forma's helper: whichever model the site has, under one name. In a project I explain what's on your screen with the lines it comes from. On an idea I suggest what to add or leave out. Here I can tell you how Forma works.",
   },
   {
     when: /\b(key|model|gemini|groq|openrouter|ollama|ai|llm)\b/i,
-    text: "A project opens without a model: Forma's rules read the usual ways docs are written. A model reads docs written any other way, gives ideas their form, and answers questions in your own words. Gemini, Groq, OpenRouter and Ollama all work.",
+    text: "A project opens without a model: Forma's rules read the usual ways docs are written. With a model, I read docs written any other way, give ideas their form, and answer questions in your own words. Behind me can be Gemini, Groq, OpenRouter or Ollama, and when one is busy I ask another.",
   },
   {
     when: /\b(no docs|without docs|docs? (were|was) deleted|empty)\b/i,

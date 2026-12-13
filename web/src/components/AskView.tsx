@@ -146,7 +146,7 @@ export function AskView({ scan, ix, route, navigate }: Props) {
               type="text"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="Ask about this project"
+              placeholder="Ask Amro about this project"
               autoComplete="off"
               maxLength={500}
             />

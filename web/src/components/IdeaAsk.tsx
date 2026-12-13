@@ -100,7 +100,7 @@ export function IdeaAsk({
             aria-label="Your question"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Ask about your idea"
+            placeholder="Ask Amro about your idea"
             autoComplete="off"
             maxLength={MAX_QUESTION}
           />

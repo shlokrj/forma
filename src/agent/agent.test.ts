@@ -158,7 +158,7 @@ describe("runAgent", () => {
     expect(waits).toEqual([12]);
     expect(events[1]).toMatchObject({
       type: "step",
-      label: "Waiting 12 s for Test's per-minute limit",
+      label: "Waiting 12 s for a per-minute limit",
     });
     expect(events.at(-1)).toEqual({ type: "answer", text: "Done." });
 

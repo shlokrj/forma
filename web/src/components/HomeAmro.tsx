@@ -21,7 +21,7 @@ export function HomeAmro({ onPut }: { onPut: (door: "idea" | "project", value: s
     <AmroDock
       mood={beaming ? "happy" : "idle"}
       seeing={<>Looking at the front page</>}
-      hint={{ text: "Ask about Forma" }}
+      hint={{ text: "Ask Amro about Forma" }}
       suggestions={HOME_SUGGESTIONS.filter((q) => !turns.some((t) => t.question === q))}
       busy={false}
       turns={turns.map((t) => ({

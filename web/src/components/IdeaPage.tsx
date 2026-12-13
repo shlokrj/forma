@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AmroName } from "./AmroName";
 import { Swap } from "./Swap";
 import { buildPrompt } from "../../../src/idea/brief";
 import { applyEdits, hasEdits, keyed, NO_EDITS, withEdit } from "../../../src/idea/edits";
@@ -372,11 +373,15 @@ function Shaped({
               )}
             </div>
             <p className="ws-meta">
-              {form.by
-                ? `Read by ${form.by.provider} (${form.by.model}).`
-                : `Read by Forma's own rules, which go only by the words you used.${
-                    form.note ? ` ${form.note}` : ""
-                  }`}
+              {form.by ? (
+                <span title={`${form.by.provider}, ${form.by.model}`}>
+                  Read by <AmroName />.
+                </span>
+              ) : (
+                `Read by Forma's own rules, which go only by the words you used.${
+                  form.note ? ` ${form.note}` : ""
+                }`
+              )}
             </p>
           </header>
 

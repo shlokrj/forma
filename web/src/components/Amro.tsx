@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { askAmro, forgetAmro, useAmro, useAmroMood, type Mood } from "../amro";
+import { askAmro, forgetAmro, onAmroCalled, useAmro, useAmroMood, type Mood } from "../amro";
 import type { ModelIndex } from "../model";
 import { onScreen, useShown } from "../onScreen";
 import type { Route } from "../route";
@@ -69,7 +69,7 @@ export function AmroDock({
   mood: Mood;
   /** "Looking at …" */
   seeing: ReactNode;
-  /** What the input and the blob's tip say: "Ask about Core scanner and CLI". */
+  /** What the input and the blob's tip say: "Ask Amro about Core scanner and CLI". */
   hint: { text: string; strong?: string };
   suggestions: string[];
   turns: DockTurn[];
@@ -104,6 +104,9 @@ export function AmroDock({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  // "Amro" in the page's words opens it too.
+  useEffect(() => onAmroCalled(() => setOpen(true)), []);
 
   useEffect(() => {
     if (open) input.current?.focus({ preventScroll: true });
@@ -321,8 +324,8 @@ export function Amro({
       }
       hint={
         here.subject
-          ? { text: "Ask about", strong: here.subject }
-          : { text: "Ask about this project" }
+          ? { text: "Ask Amro about", strong: here.subject }
+          : { text: "Ask Amro about this project" }
       }
       suggestions={here.suggestions}
       busy={last?.run.status === "running"}

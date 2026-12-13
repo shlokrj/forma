@@ -169,7 +169,7 @@ function General({ project }: { project?: OpenNow }) {
           !status
             ? "Looking…"
             : status.ready
-              ? `${status.provider} (${status.model}) shapes ideas and answers questions${
+              ? `Amro shapes ideas and answers questions with ${status.provider}'s ${status.model}${
                   status.source === "local" ? ", on this computer." : "."
                 }`
               : "None is connected, so Forma's own rules read ideas and docs."
@@ -290,7 +290,7 @@ function Data({ onGone }: { onGone: () => void }) {
         All of this is kept in this browser only.
         {status?.ready &&
           status.source !== "local" &&
-          ` ${status.provider} is sent an idea when you give it form, and what you ask.`}
+          ` Amro sends ${status.provider} an idea when you give it form, and what you ask.`}
         {hosted &&
           " The project that is open here is open for everyone using this site, so keep to public ones."}
       </p>

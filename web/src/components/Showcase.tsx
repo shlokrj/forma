@@ -66,7 +66,7 @@ const CAN: { title: string; items: Can[] }[] = [
       },
       {
         id: "ask",
-        name: "Ask about it",
+        name: "Ask Amro about it",
         what: ["Answers in plain words,", "with the lines they come from."],
         swatch: "lilac",
         wide: true,
