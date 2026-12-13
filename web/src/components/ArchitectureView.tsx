@@ -1,6 +1,7 @@
 import {
   Background,
   BackgroundVariant,
+  ControlButton,
   Controls,
   MarkerType,
   ReactFlow,
@@ -10,8 +11,16 @@ import {
   type NodeTypes,
 } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Entity, RelationType } from "../api";
-import { architectureGraph, busiestTop, layoutArchitecture, type ArchNode } from "../archGraph";
+import type { Entity, RelationType, ScanPayload } from "../api";
+import { toMermaid } from "../mapMermaid";
+import {
+  ARCH_H,
+  ARCH_W,
+  architectureGraph,
+  busiestTop,
+  layoutArchitecture,
+  type ArchNode,
+} from "../archGraph";
 import { KIND_KEY_ORDER, kindOfEntity, swatchFill } from "../kinds";
 import { entityRoute, impact, type ModelIndex } from "../model";
 import type { Route } from "../route";
@@ -24,6 +33,7 @@ import { TourCard } from "./TourCard";
 import { Presence, useSettling } from "./Presence";
 import { withTransition } from "../transition";
 import { architectureTour } from "../tour";
+import { counterparts } from "../counterpart";
 import { GroupLabel } from "./GroupLabel";
 import { useMatchCursor, type MatchState, type SearchStep } from "../search";
 import { reduceMotion } from "../look";
@@ -42,6 +52,8 @@ const CODE_RELATION_KEYS: { type: RelationType; label: string }[] = [
 const groupKey = (e: Entity) => kindOfEntity(e).key;
 
 interface Props {
+  /** For links from a copied diagram to the repo on GitHub. */
+  scan?: ScanPayload;
   ix: ModelIndex;
   /** The project read from its code alone (decision 028). */
   codeIx: ModelIndex;
@@ -62,6 +74,12 @@ let lastFrom: From | null = null;
  * The first view of the map: all of it if it fits at a size the cards can be read, otherwise
  * its middle at that size, to pan from. Zooming out further is the reader's choice.
  */
+/** The smallest zoom a picked part is shown at: below it, card names can't be read. */
+const READABLE = 0.62;
+
+/** Past this many parts in a change's reach, only the picked part's own arrows are lit. */
+const WIDE_REACH = 8;
+
 /** Past this many arrows, they are drawn faintly until a part is hovered or picked. */
 const DENSE = 40;
 
@@ -136,6 +154,11 @@ export function ArchitectureView(props: Props) {
       key={from}
       {...props}
       ix={from === "code" ? codeIx : ix}
+      otherIx={from === "code" ? (fromDocs ? ix : null) : fromCode ? codeIx : null}
+      onOther={(id) => {
+        lastFrom = from === "code" ? "docs" : "code";
+        navigate({ from: lastFrom, entity: id, tour: false }, { replace: true });
+      }}
       from={from}
       switcher={switcher}
       onCode={fromCode ? () => pick("code") : null}
@@ -150,10 +173,20 @@ function ArchitectureMap({
   query,
   step: searchStep,
   onMatchCount,
+  scan,
   from,
   switcher,
   onCode,
-}: Props & { from: From; switcher: ReactNode; onCode: (() => void) | null }) {
+  otherIx,
+  onOther,
+}: Props & {
+  from: From;
+  switcher: ReactNode;
+  onCode: (() => void) | null;
+  /** The other reading of the architecture, to say what a part is called there. */
+  otherIx: ModelIndex | null;
+  onOther: (id: string) => void;
+}) {
   const rf = useReactFlow();
   const pane = useRef<HTMLElement>(null);
   const graph = useMemo(() => architectureGraph(ix), [ix]);
@@ -191,27 +224,61 @@ function ArchitectureMap({
   const selected = inGraph(route.entity) ? route.entity : null;
   const selectedEntity = selected ? ix.byId.get(selected) : undefined;
 
-  /** Fit the entity and everything its impact reaches, to the right of the inspector. */
+  /**
+   * Bring the entity and the parts it touches directly into view, to the right of the inspector,
+   * at a size its cards can be read. When its neighbours are too spread out for that, the entity
+   * is centred at a readable size instead of shrinking the map to fit them all.
+   */
   const frame = useCallback(
     (id: string) => {
-      const { dependents, dependencies } = impact(ix, id);
-      const shown = new Set(layout.nodes.map((n) => n.id));
-      const ids = [
+      const el = pane.current;
+      const shown = new Map(rf.getNodes().map((n) => [n.id, n]));
+      const self = shown.get(id);
+      if (!el || !self) return;
+      const near = new Set([
         id,
-        ...dependents.map((r) => r.entity.id),
-        ...dependencies.map((r) => r.entity.id),
-      ];
+        ...(ix.out.get(id) ?? []).map((r) => r.target),
+        ...(ix.in.get(id) ?? []).map((r) => r.source),
+      ]);
       const narrow = window.matchMedia("(max-width: 760px)").matches;
-      void rf.fitView({
-        nodes: ids.filter((x) => shown.has(x)).map((x) => ({ id: x })),
-        padding: narrow
-          ? { top: "136px", right: "24px", bottom: "56%", left: "24px" }
-          : { top: "120px", right: "56px", bottom: "96px", left: "400px" },
-        maxZoom: 1,
-        duration: reduceMotion() ? 0 : 450,
-      });
+      const pad = narrow
+        ? { top: 136, right: 24, bottom: el.clientHeight * 0.56, left: 24 }
+        : { top: 120, right: 56, bottom: 96, left: 400 };
+      const room = {
+        w: el.clientWidth - pad.left - pad.right,
+        h: el.clientHeight - pad.top - pad.bottom,
+      };
+      const nodes = [...near].flatMap((x) => (shown.has(x) ? [shown.get(x)!] : []));
+      const b = rf.getNodesBounds(nodes);
+      const fits = Math.min(1, room.w / b.width, room.h / b.height);
+      const duration = reduceMotion() ? 0 : 450;
+      if (fits >= READABLE) {
+        void rf.fitView({
+          nodes: nodes.map((n) => ({ id: n.id })),
+          padding: {
+            top: `${pad.top}px`,
+            right: `${pad.right}px`,
+            bottom: `${pad.bottom}px`,
+            left: `${pad.left}px`,
+          },
+          maxZoom: 1,
+          duration,
+        });
+        return;
+      }
+      const zoom = 0.8;
+      const cx = self.position.x + ARCH_W / 2;
+      const cy = self.position.y + ARCH_H / 2;
+      void rf.setViewport(
+        {
+          x: pad.left + room.w / 2 - cx * zoom,
+          y: pad.top + room.h / 2 - cy * zoom,
+          zoom,
+        },
+        { duration },
+      );
     },
-    [ix, layout.nodes, rf],
+    [ix, rf],
   );
 
   // The inspector opens on the left, so always bring the selection and its reach into view.
@@ -355,11 +422,16 @@ function ArchitectureMap({
         // The tour animates the arrows it follows, in the direction they point.
         if (tourFlow) return tourFlow.has(e.id) ? { ...e, className: "is-flow" } : e;
         if (reach === null) return e;
-        // A change travels against the arrow: from the target to whatever points at it.
+        // A change travels against the arrow: from the target to whatever points at it. When it
+        // reaches much of the map, only the picked part's own arrows light up; the cards further
+        // on stay marked, so the map is not one tangle of moving lines.
+        const wide = reach.affected.size + reach.upstream.size > WIDE_REACH;
         const lit =
-          reach.affected.has(e.source) && (e.target === focus || reach.affected.has(e.target));
+          reach.affected.has(e.source) &&
+          (e.target === focus || (!wide && reach.affected.has(e.target)));
         const upstream =
-          reach.upstream.has(e.target) && (e.source === focus || reach.upstream.has(e.source));
+          reach.upstream.has(e.target) &&
+          (e.source === focus || (!wide && reach.upstream.has(e.source)));
         if (!lit && !upstream) return e;
         return {
           ...e,
@@ -517,7 +589,9 @@ function ArchitectureMap({
         proOptions={{ hideAttribution: true }}
       >
         <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} color="#d6d6cf" />
-        <Controls showInteractive={false} position="bottom-right" />
+        <Controls showInteractive={false} position="bottom-right">
+          <CopyMermaid text={() => toMermaid(graph, scan?.source)} />
+        </Controls>
       </ReactFlow>
 
       <Presence>
@@ -544,6 +618,14 @@ function ArchitectureMap({
               onSource={(doc, line) => navigate({ doc, line })}
               onClose={() => navigate({ entity: null }, { replace: true })}
               showImpact
+              elsewhere={
+                otherIx
+                  ? {
+                      items: counterparts(selectedEntity, otherIx),
+                      onPick: (e) => onOther(e.id),
+                    }
+                  : null
+              }
             />
           </div>
         )}
@@ -614,5 +696,49 @@ function ArchitectureMap({
         </ul>
       </aside>
     </main>
+  );
+}
+
+/** Copy the map as a Mermaid flowchart, for a README; the icon says it worked, nothing moves. */
+function CopyMermaid({ text }: { text: () => string }) {
+  const [done, setDone] = useState(false);
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(() => setDone(false), 1600);
+    return () => clearTimeout(t);
+  }, [done]);
+  return (
+    <ControlButton
+      title={done ? "Copied" : "Copy as a Mermaid diagram, for a README"}
+      aria-label={done ? "Copied" : "Copy as a Mermaid diagram"}
+      onClick={() => {
+        void navigator.clipboard?.writeText(text()).then(() => setDone(true));
+      }}
+    >
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+        {done ? (
+          <path d="M3.5 8.5l3 3 6-7" stroke="currentColor" strokeWidth="1.6" fill="none" />
+        ) : (
+          <>
+            <rect
+              x="5"
+              y="5"
+              width="8"
+              height="8"
+              rx="2"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              fill="none"
+            />
+            <path
+              d="M3 10.5V4.5A1.5 1.5 0 0 1 4.5 3h6"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              fill="none"
+            />
+          </>
+        )}
+      </svg>
+    </ControlButton>
   );
 }

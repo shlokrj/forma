@@ -589,7 +589,8 @@ code {
   cursor: pointer;
   transition:
     border-color 150ms var(--ease),
-    box-shadow 150ms var(--ease);
+    box-shadow 150ms var(--ease),
+    transform 220ms var(--ease);
 }
 .doc-card:hover {
   border-color: var(--rule-strong);
@@ -663,12 +664,19 @@ code {
 .has-focus .react-flow__node-file:not(.is-near) {
   opacity: 0.32;
 }
+/* The picked card stands out wherever it is: an ink ring, a halo in Forma's accent, lifted
+   above the arrows and its neighbours. */
+.react-flow__node.is-selected {
+  z-index: 1000 !important;
+}
 .react-flow__node.is-selected .doc-card,
 .react-flow__node.is-selected .arch-card {
   border-color: var(--ink);
   box-shadow:
-    0 0 0 1px var(--ink),
+    0 0 0 2px var(--ink),
+    0 0 0 8px color-mix(in srgb, var(--apricot-deep) 26%, transparent),
     var(--shadow-md);
+  transform: translateY(-2px);
 }
 .react-flow__node.is-lit .doc-title-text,
 .react-flow__node.is-match .doc-title-text {
@@ -2136,7 +2144,8 @@ code {
   cursor: pointer;
   transition:
     border-color 150ms var(--ease),
-    box-shadow 150ms var(--ease);
+    box-shadow 150ms var(--ease),
+    transform 220ms var(--ease);
 }
 .arch-card:hover {
   border-color: var(--rule-strong);

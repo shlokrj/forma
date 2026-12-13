@@ -256,7 +256,9 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
                 ? "Opened another project"
                 : reason === "read"
                   ? `Read by ${next.readBy?.model ?? "the model"}`
-                  : `Updated: ${reason}`,
+                  : reason === "described"
+                    ? `Code described by ${next.codeMap.describedBy ?? "the model"}`
+                    : `Updated: ${reason}`,
           );
         },
         (err: Error) => setRescanError(err.message),

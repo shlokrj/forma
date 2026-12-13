@@ -140,6 +140,7 @@ The code map (`src/code/map.ts`, decision 028), returned as `ScanResult.codeMap`
 - Links: each import is matched to a file (relative paths with extensions and index files, `.js` written for `.ts`, tsconfig `paths` and `baseUrl`, workspace package names, Python packages from the repo's roots, Go module paths, Rust `crate::`, `super::`, `mod` and other crates, Java, Kotlin, PHP and C# by path suffix). An import from one part into another adds to the link between them, with up to three example lines. Files imported by the most others are a part's key files.
 - Services: imports that stay outside the repo are matched to a table of services by package (Postgres, MySQL, SQLite, MongoDB, Redis, Supabase, Firebase, Stripe, Anthropic, OpenAI, Gemini, AWS, email, Slack, Kafka, job queues, GitHub, sign-in, Sentry, …), and so are docker compose images. An ORM (Prisma, Drizzle, SQLAlchemy, GORM) is drawn as the database it reaches when the code names one.
 - Stack: languages by lines, and frameworks from imports and package.json (React, Next.js, Vue, Svelte, Express, Fastify, FastAPI, Django, Flask, Gin, Spring, Rails, …).
+- Named by a model (`src/code/describe.ts`, decision 029): after the docs are read, the reading's model gets the map in one request and answers a name and a sentence per part id, and one for the project. `checkWords` keeps only real ids and short, unique names that are not paths; the answer is cached under `code-words/` by the request and model. The server keeps it beside the open project and applies it (`applyWords`) to every payload as `CodePart.title` and `summary` and `CodeMap.about` and `describedBy`, and tells open pages with a scan event (reason `described`).
 - On the page (`codeModel.ts`), parts and services become components with `attrs.origin = "code"` and links become `depends_on` relations citing the import line, so the architecture view, Up close, the tour and change impact draw them unchanged; `kindOfEntity` (kinds.ts) gives their label and swatch by kind.
 
 Verification (`src/verify/`, decision 008):
@@ -158,7 +159,7 @@ Verification (`src/verify/`, decision 008):
 
 ### 6. Views
 
-The Architecture view reads from the docs or the code (decision 028): a Docs | Code switch beside Map | Up close, kept in the address as `from=code`. A project whose docs name no parts opens on the code; one with no docs at all opens with only Overview and Architecture, and its overview says what the code is and offers the docs it used to have.
+The Architecture view reads from the docs or the code (decision 028): a Docs | Code switch beside Map | Up close, kept in the address as `from=code`. A picked part says what it is on the other side (`counterpart.ts`: shared word starts, short names such as db, and code paths the docs mention) and opens it there. Picking a part frames it with the parts it touches directly, and when those are too far apart to read, centres it at 0.8 instead of zooming out; past eight parts in a change's reach, only its own arrows light up. The map copies as Mermaid (`mapMermaid.ts`), with GitHub links for a GitHub project. A project whose docs name no parts opens on the code; one with no docs at all opens with only Overview and Architecture, and its overview says what the code is and offers the docs it used to have.
 
 All views are projections of the project model:
 

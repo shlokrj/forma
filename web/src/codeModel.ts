@@ -44,7 +44,7 @@ const at = (path: string, line: number, evidence: string): EntitySource => ({
 const plural = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString()} ${n === 1 ? one : many}`;
 
-function partEntity(p: CodePart): Entity {
+function partEntity(p: CodePart, by: string | undefined): Entity {
   const entries = p.entries.slice(0, 2).map((e) => at(e, 1, "where a program starts"));
   const key = p.key
     .filter((k) => !p.entries.includes(k.path))
@@ -54,10 +54,15 @@ function partEntity(p: CodePart): Entity {
   return {
     id: p.id,
     type: "component",
-    name: p.name,
-    aliases: [],
+    name: p.title ?? p.name,
+    // The folder's name stays findable once a model has named the part.
+    aliases: p.title && p.title !== p.name ? [p.name] : [],
     confidence: 1,
-    sources: [...entries, ...key].slice(0, 4),
+    sources: [
+      ...[...entries, ...key].slice(0, 4),
+      // How ModelSummary knows whose words the summary is.
+      ...(p.summary && by ? [at(p.key[0]?.path ?? p.files[0]!, 1, `read as a part by ${by}`)] : []),
+    ],
     status: "unknown",
     attrs: {
       origin: "code",
@@ -70,6 +75,7 @@ function partEntity(p: CodePart): Entity {
       langs: p.langs.map((l) => l.lang).join(","),
       routes: String(p.routes),
       ...(p.pkg ? { pkg: p.pkg } : {}),
+      ...(p.summary ? { summary: p.summary } : {}),
     },
     facts: [],
     items: [],
@@ -126,7 +132,10 @@ export function codeModel(map: CodeMap): ProjectModel {
     }
   }
   return {
-    entities: [...map.parts.map(partEntity), ...map.services.map(serviceEntity)],
+    entities: [
+      ...map.parts.map((p) => partEntity(p, map.describedBy)),
+      ...map.services.map(serviceEntity),
+    ],
     relations,
     tokens: [],
   };

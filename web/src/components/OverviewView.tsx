@@ -98,6 +98,7 @@ export function OverviewView({ scan, ix, codeIx, navigate, onOpened }: Props) {
           {noDocs ? (
             <>
               <p className="home-lede">
+                {map.about ? `${map.about} ` : ""}
                 It has no docs yet, so Forma read the code: {plural(map.files, "file")} of {stack},
                 in {plural(map.parts.length, "part")}
                 {map.services.length

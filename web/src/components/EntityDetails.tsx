@@ -17,10 +17,20 @@ interface Props {
   onClose: () => void;
   /** Show what a change to this entity would affect. */
   showImpact?: boolean;
+  /** What it is called on the other side: in the code for a doc part, in the docs for a code one. */
+  elsewhere?: { items: Entity[]; onPick: (e: Entity) => void } | null;
 }
 
 /** Everything the model knows about one entity, with a source for each line. */
-export function EntityDetails({ ix, entity, onEntity, onSource, onClose, showImpact }: Props) {
+export function EntityDetails({
+  ix,
+  entity,
+  onEntity,
+  onSource,
+  onClose,
+  showImpact,
+  elsewhere,
+}: Props) {
   const e = entity;
   const kind = kindOfEntity(e);
   const code = isFromCode(e);
@@ -89,6 +99,35 @@ export function EntityDetails({ ix, entity, onEntity, onSource, onClose, showImp
       <ModelSummary entity={e} className="details-summary" />
 
       {code && <InTheCode entity={e} />}
+
+      {elsewhere && elsewhere.items.length > 0 && (
+        <section className="details-section">
+          <h3>{code ? "In the docs" : "In the code"}</h3>
+          <ul className="details-list">
+            {elsewhere.items.map((other) => (
+              <li key={other.id}>
+                <button
+                  type="button"
+                  className="rail-entity"
+                  title={code ? "See it as the docs draw it" : "See it as the code draws it"}
+                  onClick={() => elsewhere.onPick(other)}
+                >
+                  <span
+                    className="rail-swatch"
+                    style={{ background: swatchFill(kindOfEntity(other).swatch) }}
+                  />
+                  <span>{displayName(other)}</span>
+                  <span className="muted">
+                    {isFromCode(other) && other.attrs.folder
+                      ? other.attrs.folder
+                      : kindOfEntity(other).label}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {e.attrs.description && (
         <section className="details-section">
@@ -168,11 +207,13 @@ export function EntityDetails({ ix, entity, onEntity, onSource, onClose, showImp
       <section className="details-section">
         <h3>{code ? "Files to start with" : "Where this comes from"}</h3>
         <ul className="src-list">
-          {e.sources.map((s, i) => (
-            <li key={i}>
-              <SourceLink anchor={s.anchor} onOpen={onSource} /> {s.evidence}
-            </li>
-          ))}
+          {(code ? e.sources.filter((s) => !s.evidence.startsWith("read as")) : e.sources).map(
+            (s, i) => (
+              <li key={i}>
+                <SourceLink anchor={s.anchor} onOpen={onSource} /> {s.evidence}
+              </li>
+            ),
+          )}
         </ul>
       </section>
     </article>
