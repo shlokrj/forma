@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { runAgent, type ChatFn, type Turn } from "../agent/agent.js";
 import { localAnswer } from "../agent/local.js";
 import { parseScreen, screenBrief, see, type Screen } from "../agent/screen.js";
-import { createPool, modelKey, type ReadyModel } from "../agent/pool.js";
+import { createPool, lastsLong, modelKey, type ReadyModel } from "../agent/pool.js";
 import { chat as providerChat, type ConfigSource, type listModels } from "../agent/provider.js";
 import { applyWords, describeCode, type CodeWords } from "../code/describe.js";
 import { askIdea, shapeIdea } from "../idea/shape.js";
@@ -1100,7 +1100,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         res.on("close", () => stop.abort());
         // The parts as the page names them: a model's words when it gave some (decision 029).
         const scanNow = { ...current!, codeMap: applyWords(current!.codeMap, ws.words()) };
-        const tools = { scan: scanNow, cx: ws.queryContext() };
+        const tools = { scan: scanNow, cx: ws.queryContext(), history: () => ws.history() };
         // What the person has on screen (decision 030).
         const seen = screen ? see(screen, scanNow, tools.cx, scanNow.codeMap) : null;
         const asked = new Set(model.config ? [modelKey(model.config)] : []);
@@ -1114,8 +1114,11 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
               ...(options.agent?.chat ? { chat: options.agent.chat } : {}),
               signal: stop.signal,
               next: async (config, err) => {
-                pool.spend(config, err);
-                const { config: other } = await pool.pick("ask");
+                // Out for a while, out for a minute, or only fumbling this question.
+                const { status, retryAfter } = err;
+                if (lastsLong(err)) pool.spend(config, err);
+                else if (status === 429) pool.rest(config, (retryAfter ?? 30) * 1000);
+                const { config: other } = await pool.pick("ask", asked);
                 if (!other || asked.has(modelKey(other))) return null;
                 asked.add(modelKey(other));
                 return other;

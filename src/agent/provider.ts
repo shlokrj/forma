@@ -226,6 +226,11 @@ export class ModelError extends Error {
     readonly retryAfter?: number,
     /** The limit hit is for the day: waiting a minute won't help. */
     readonly daily?: boolean,
+    /**
+     * The model wrote something the provider couldn't read, as a tool call that isn't JSON
+     * (Groq's "tool_use_failed"). Another try, or another model, usually does better.
+     */
+    readonly badOutput?: boolean,
   ) {
     super(message);
   }
@@ -273,9 +278,19 @@ async function modelError(cfg: ModelConfig, res: Response): Promise<ModelError> 
       after,
     );
   }
+  const garbled =
+    res.status === 400 &&
+    /tool_use_failed|failed_generation|parsing failed|could not be parsed|tool call validation|output_parse_failed|invalid tool call/i.test(
+      text,
+    );
   return new ModelError(
-    `${cfg.label} answered ${res.status}${detail ? `: ${detail.slice(0, 240)}` : ""}`,
+    garbled
+      ? `${cfg.label}'s model wrote a step Forma couldn't read.`
+      : `${cfg.label} answered ${res.status}${detail ? `: ${detail.slice(0, 240)}` : ""}`,
     res.status,
+    undefined,
+    undefined,
+    garbled,
   );
 }
 

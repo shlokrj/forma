@@ -51,6 +51,37 @@ describe("tools", () => {
     expect(await runTool(tc, "nope", {})).toMatch(/no tool/);
   });
 
+  it("history says who did what, one person's commits, and who changed a folder", async () => {
+    const at = (d: number) => `2026-11-${String(d).padStart(2, "0")}T12:00:00Z`;
+    const h = {
+      commits: [
+        { sha: "a".repeat(40), at: at(3), by: 1, subject: "Add login", files: 2 },
+        { sha: "b".repeat(40), at: at(2), by: 0, subject: "Write the spec", files: 1 },
+        { sha: "c".repeat(40), at: at(1), by: 0, subject: "Start", files: 1 },
+      ],
+      people: [
+        { name: "Ana Diaz", login: "anadiaz", commits: 2, first: at(1), last: at(2) },
+        { name: "Mihir K", commits: 1, first: at(3), last: at(3) },
+      ],
+      files: {
+        "docs/spec.md": [[0, 2]] as [number, number][],
+        "src/auth/login.ts": [[1, 1]] as [number, number][],
+      },
+      more: false,
+    };
+    const ctx = { ...tc, history: async () => h };
+    expect(await runTool(ctx, "history", {})).toMatch(/2 people made all 3 commits/);
+    const mihir = await runTool(ctx, "history", { person: "mihir" });
+    expect(mihir).toContain("[commit aaaaaaa] 2026-11-03 Mihir K: Add login");
+    expect(mihir).toContain("src/auth/login.ts (1)");
+    expect(await runTool(ctx, "history", { person: "zoe" })).toMatch(/Nobody called "zoe"/);
+    expect(await runTool(ctx, "history", { path: "docs" })).toMatch(
+      /Ana Diaz \(@anadiaz\): 2 changes, 100%/,
+    );
+    expect(await runTool(ctx, "history", { words: "login" })).toContain("Add login");
+    expect(await runTool(tc, "history", {})).toMatch(/no git history/);
+  });
+
   it("checks lists the disagreements", async () => {
     expect(await runTool(tc, "checks", {})).toMatch(/contradicted|missing|stale/);
   });
@@ -158,6 +189,57 @@ describe("runAgent", () => {
     // It starts from the question: the first model's tool calls mean nothing to the second.
     expect(seen.at(-1)).toEqual({ provider: "Other", roles: ["system", "user"] });
     expect(events).toContainEqual({ type: "start", provider: "Other", model: "m2" });
+    expect(events.at(-1)).toEqual({ type: "answer", text: "Done." });
+  });
+
+  it("asks again after a fumbled step, then answers in words with what it found", async () => {
+    const garbled = () => new ModelError("fumbled", 400, undefined, undefined, true);
+    const asked: (boolean | undefined)[] = [];
+    let calls = 0;
+    const chat: ChatFn = async (_cfg, _m, tools, _s, opts) => {
+      asked.push(opts?.temperature !== undefined);
+      calls++;
+      if (calls === 1) throw garbled();
+      if (calls === 2) return { content: "Fine.", toolCalls: [] };
+      throw new Error("not reached");
+    };
+    const events: AgentEvent[] = [];
+    for await (const e of runAgent({ question: "q", tools: tc, config, chat })) events.push(e);
+    expect(events.at(-1)).toEqual({ type: "answer", text: "Fine." });
+    // The second try is steadier.
+    expect(asked).toEqual([false, true]);
+
+    // Fumbling every time, with no other model: one last answer without tools.
+    const tools: (unknown[] | null)[] = [];
+    const always: ChatFn = async (_cfg, _m, t) => {
+      tools.push(t);
+      if (t) throw garbled();
+      return { content: "From what I found.", toolCalls: [] };
+    };
+    const out: AgentEvent[] = [];
+    for await (const e of runAgent({ question: "q", tools: tc, config, chat: always })) out.push(e);
+    expect(tools.map((t) => !!t)).toEqual([true, true, true, false]);
+    expect(out.at(-1)).toEqual({ type: "answer", text: "From what I found." });
+  });
+
+  it("asks another model at once when this one is busy for a minute", async () => {
+    const waits: number[] = [];
+    const chat: ChatFn = async (cfg) => {
+      if (cfg.label === "Test") throw new ModelError("busy", 429, 20);
+      return { content: "Done.", toolCalls: [] };
+    };
+    const other = { ...config, label: "Other", model: "m2" };
+    const events: AgentEvent[] = [];
+    for await (const e of runAgent({
+      question: "q",
+      tools: tc,
+      config,
+      chat,
+      next: async () => other,
+      wait: async (s) => void waits.push(s),
+    }))
+      events.push(e);
+    expect(waits).toEqual([]);
     expect(events.at(-1)).toEqual({ type: "answer", text: "Done." });
   });
 

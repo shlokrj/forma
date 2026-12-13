@@ -27,11 +27,15 @@ export interface ModelPool {
   /** The model to use now. When all are used up, the first one, so its own message is shown. */
   pick(
     use: ModelUse,
+    /** Models already tried for this question, by `modelKey`: another one, if there is one. */
+    skip?: Set<string>,
   ): Promise<{ config: ReadyModel | null; source?: ConfigSource; error?: string }>;
   /** Every model that can be reached, for readings any of them made before. */
   all(): Promise<ReadyModel[]>;
   /** This one refused for longer than a minute: pass over it for a while. */
   spend(config: ReadyModel, err?: unknown): void;
+  /** This one asked to wait a little (a per-minute limit): pass over it for that long. */
+  rest(config: ReadyModel, ms: number): void;
 }
 
 export function createPool(opts: {
@@ -71,7 +75,7 @@ export function createPool(opts: {
   const isSpent = (m: ReadyModel) => (spentUntil.get(modelKey(m)) ?? 0) > now();
 
   return {
-    async pick(use) {
+    async pick(use, skip) {
       const order = ORDER[use];
       const sorted = [...(await configs())].sort(
         (a, b) => order.indexOf(a.config.provider) - order.indexOf(b.config.provider),
@@ -82,9 +86,10 @@ export function createPool(opts: {
       for (const c of sorted) {
         try {
           const models = await modelsOf(c.config);
-          const config = models.find((m) => !isSpent(m));
+          const config = models.find((m) => !isSpent(m) && !skip?.has(modelKey(m)));
           if (config) return { config, source: c.source };
-          fallback ??= { config: models[0]!, source: c.source };
+          if (!skip?.has(modelKey(models[0]!)))
+            fallback ??= { config: models[0]!, source: c.source };
         } catch (err) {
           error ??= err instanceof Error ? err.message : String(err);
           source ??= c.source;
@@ -108,6 +113,10 @@ export function createPool(opts: {
           ? 5 * MINUTE
           : 60 * MINUTE;
       spentUntil.set(modelKey(config), now() + ms);
+    },
+    rest(config, ms) {
+      const until = now() + ms;
+      if ((spentUntil.get(modelKey(config)) ?? 0) < until) spentUntil.set(modelKey(config), until);
     },
   };
 }

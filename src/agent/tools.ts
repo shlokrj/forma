@@ -17,14 +17,17 @@ import {
 } from "../query/index.js";
 import type { ScanResult } from "../scan.js";
 import type { ToolSpec } from "./provider.js";
+import type { History } from "../ingest/history.js";
 
 export interface ToolContext {
   scan: ScanResult;
   cx: QueryContext;
+  /** The project's commits and who made them (decision 035), when it has a history. */
+  history?: () => Promise<History | null>;
 }
 
 /** Results are cut to this many characters, to keep the conversation small for free tiers. */
-const MAX_RESULT = 7000;
+const MAX_RESULT = 5000;
 const MAX_LINES = 220;
 
 const ENTITY_TYPES: EntityType[] = [
@@ -117,6 +120,15 @@ export const TOOL_SPECS: ToolSpec[] = [
     ["path"],
   ),
   fn(
+    "history",
+    "Who worked on the project, from its git commits. With nothing: everyone, their commits and the folders they changed most. With person: that person's commits and files. With path: who changed that file or folder. With words: commits whose message has them. Use for questions about people, authors, who did what, or when something changed.",
+    {
+      person: str("A name or GitHub username, or part of one, e.g. 'mihir'."),
+      path: str("A file or folder, e.g. 'src/auth'."),
+      words: str("Words in commit messages, e.g. 'login'."),
+    },
+  ),
+  fn(
     "find_files",
     "List source files whose path contains some text, e.g. 'auth' or '.sql'.",
     { pattern: str("Text the path contains.") },
@@ -150,6 +162,14 @@ export function stepLabel(name: string, args: Record<string, unknown>): string {
       return `Read ${s("path")}${lines()}`;
     case "find_files":
       return `Looked for files matching “${s("pattern")}”`;
+    case "history":
+      return s("person")
+        ? `Looked at ${s("person")}’s commits`
+        : s("path")
+          ? `Looked at who changed ${s("path")}`
+          : s("words")
+            ? `Looked for commits about “${s("words")}”`
+            : "Looked at who worked on it";
     default:
       return name;
   }
@@ -224,6 +244,9 @@ export async function runTool(
         : `No file path contains "${p}".`;
       break;
     }
+    case "history":
+      out = historyTool((await tc.history?.()) ?? null, s("person"), s("path"), s("words"));
+      break;
     default:
       out = `There is no tool called ${name}.`;
   }
@@ -405,4 +428,117 @@ export function overview(scan: ScanResult): string {
   ]
     .filter(Boolean)
     .join("\n");
+}
+
+/** The history tool: who did what, from the commits, in a few lines a model can cite. */
+export function historyTool(
+  h: History | null,
+  person: string,
+  where: string,
+  words: string,
+): string {
+  if (!h || !h.commits.length) return "This project has no git history Forma could read.";
+  const day = (iso: string) => iso.slice(0, 10);
+  const who = (i: number) => {
+    const p = h.people[i]!;
+    return p.login && p.login.toLowerCase() !== p.name.toLowerCase()
+      ? `${p.name} (@${p.login})`
+      : p.name;
+  };
+  const span = h.more ? `the last ${h.commits.length} commits` : `all ${h.commits.length} commits`;
+  const commitLine = (c: History["commits"][number]) =>
+    `- [commit ${c.sha.slice(0, 7)}] ${day(c.at)} ${who(c.by)}: ${c.subject} (${c.files} files)`;
+  /** Changes by one person, summed by folder ("src/auth"), most first. */
+  const areas = (i: number, depth = 2) => {
+    const sums = new Map<string, number>();
+    for (const [f, list] of Object.entries(h.files)) {
+      const n = list.find(([p]) => p === i)?.[1];
+      if (!n) continue;
+      const key =
+        f
+          .split("/")
+          .slice(0, Math.min(depth, f.split("/").length - 1))
+          .join("/") || f;
+      sums.set(key, (sums.get(key) ?? 0) + n);
+    }
+    return [...sums].sort((a, b) => b[1] - a[1]);
+  };
+
+  if (person) {
+    const q = person.toLowerCase().replace(/^@/, "");
+    const found = h.people
+      .map((p, i) => ({ p, i }))
+      .filter(({ p }) => p.name.toLowerCase().includes(q) || p.login?.toLowerCase().includes(q));
+    if (!found.length) {
+      return `Nobody called "${person}" made any of ${span}. The people who did: ${h.people
+        .filter((p) => !p.bot)
+        .map((p) => p.name + (p.login ? ` (@${p.login})` : ""))
+        .join(", ")}. Their name in the commits may differ from the one in the docs.`;
+    }
+    return found
+      .slice(0, 3)
+      .map(({ p, i }) => {
+        const mine = h.commits.filter((c) => c.by === i);
+        const files = Object.entries(h.files)
+          .map(([f, list]) => [f, list.find(([x]) => x === i)?.[1] ?? 0] as const)
+          .filter(([, n]) => n > 0)
+          .sort((a, b) => b[1] - a[1]);
+        return [
+          `${who(i)}: ${p.commits} of ${span}, from ${day(p.first)} to ${day(p.last)}.`,
+          `Folders they changed most: ${
+            areas(i)
+              .slice(0, 6)
+              .map(([a, n]) => `${a} (${n})`)
+              .join(", ") || "none"
+          }.`,
+          `Files they changed most: ${
+            files
+              .slice(0, 12)
+              .map(([f, n]) => `${f} (${n})`)
+              .join(", ") || "none"
+          }.`,
+          "Their commits, newest first:",
+          ...mine.slice(0, 25).map(commitLine),
+          ...(mine.length > 25 ? [`… and ${mine.length - 25} more.`] : []),
+        ].join("\n");
+      })
+      .join("\n\n");
+  }
+
+  if (where) {
+    const base = where.replace(/^\/+|\/+$/g, "");
+    const files = Object.keys(h.files).filter((f) => f === base || f.startsWith(`${base}/`));
+    if (!files.length) return `No commit in ${span} changed ${where}. Try find_files for its path.`;
+    const sums = new Map<number, number>();
+    for (const f of files) for (const [p, n] of h.files[f]!) sums.set(p, (sums.get(p) ?? 0) + n);
+    const total = [...sums.values()].reduce((a, b) => a + b, 0);
+    return [
+      `Who changed ${where} (${files.length} files), in ${span}, by changes to its files:`,
+      ...[...sums]
+        .sort((a, b) => b[1] - a[1])
+        .map(([p, n]) => `- ${who(p)}: ${n} changes, ${Math.round((n / total) * 100)}%`),
+    ].join("\n");
+  }
+
+  if (words) {
+    const terms = words.toLowerCase().split(/\s+/).filter(Boolean);
+    const hits = h.commits.filter((c) => terms.every((t) => c.subject.toLowerCase().includes(t)));
+    if (!hits.length) return `No commit message in ${span} has "${words}".`;
+    return [`Commits about "${words}", newest first:`, ...hits.slice(0, 25).map(commitLine)].join(
+      "\n",
+    );
+  }
+
+  return [
+    `${h.people.filter((p) => !p.bot).length} people made ${span}, from ${day(h.commits.at(-1)!.at)} to ${day(h.commits[0]!.at)}:`,
+    ...h.people.map((p, i) => {
+      const top = areas(i)
+        .slice(0, 3)
+        .map(([a]) => a)
+        .join(", ");
+      return `- ${who(i)}${p.bot ? " [a bot]" : ""}: ${p.commits} commits, last on ${day(p.last)}${top ? `, mostly in ${top}` : ""}`;
+    }),
+    "Newest commits:",
+    ...h.commits.slice(0, 8).map(commitLine),
+  ].join("\n");
 }
