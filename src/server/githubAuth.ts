@@ -290,3 +290,33 @@ export async function reposOf(
     .sort((a, b) => (b.pushedAt ?? "").localeCompare(a.pushedAt ?? ""))
     .slice(0, MAX_REPOS);
 }
+
+/**
+ * GitHub usernames by commit email, from the newest 100 commits up to `sha`, for the history's
+ * people (decision 035): git itself knows only names and emails. Asked without a token for a
+ * public repo. Best effort: an empty map when GitHub won't say.
+ */
+export async function loginsOf(
+  owner: string,
+  repo: string,
+  sha: string,
+  token: string | null,
+  ends = GITHUB,
+): Promise<Map<string, string>> {
+  const logins = new Map<string, string>();
+  const { authorization: _, ...open } = headers("");
+  const res = await fetch(`${ends.api}/repos/${owner}/${repo}/commits?sha=${sha}&per_page=100`, {
+    headers: token ? headers(token) : open,
+    signal: AbortSignal.timeout(8_000),
+  }).catch(() => null);
+  if (!res?.ok) return logins;
+  const list = (await res.json().catch(() => [])) as {
+    commit?: { author?: { email?: string } };
+    author?: { login?: string } | null;
+  }[];
+  for (const c of Array.isArray(list) ? list : []) {
+    const email = c.commit?.author?.email?.toLowerCase();
+    if (email && c.author?.login && !logins.has(email)) logins.set(email, c.author.login);
+  }
+  return logins;
+}

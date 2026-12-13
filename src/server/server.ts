@@ -26,6 +26,7 @@ import { remodel, scan, type ScanOptions, type ScanResult, type ScannedDoc } fro
 import { createReader, type Reader } from "../reader/reader.js";
 import type { DocReading, ReadingStatus } from "../reader/types.js";
 import { isCommitRef, parseGithubUrl } from "../ingest/github.js";
+import { readHistory, type History } from "../ingest/history.js";
 import {
   exchangeCode,
   forget,
@@ -36,6 +37,7 @@ import {
   isPrivateRepo,
   liveToken,
   reposOf,
+  loginsOf,
   signedOut,
   signInUrl,
   statusOf,
@@ -71,7 +73,13 @@ export interface InfoPayload {
   given: boolean;
 }
 
-export type { GithubRepo, GithubStatus };
+export type { GithubRepo, GithubStatus, History };
+export type { Commit as HistoryCommit, Person } from "../ingest/history.js";
+
+/** GET /api/history: the open project's recent commits and who made them (decision 035). */
+export interface HistoryPayload {
+  history: History | null;
+}
 
 /** GET /api/github/repos: the repos the visitor's sign-in can read. */
 export interface ReposPayload {
@@ -408,6 +416,8 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
           ? "polling"
           : "watching";
     let payload: ScanPayload | null = null;
+    /** The project's history, read once per version of it, when the page first asks. */
+    let history: { key: string; found: Promise<History | null> } | null = null;
     /** Indexes for questions, built on the first question after each scan. */
     let queries: QueryContext | null = null;
     const queryContext = () => (queries ??= contextOf(current!));
@@ -653,6 +663,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       current = null;
       payload = null;
       queries = null;
+      history = null;
       codeWords = null;
       send("closed", {});
       if (was) await removeClone(was);
@@ -682,6 +693,25 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       },
       /** The parts as the page names them: a model's words when it gave some (decision 029). */
       words: () => (codeWords && codeWords.input === input ? codeWords.words : null),
+      history: async () => {
+        const source = current!.source;
+        const key = JSON.stringify(source);
+        if (history?.key !== key) {
+          const token = await liveToken(auth, app, ends);
+          history = {
+            key,
+            found: readHistory(source, {
+              remoteUrl: scanOptions.remoteUrl,
+              ...(token ? { token } : {}),
+              ...(source.type === "github" &&
+                !scanOptions.remoteUrl && {
+                  logins: () => loginsOf(source.owner, source.repo, source.commit!, token, ends),
+                }),
+            }).catch(() => null),
+          };
+        }
+        return history.found;
+      },
       async close() {
         stopWatching();
         reading?.abort.abort();
@@ -1112,6 +1142,10 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         }
         res.end();
         return;
+      }
+      if (pathname === "/api/history" && req.method === "GET") {
+        // Read once per version of the project, when the page first asks.
+        return sendJson(res, 200, { history: await ws.history() } satisfies HistoryPayload);
       }
       if (pathname === "/api/questions" && req.method === "GET") {
         return sendJson(res, 200, {

@@ -28,7 +28,11 @@ const TOPICS: { when: RegExp; text: string }[] = [
   },
   {
     when: /\b(private|local|folder|my computer|offline)\b/i,
-    text: "Here, Forma opens public GitHub repos. Run it on your own computer and it opens folders there too.",
+    text: "Here, Forma opens public GitHub repos, and your private ones once you sign in to GitHub from the project box. Run it on your own computer and it opens folders there too.",
+  },
+  {
+    when: /\b(who|team|group|people|contribut\w*|versions?|history|older|earlier)\b/i,
+    text: "In a group project, Forma shows who made what from the repo's commits: each person's share, and who changed each part and feature. The overview also opens the repo as it was at any recent commit.",
   },
   {
     when: /\b(repo|project|github|open|link|commit)\b/i,

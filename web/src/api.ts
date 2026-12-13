@@ -11,6 +11,10 @@ import type {
   InfoPayload,
   GithubRepo,
   GithubStatus,
+  History,
+  HistoryCommit,
+  HistoryPayload,
+  Person,
   QuestionsPayload,
   ReposPayload,
   ReadingStatus,
@@ -26,6 +30,9 @@ export type {
   FilePayload,
   GithubRepo,
   GithubStatus,
+  History,
+  HistoryCommit,
+  Person,
   IdeaAnswer,
   IdeaForm,
   QuestionsPayload,
@@ -142,6 +149,8 @@ export const connectGithubToken = (token: string) =>
   postJson<GithubStatus>("/api/github/token", { token });
 export const signOutGithub = () => postJson<GithubStatus>("/api/github/sign-out", {});
 /** Where "Continue with GitHub" goes: the server sends it on to GitHub. */
+/** The open project's commits and who made them (decision 035); null outside git. */
+export const fetchHistory = () => request<HistoryPayload>("/api/history").then((x) => x.history);
 /** The repos this visitor's sign-in can read, the most recently pushed first. */
 export const fetchRepos = (fresh = false) =>
   request<ReposPayload>(`/api/github/repos${fresh ? "?fresh=1" : ""}`).then((x) => x.repos);

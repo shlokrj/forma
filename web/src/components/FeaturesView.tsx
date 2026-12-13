@@ -24,10 +24,14 @@ import { useMatchCursor, type MatchState, type SearchStep } from "../search";
 import { useListKeys } from "./Shortcuts";
 import { reduceMotion } from "../look";
 import { PlayMark } from "./SiteBar";
+import { WhoWorked } from "./People";
+import { filesFor } from "../people";
 
 interface Props {
   scan: ScanPayload;
   ix: ModelIndex;
+  /** The project read from its code, to find the code a feature is built in. */
+  codeIx?: ModelIndex;
   route: Route;
   navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
   query: string;
@@ -48,7 +52,16 @@ const STATUS_GROUPS: { label: string; statuses: Entity["status"][] }[] = [
 /** How many docs to list before "Show all". */
 const DOCS_SHOWN = 4;
 
-export function FeaturesView({ scan, ix, route, navigate, query, step, onMatchCount }: Props) {
+export function FeaturesView({
+  scan,
+  ix,
+  codeIx,
+  route,
+  navigate,
+  query,
+  step,
+  onMatchCount,
+}: Props) {
   const features = useMemo(() => ix.model.entities.filter((e) => e.type === "feature"), [ix]);
   const fi = useMemo(() => indexFindings(ix, scan.verification.findings), [ix, scan]);
   const q = query.trim().toLowerCase();
@@ -479,6 +492,7 @@ export function FeaturesView({ scan, ix, route, navigate, query, step, onMatchCo
                     ))}
                   </RailGroup>
                 )}
+                <FeaturePeople scan={scan} ws={ws} codeIx={codeIx ?? null} />
               </aside>
             </div>
           </article>
@@ -731,4 +745,27 @@ function FeatureAlerts({
       )}
     </section>
   );
+}
+
+/** Who worked on a feature: its spec, and the code of what it is built from (decision 035). */
+function FeaturePeople({
+  scan,
+  ws,
+  codeIx,
+}: {
+  scan: ScanPayload;
+  ws: FeatureWorkspace;
+  codeIx: ModelIndex | null;
+}) {
+  const { files, from } = useMemo(
+    () =>
+      filesFor(
+        scan,
+        ws.feature,
+        codeIx,
+        ws.components.map((c) => c.component),
+      ),
+    [scan, ws, codeIx],
+  );
+  return <WhoWorked files={files} from={from} className="rail-group" level={2} />;
 }

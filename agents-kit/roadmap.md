@@ -101,6 +101,7 @@ Forma also starts before there is a repo: describe an idea, see its form, and ge
 ## Later / maybe
 
 - [x] Private repos: sign in to GitHub (an app, or a token), with one workspace per visitor on a hosted Forma (decision 033)
+- [x] Who made what in a group project, and any recent commit to read the repo at (decision 035)
 
 - GitHub App with PR comments ("this PR contradicts spec.md")
 - Claude Code plugin: shape an idea and ask about a project from inside the agent

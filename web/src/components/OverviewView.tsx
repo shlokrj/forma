@@ -22,6 +22,10 @@ import { cx } from "./DocMapView";
 import { sourceName } from "./TopBar";
 import { Lines } from "./Lines";
 import { PlayMark } from "./SiteBar";
+import { Face, Name } from "./People";
+import { isGroup, useProjectHistory, whoChanged, workers } from "../people";
+import { ago } from "../ago";
+import { Versions } from "./Versions";
 
 interface Props {
   scan: ScanPayload;
@@ -29,6 +33,8 @@ interface Props {
   /** The project read from its code alone (decision 028). */
   codeIx: ModelIndex;
   navigate: (next: Partial<Route>, opts?: { replace?: boolean }) => void;
+  /** Another version of the project was opened from here. */
+  onOpened?: (next: ScanPayload) => void;
 }
 
 const plural = (n: number, one: string, many = `${one}s`) =>
@@ -46,7 +52,7 @@ const listing = (parts: string[]) =>
   parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
 
 /** The project's first page: what the docs describe, drawn small, and the ways to read it. */
-export function OverviewView({ scan, ix, codeIx, navigate }: Props) {
+export function OverviewView({ scan, ix, codeIx, navigate, onOpened }: Props) {
   const { name, detail } = sourceName(scan);
   const facts = useMemo(() => projectFacts(scan, ix), [scan, ix]);
   const ways = useMemo(() => waysToRead(scan, facts), [scan, facts]);
@@ -161,6 +167,7 @@ export function OverviewView({ scan, ix, codeIx, navigate }: Props) {
               )}
             </>
           )}
+          {onOpened && <VersionLine scan={scan} onOpened={onOpened} />}
         </div>
         <MiniMap
           ix={drawn === "code" ? codeIx : ix}
@@ -233,6 +240,8 @@ export function OverviewView({ scan, ix, codeIx, navigate }: Props) {
           </div>
         </section>
       )}
+
+      <Team scan={scan} codeIx={codeIx} navigate={navigate} />
 
       {questions.length > 0 && (
         <section className="home-questions reveal" aria-labelledby="home-questions-title">
@@ -840,5 +849,141 @@ function DocKinds({ scan, onDocs }: { scan: ScanPayload; onDocs: () => void }) {
       </ul>
       {rest > 0 && <p className="home-kinds-more">and {plural(rest, "other doc")}</p>}
     </div>
+  );
+}
+
+/**
+ * Who made it, in a group project (decision 035): each person, how much of it, when last, and
+ * the parts of the code and the docs they changed most. A project one person made skips this.
+ */
+function Team({
+  scan,
+  codeIx,
+  navigate,
+}: {
+  scan: ScanPayload;
+  codeIx: ModelIndex;
+  navigate: Props["navigate"];
+}) {
+  const { history } = useProjectHistory();
+  const team = useMemo(() => {
+    if (!isGroup(history)) return null;
+    const h = history;
+    // Each person's changes in each part of the code, and in the docs.
+    const areas = [
+      ...scan.codeMap.parts.map((p) => ({
+        id: p.id as string | null,
+        name: codeIx.byId.get(p.id)?.name ?? p.name,
+        files: p.files,
+      })),
+      { id: null, name: "Docs", files: scan.docs.map((d) => d.path) },
+    ];
+    const most = new Map<number, { id: string | null; name: string; changes: number }[]>();
+    for (const a of areas) {
+      for (const s of whoChanged(h, a.files)) {
+        const list = most.get(s.index) ?? [];
+        list.push({ id: a.id, name: a.name, changes: s.changes });
+        most.set(s.index, list);
+      }
+    }
+    const ids = workers(h);
+    const made = ids.reduce((n, i) => n + h.people[i]!.commits, 0);
+    return {
+      people: ids.slice(0, 8).map((i) => ({
+        index: i,
+        person: h.people[i]!,
+        share: h.people[i]!.commits / made,
+        areas: (most.get(i) ?? []).sort((a, b) => b.changes - a.changes).slice(0, 3),
+      })),
+      more: ids.length - Math.min(ids.length, 8),
+      commits: h.commits.length,
+      deeper: h.more,
+    };
+  }, [history, scan, codeIx]);
+  if (!team) return null;
+  return (
+    <section className="home-team reveal" aria-labelledby="home-team-title">
+      <h2 id="home-team-title">Who made it</h2>
+      <p className="home-team-lede">
+        {team.people.length + team.more} people, from{" "}
+        {team.deeper ? `the last ${team.commits} commits` : `all ${team.commits} commits`}. Each
+        part they changed most is a link to it.
+      </p>
+      <ul className="home-team-list">
+        {team.people.map(({ index, person, share, areas }) => (
+          <li key={index}>
+            <Face person={person} size={40} />
+            <div className="home-team-who">
+              <p className="home-team-name">
+                <Name person={person} />
+              </p>
+              <p className="home-team-meta">
+                {person.commits} {person.commits === 1 ? "commit" : "commits"},{" "}
+                {Math.round(share * 100)}%, last {ago(person.last)}
+              </p>
+            </div>
+            <div className="home-team-areas">
+              {areas.length ? (
+                areas.map((a) => (
+                  <button
+                    key={a.name}
+                    type="button"
+                    className="home-team-area"
+                    onClick={() =>
+                      a.id
+                        ? navigate({ view: "architecture", from: "code", entity: a.id })
+                        : navigate({ view: "docs" })
+                    }
+                  >
+                    {a.name}
+                  </button>
+                ))
+              ) : (
+                <span className="muted">Files Forma doesn’t map</span>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {team.more > 0 && <p className="home-team-more">And {team.more} more, with fewer commits.</p>}
+    </section>
+  );
+}
+
+/** Which version of a GitHub repo this is, and the way to the others (decision 035). */
+function VersionLine({
+  scan,
+  onOpened,
+}: {
+  scan: ScanPayload;
+  onOpened: (next: ScanPayload) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const { history } = useProjectHistory();
+  const s = scan.source;
+  if (s.type !== "github" || !s.commit) return null;
+  const at = history?.commits.find((c) => c.sha === s.commit)?.at;
+  return (
+    <>
+      <p className="home-version">
+        {s.pinned
+          ? "Reading it as it was at commit "
+          : `Reading the latest${s.ref ? ` on ${s.ref}` : ""}, commit `}
+        <code>{s.commit.slice(0, 7)}</code>
+        {at ? `, from ${ago(at)}` : ""}.{" "}
+        <button type="button" className="link-btn" onClick={() => setOpen(true)}>
+          {s.pinned ? "Other versions" : "Earlier versions"}
+        </button>
+      </p>
+      <Versions
+        scan={scan}
+        open={open}
+        onClose={() => setOpen(false)}
+        onOpened={(next) => {
+          setOpen(false);
+          onOpened(next);
+        }}
+      />
+    </>
   );
 }

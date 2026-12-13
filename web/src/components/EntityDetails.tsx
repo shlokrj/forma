@@ -7,6 +7,8 @@ import { connections, displayName, impact, type ModelIndex } from "../model";
 import { sketchOf } from "../uiSpec";
 import { SourceLink } from "./SourceLink";
 import { UiPreview } from "./UiPreview";
+import { WhoWorked } from "./People";
+import { filesFor, useProjectHistory } from "../people";
 import { ProgressBar, StatusBadge } from "./StatusBadge";
 
 interface Props {
@@ -204,6 +206,8 @@ export function EntityDetails({
         </section>
       ))}
 
+      <EntityPeople entity={e} others={elsewhere?.items ?? []} />
+
       <section className="details-section">
         <h3>{code ? "Files to start with" : "Where this comes from"}</h3>
         <ul className="src-list">
@@ -273,4 +277,19 @@ function InTheCode({ entity: e }: { entity: Entity }) {
       </p>
     </section>
   );
+}
+
+/** Who worked on it, in a group project: its files, or its docs and the code that matches. */
+function EntityPeople({ entity, others }: { entity: Entity; others: Entity[] }) {
+  const { scan } = useProjectHistory();
+  if (!scan) return null;
+  const own = filesFor(scan, entity, null);
+  // The other side's parts, when they are code: their files count too.
+  const code = others.filter((o) => o.id.startsWith("code:"));
+  const extra = code.flatMap((o) => filesFor(scan, o, null).files);
+  const from =
+    code.length && !entity.id.startsWith("code:")
+      ? own.from.replace(/\.$/, ` and the code of ${code.map((c) => c.name).join(" and ")}.`)
+      : own.from;
+  return <WhoWorked files={[...own.files, ...extra]} from={from} />;
 }

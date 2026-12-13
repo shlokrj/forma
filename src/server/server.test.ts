@@ -93,6 +93,16 @@ describe("serve", () => {
     expect(questions).toContain("Which requirements aren't implemented?");
   });
 
+  it("serves the project's history, read from its own git", async () => {
+    const { history } = (await (await get("/api/history")).json()) as {
+      history: { commits: { sha: string }[]; people: unknown[]; files: Record<string, unknown> };
+    };
+    // The fixture lives in Forma's own repo: its history is Forma's, as seen from the fixture.
+    expect(history.commits.length).toBeGreaterThan(0);
+    expect(history.people.length).toBeGreaterThan(0);
+    expect(Object.keys(history.files).every((f) => !f.startsWith("test/fixtures"))).toBe(true);
+  });
+
   it("404s for unknown docs and endpoints", async () => {
     expect((await get("/api/doc?path=../../etc/passwd")).status).toBe(404);
     expect((await get("/api/nope")).status).toBe(404);

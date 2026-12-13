@@ -30,6 +30,7 @@ import { withTransition } from "./transition";
 import { TimelineView } from "./components/TimelineView";
 import { isTyping } from "./components/Shortcuts";
 import { sourceName, tabViews, TopBar } from "./components/TopBar";
+import { HistoryContext, useHistoryOf } from "./people";
 import { codeModel } from "./codeModel";
 import { isAlert } from "./checks";
 import { docRoute, indexModel } from "./model";
@@ -181,6 +182,8 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
   useEffect(() => amroFor(projectName), [projectName]);
   const ix = useMemo(() => indexModel(scan.model), [scan]);
   const codeIx = useMemo(() => indexModel(codeModel(scan.codeMap)), [scan]);
+  const past = useHistoryOf(scan);
+  const people = useMemo(() => ({ history: past, scan }), [past, scan]);
   const tabs = tabViews(scan);
 
   useEffect(() => {
@@ -352,121 +355,134 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
   const isDoc = (path: string) => scan.docs.some((d) => d.path === path);
 
   return (
-    <div className={cx("app", route.doc && "has-panel")}>
-      <TopBar
-        scan={scan}
-        back={
-          cameFrom && (
-            <BackTo
-              label={draftName(cameFrom)}
-              href={ideaHash(cameFrom.id)}
-              title={`Back to ${draftName(cameFrom)}`}
-            />
-          )
-        }
-        view={route.view}
-        onView={goToView}
-        featureCount={scan.model.entities.filter((e) => e.type === "feature").length}
-        alertCount={scan.verification.findings.filter(isAlert).length}
-        query={query}
-        onQuery={setQuery}
-        onStep={(dir) => setStep((s) => ({ n: s.n + 1, dir }))}
-        onRescan={() => void doRescan()}
-        onSwitch={() => setStarting("project")}
-        rescanning={rescanning}
-        matches={matchState}
-        liveNote={
-          liveNote ??
-          (reading?.state === "reading" && reading.read + reading.failed < reading.total
-            ? `Reading docs, ${reading.read} of ${reading.total}`
-            : // It stopped early: what is on the map is only part of the docs, so that stays said.
-              reading && reading.state !== "reading" && reading.error && reading.failed > 0
-              ? `Only ${reading.read} of ${reading.total} docs read`
-              : null)
-        }
-        liveWorking={!liveNote && reading?.state === "reading"}
-        progress={
-          reading?.state === "reading" && reading.total > 0
-            ? Math.min(1, (reading.read + reading.failed) / reading.total)
-            : null
-        }
-        liveWarn={!liveNote && reading?.state !== "reading"}
-        liveTitle={
-          reading
-            ? reading.state === "failed"
-              ? `No model could read the docs. ${reading.error ?? "None answered."} Forma’s rules read them instead.`
-              : reading.state === "done" && reading.error && reading.failed > 0
-                ? `${reading.error} Forma’s rules read the other ${reading.failed} docs. Scan again later to read the rest.`
-                : `${reading.provider} (${reading.model}) reads the docs to find features, components and milestones in any format.`
-            : undefined
-        }
-      />
-      <StartDialog
-        open={starting !== null}
-        door={starting ?? "project"}
-        project={sourceName(scan).name}
-        onClose={() => setStarting(null)}
-        onOpened={(next) => {
-          setStarting(null);
-          clearDocCache();
-          forgetAmro();
-          setQuery("");
-          onScan(next);
-          navigate(
-            { view: "overview", entity: null, doc: null, line: null, q: null, tour: false },
-            { replace: true },
-          );
-        }}
-      />
-      <Presence>
-        {rescanError && (
-          <p className="banner" role="alert">
-            Rescan failed. {rescanError}
-          </p>
-        )}
-      </Presence>
-      <div className="workspace">
-        {route.view === "overview" ? (
-          <OverviewView scan={scan} ix={ix} codeIx={codeIx} navigate={navigate} />
-        ) : route.view === "features" ? (
-          <FeaturesView {...viewProps} ix={ix} />
-        ) : route.view === "architecture" ? (
-          <ArchitectureView {...viewProps} ix={ix} codeIx={codeIx} />
-        ) : route.view === "timeline" ? (
-          <TimelineView {...viewProps} ix={ix} />
-        ) : route.view === "checks" ? (
-          <ChecksView {...viewProps} ix={ix} />
-        ) : route.view === "ask" ? (
-          <AskView scan={scan} ix={ix} route={route} navigate={navigate} />
-        ) : (
-          <DocMapView {...viewProps} />
-        )}
+    <HistoryContext.Provider value={people}>
+      <div className={cx("app", route.doc && "has-panel")}>
+        <TopBar
+          scan={scan}
+          back={
+            cameFrom && (
+              <BackTo
+                label={draftName(cameFrom)}
+                href={ideaHash(cameFrom.id)}
+                title={`Back to ${draftName(cameFrom)}`}
+              />
+            )
+          }
+          view={route.view}
+          onView={goToView}
+          featureCount={scan.model.entities.filter((e) => e.type === "feature").length}
+          alertCount={scan.verification.findings.filter(isAlert).length}
+          query={query}
+          onQuery={setQuery}
+          onStep={(dir) => setStep((s) => ({ n: s.n + 1, dir }))}
+          onRescan={() => void doRescan()}
+          onSwitch={() => setStarting("project")}
+          rescanning={rescanning}
+          matches={matchState}
+          liveNote={
+            liveNote ??
+            (reading?.state === "reading" && reading.read + reading.failed < reading.total
+              ? `Reading docs, ${reading.read} of ${reading.total}`
+              : // It stopped early: what is on the map is only part of the docs, so that stays said.
+                reading && reading.state !== "reading" && reading.error && reading.failed > 0
+                ? `Only ${reading.read} of ${reading.total} docs read`
+                : null)
+          }
+          liveWorking={!liveNote && reading?.state === "reading"}
+          progress={
+            reading?.state === "reading" && reading.total > 0
+              ? Math.min(1, (reading.read + reading.failed) / reading.total)
+              : null
+          }
+          liveWarn={!liveNote && reading?.state !== "reading"}
+          liveTitle={
+            reading
+              ? reading.state === "failed"
+                ? `No model could read the docs. ${reading.error ?? "None answered."} Forma’s rules read them instead.`
+                : reading.state === "done" && reading.error && reading.failed > 0
+                  ? `${reading.error} Forma’s rules read the other ${reading.failed} docs. Scan again later to read the rest.`
+                  : `${reading.provider} (${reading.model}) reads the docs to find features, components and milestones in any format.`
+              : undefined
+          }
+        />
+        <StartDialog
+          open={starting !== null}
+          door={starting ?? "project"}
+          project={sourceName(scan).name}
+          onClose={() => setStarting(null)}
+          onOpened={(next) => {
+            setStarting(null);
+            clearDocCache();
+            forgetAmro();
+            setQuery("");
+            onScan(next);
+            navigate(
+              { view: "overview", entity: null, doc: null, line: null, q: null, tour: false },
+              { replace: true },
+            );
+          }}
+        />
         <Presence>
-          {route.doc &&
-            (isDoc(route.doc) ? (
-              <DocPanel
-                modelView={modelViewFor(route.doc)}
-                scan={scan}
-                docId={route.doc}
-                line={route.line}
-                query={query}
-                onNavigate={(id) =>
-                  navigate({ doc: id, line: null }, { replace: route.view === "docs" })
-                }
-                onClose={() => navigate({ doc: null, line: null }, { replace: true })}
-              />
-            ) : (
-              <CodePanel
-                scan={scan}
-                path={route.doc}
-                line={route.line}
-                onOpenDoc={(doc, line) => navigate({ doc, line })}
-                onClose={() => navigate({ doc: null, line: null }, { replace: true })}
-              />
-            ))}
+          {rescanError && (
+            <p className="banner" role="alert">
+              Rescan failed. {rescanError}
+            </p>
+          )}
         </Presence>
+        <div className="workspace">
+          {route.view === "overview" ? (
+            <OverviewView
+              scan={scan}
+              ix={ix}
+              codeIx={codeIx}
+              navigate={navigate}
+              onOpened={(next) => {
+                clearDocCache();
+                forgetAmro();
+                setQuery("");
+                onScan(next);
+              }}
+            />
+          ) : route.view === "features" ? (
+            <FeaturesView {...viewProps} ix={ix} codeIx={codeIx} />
+          ) : route.view === "architecture" ? (
+            <ArchitectureView {...viewProps} ix={ix} codeIx={codeIx} />
+          ) : route.view === "timeline" ? (
+            <TimelineView {...viewProps} ix={ix} />
+          ) : route.view === "checks" ? (
+            <ChecksView {...viewProps} ix={ix} />
+          ) : route.view === "ask" ? (
+            <AskView scan={scan} ix={ix} route={route} navigate={navigate} />
+          ) : (
+            <DocMapView {...viewProps} />
+          )}
+          <Presence>
+            {route.doc &&
+              (isDoc(route.doc) ? (
+                <DocPanel
+                  modelView={modelViewFor(route.doc)}
+                  scan={scan}
+                  docId={route.doc}
+                  line={route.line}
+                  query={query}
+                  onNavigate={(id) =>
+                    navigate({ doc: id, line: null }, { replace: route.view === "docs" })
+                  }
+                  onClose={() => navigate({ doc: null, line: null }, { replace: true })}
+                />
+              ) : (
+                <CodePanel
+                  scan={scan}
+                  path={route.doc}
+                  line={route.line}
+                  onOpenDoc={(doc, line) => navigate({ doc, line })}
+                  onClose={() => navigate({ doc: null, line: null }, { replace: true })}
+                />
+              ))}
+          </Presence>
+        </div>
+        <Amro route={route} ix={ix} codeIx={codeIx} navigate={navigate} />
       </div>
-      <Amro route={route} ix={ix} codeIx={codeIx} navigate={navigate} />
-    </div>
+    </HistoryContext.Provider>
   );
 }
