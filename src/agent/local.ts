@@ -20,6 +20,7 @@ import {
 import type { ScanResult, ScannedDoc } from "../scan.js";
 import { conceptWords, concepts } from "../verify/text.js";
 import type { AgentEvent } from "./agent.js";
+import { explainPart, explainService, pointsAtScreen, wantsSimple, type Seen } from "./screen.js";
 
 export const LOCAL_LABEL = "Forma";
 export const LOCAL_MODEL = "built-in reader";
@@ -414,10 +415,27 @@ const listing = (parts: string[]) =>
 export async function* localAnswer(
   tc: { scan: ScanResult; cx: QueryContext },
   question: string,
+  seen?: Seen | null,
 ): AsyncGenerator<AgentEvent> {
   const { scan, cx } = tc;
   yield { type: "start", provider: LOCAL_LABEL, model: LOCAL_MODEL };
   const low = question.toLowerCase();
+
+  // "Explain this": what is on screen (decision 030), unless the question names something else.
+  const naming = seen?.subject && low.includes(seen.name.toLowerCase());
+  if (seen && (pointsAtScreen(question) || naming)) {
+    const named = findMentions(cx, question).find(
+      (m) => m.target.kind === "entity" && m.score >= 10,
+    );
+    const onScreen = seen.subject?.kind === "entity" ? seen.subject.entity.id : null;
+    if (!named || (named.target.kind === "entity" && named.target.id === onScreen)) {
+      const text = yield* explainScreen(tc, seen, wantsSimple(question));
+      if (text) {
+        yield { type: "answer", text };
+        return;
+      }
+    }
+  }
   let query = concepts(question).filter((c) => !QUESTION_WORDS.has(c));
   for (const x of EXPAND) {
     if (!x.when.test(low)) continue;
@@ -454,6 +472,24 @@ export async function* localAnswer(
       cx.model.entities.filter((e) => e.type === "component"),
       src,
     );
+    // Read from the code (decision 028): what a model said it does, and its parts.
+    const code = scan.codeMap;
+    if (!features.length && !components.length && code?.parts.length) {
+      yield { type: "step", tool: "list", label: "Listed the parts of the code" };
+      const lines = code.parts
+        .filter((p) => p.kind !== "config")
+        // Where programs start first, then the biggest.
+        .sort((a, b) => Number(!a.entries.length) - Number(!b.entries.length) || b.lines - a.lines)
+        .slice(0, 8)
+        .map((p) => {
+          const at = p.entries[0] ?? p.key[0]?.path ?? p.files[0];
+          const what = p.summary ? `: ${p.summary}` : "";
+          return `- **${p.title ?? p.name}** (\`${p.folder || "top level"}\`)${what}${at ? ` ${cite(at, 1)}` : ""}`;
+        });
+      const built = code.frameworks.length ? `, built with ${listing(code.frameworks)}` : "";
+      const lead = `${code.about ? `${code.about} ` : ""}It has ${code.files.toLocaleString("en-US")} source files${built}. Its parts:`;
+      parts.push([lead, ...lines].join("\n"));
+    }
     if (features.length || components.length) {
       yield { type: "step", tool: "list", label: "Listed the features and components" };
       const f = features
@@ -578,6 +614,61 @@ export async function* localAnswer(
     return;
   }
   yield { type: "answer", text: parts.join("\n\n") };
+}
+
+/** What is on screen, in Forma's own words; null when there is nothing to say beyond the overview. */
+async function* explainScreen(
+  tc: { scan: ScanResult; cx: QueryContext },
+  seen: Seen,
+  simple: boolean,
+): AsyncGenerator<AgentEvent, string | null> {
+  const { scan, cx } = tc;
+  const s = seen.subject;
+  if (s?.kind === "part") {
+    yield {
+      type: "step",
+      tool: "about",
+      label: `Looked at ${s.part.title ?? s.part.name} in the code`,
+    };
+    return explainPart(s.part, s.map, simple);
+  }
+  if (s?.kind === "service") {
+    yield { type: "step", tool: "about", label: `Looked at ${s.service.name}` };
+    return explainService(s.service, s.map);
+  }
+  if (s?.kind === "entity") {
+    yield { type: "step", tool: "about", label: `Looked up ${s.entity.name}` };
+    return describe(cx, scan, s.entity);
+  }
+  if (s?.kind === "file" && s.isDoc) {
+    const doc = scan.docs.find((d) => d.path === s.path)!;
+    yield { type: "step", tool: "read_doc", label: `Read ${doc.path}` };
+    const out = [docSummary(doc)];
+    if (s.line) {
+      const p = passages({ ...scan, docs: [doc] }).find(
+        (x) => x.start <= s.line! && s.line! <= x.end,
+      );
+      if (p && p.start > 1) {
+        const prose = proseLines(doc);
+        const lines = [...prose].filter(([n]) => n > p.start && n <= p.end).slice(0, 3);
+        if (lines.length) {
+          out.push(
+            `Where you are, **${p.heading}**: ${lines.map(([n, l]) => `${clip(l.text)} ${cite(doc.path, n)}`).join(" ")}`,
+          );
+        }
+      }
+    }
+    return out.join("\n\n");
+  }
+  if (s?.kind === "file") {
+    const part = scan.codeMap?.parts.find((p) => p.files.includes(s.path));
+    yield { type: "step", tool: "read_code", label: `Looked at ${s.path}` };
+    const at = cite(s.path, s.line ?? 1);
+    return part
+      ? `\`${s.path}\` is a file in **${part.title ?? part.name}**. ${at}\n\n${explainPart(part, scan.codeMap, simple)}`
+      : `\`${s.path}\` is a source file of the project. ${at}`;
+  }
+  return null;
 }
 
 /**

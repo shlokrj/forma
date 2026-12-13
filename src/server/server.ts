@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runAgent, type ChatFn, type Turn } from "../agent/agent.js";
 import { localAnswer } from "../agent/local.js";
+import { parseScreen, screenBrief, see, type Screen } from "../agent/screen.js";
 import { createPool, modelKey, type ReadyModel } from "../agent/pool.js";
 import { chat as providerChat, type ConfigSource, type listModels } from "../agent/provider.js";
 import { applyWords, describeCode, type CodeWords } from "../code/describe.js";
@@ -778,11 +779,14 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         if (!fromThisApp(req, res)) return;
         let question = "";
         let history: Turn[] = [];
+        let screen: Screen | null = null;
         try {
           const body = (await readJson(req, 64 * 1024)) as {
             question?: unknown;
             history?: unknown;
+            screen?: unknown;
           };
+          screen = parseScreen(body.screen);
           question = typeof body.question === "string" ? body.question.trim() : "";
           if (Array.isArray(body.history)) {
             history = body.history
@@ -809,13 +813,19 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         });
         const stop = new AbortController();
         res.on("close", () => stop.abort());
-        const tools = { scan: current!, cx: queryContext() };
+        // The parts as the page names them: a model's words when it gave some (decision 029).
+        const words = codeWords && codeWords.input === input ? codeWords.words : null;
+        const scanNow = { ...current!, codeMap: applyWords(current!.codeMap, words) };
+        const tools = { scan: scanNow, cx: queryContext() };
+        // What the person has on screen (decision 030).
+        const seen = screen ? see(screen, scanNow, tools.cx, scanNow.codeMap) : null;
         const asked = new Set(model.config ? [modelKey(model.config)] : []);
         const events = model.config
           ? runAgent({
               question,
               history,
               tools,
+              ...(seen ? { screen: screenBrief(seen, scanNow, tools.cx) } : {}),
               config: model.config,
               ...(options.agent?.chat ? { chat: options.agent.chat } : {}),
               signal: stop.signal,
@@ -827,7 +837,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
                 return other;
               },
             })
-          : localAnswer(tools, question);
+          : localAnswer(tools, question, seen);
         // While a model answers, the docs' reading waits: both share the provider's limits.
         if (model.config) asking++;
         try {
@@ -837,7 +847,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
             if (event.type === "error" && model.config) {
               const label = `${event.message} Answering from the docs' own words instead`;
               res.write(JSON.stringify({ type: "step", tool: "switch", label }) + "\n");
-              for await (const own of localAnswer(tools, question))
+              for await (const own of localAnswer(tools, question, seen))
                 res.write(JSON.stringify(own) + "\n");
               break;
             }

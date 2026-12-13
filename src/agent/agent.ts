@@ -50,8 +50,14 @@ How to answer:
 - If the docs and the code disagree, say so and cite both. If the docs don't say, say that plainly and suggest where it would belong.
 - Use Markdown: short paragraphs, "-" lists, **bold** sparingly. No headings, no tables.`;
 
+/** Said when the page sends what is on screen (decision 030). */
+const SCREEN_RULES = `When the question says "this", "here" or "it" without naming something, it means what is on their screen, described above. Look that up before answering: read its main files or the lines it comes from.
+When they ask for simple or plain terms: everyday words, short sentences, one comparison to something familiar, no jargon. Still cite.`;
+
 export async function* runAgent(opts: {
   question: string;
+  /** What the person has on screen, as `screenBrief` describes it. */
+  screen?: string;
   history?: Turn[];
   tools: ToolContext;
   config: ModelConfig & { model: string };
@@ -71,7 +77,14 @@ export async function* runAgent(opts: {
   yield { type: "start", provider: config.label, model: config.model };
 
   let messages: ChatMessage[] = [
-    { role: "system", content: `${SYSTEM}\n\n${overview(opts.tools.scan)}` },
+    {
+      role: "system",
+      content: [
+        SYSTEM,
+        overview(opts.tools.scan),
+        ...(opts.screen ? [`On their screen:\n${opts.screen}`, SCREEN_RULES] : []),
+      ].join("\n\n"),
+    },
   ];
   for (const t of (opts.history ?? []).slice(-3)) {
     messages.push({ role: "user", content: t.question });

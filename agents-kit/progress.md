@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-12
 
+- Asking about what is on screen (decision 030): with a question, the page can send the view, the picked part and the open doc or file. The server looks them up, tells a model what is on screen, and Forma's reader explains a code part (folder, size, what it uses and what uses it, files to start with), a service, an open doc at its line, or a project with no docs from its parts.
 - A model names and describes the code's parts (decision 029), as GitDiagram does, after reading the docs: one request with each part's folder, files and names, answers checked against the real parts and cached. Parts keep their folder name as another name. Tried with a stand-in model in a server test; not yet with a real one.
 - Docs and code point at each other: a part of either map says what it is on the other side ("Ingestion" in the docs is `src/ingest` in the code) and opens it there. Either map copies as a Mermaid diagram for a README, linked to GitHub for a GitHub project.
 - A picked part stands out (an ink ring, a halo in the accent, lifted over its neighbours) and is shown at a size its card can be read: with the parts it touches if they fit, centred otherwise, instead of zooming out to everything a change reaches. A change that reaches more than eight parts lights only the picked part's own arrows. Checked on forma's docs and code maps at 1470.

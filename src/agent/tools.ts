@@ -397,6 +397,11 @@ export function overview(scan: ScanResult): string {
     `Model read from the docs: ${counts || "nothing yet"}.`,
     ...parts,
     `Source files: ${scan.code.paths.length}.`,
+    scan.codeMap?.parts.length
+      ? `Parts of the code: ${scan.codeMap.parts
+          .map((p) => `${p.title ?? p.name} (${p.folder || "top level"})`)
+          .join(", ")}.`
+      : "",
   ]
     .filter(Boolean)
     .join("\n");
