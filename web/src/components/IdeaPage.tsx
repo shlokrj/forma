@@ -36,7 +36,7 @@ import { Lines } from "./Lines";
 import { OpenDialog } from "./OpenProject";
 import { Settings } from "./Settings";
 import { isTyping } from "./Shortcuts";
-import { SiteBar, SiteFoot } from "./SiteBar";
+import { BackTo, SiteBar, SiteFoot } from "./SiteBar";
 import { EditWords, IdeaDialog } from "./StartIdea";
 import { Tabs, type TabItem } from "./Tabs";
 import { reduceMotion } from "../look";
@@ -70,6 +70,12 @@ export function IdeaPage({ id, ...props }: Props & { id: string }) {
 }
 
 type ShapedDraft = IdeaDraft & { form: IdeaForm };
+
+/** Under an idea's name in the bar, as a project has its counts there: "3 features, 6 parts". */
+const ideaDetail = (form: IdeaForm) => {
+  const n = (count: number, one: string) => `${count} ${one}${count === 1 ? "" : "s"}`;
+  return `${n(form.features.length, "feature")}, ${n(form.parts.length, "part")}`;
+};
 
 function Idea({ start, show, project, onOpened }: Props & { start: ShapedDraft }) {
   const [draft, setDraft] = useState(start);
@@ -171,17 +177,14 @@ function Idea({ start, show, project, onOpened }: Props & { start: ShapedDraft }
     <div className="site idea" ref={page}>
       <SiteBar
         crumb={draftName(draft)}
+        crumbDetail={ideaDetail(applyEdits(form, draft.edits))}
         crumbTitle="All your ideas, or a new one"
         onCrumb={() => setListing(true)}
         tabs={
           <Tabs label="This idea" tabs={tabs} current={tab} onPick={(to) => to !== tab && go(to)} />
         }
       >
-        {project && (
-          <a className="btn site-back" href="#/overview">
-            <span>Back to {project}</span>
-          </a>
-        )}
+        {project && <BackTo project={project} href="#/overview" />}
         <button type="button" className="btn idea-new" onClick={() => setListing(true)}>
           New idea
         </button>

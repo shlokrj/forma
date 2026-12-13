@@ -38,12 +38,15 @@ export function Chevron() {
 /** The bar on pages that are not about an open project. `crumb` says where this one is. */
 export function SiteBar({
   crumb,
+  crumbDetail,
   crumbTitle,
   onCrumb,
   tabs,
   children,
 }: {
   crumb?: string;
+  /** A second line under the name, as a project's bar has its counts: "3 features, 6 parts". */
+  crumbDetail?: string;
   /** What pressing it is for. */
   crumbTitle?: string;
   /** Opens the list this one is in, as a project's name does in its bar. */
@@ -70,6 +73,7 @@ export function SiteBar({
                 <span className="site-crumb">{crumb}</span>
                 <Chevron />
               </span>
+              {crumbDetail && <span className="topbar-stats">{crumbDetail}</span>}
             </button>
           ) : (
             <span className="site-crumb">{crumb}</span>
@@ -88,5 +92,26 @@ export function SiteFoot() {
     <footer className="site-foot">
       <Credit />
     </footer>
+  );
+}
+
+/** The way back to the project open behind this page: an arrow and its short name. */
+export function BackTo({ project, href }: { project: string; href: string }) {
+  // "owner/repo" says the repo; the owner is in the tooltip.
+  const short = project.split("/").pop() || project;
+  return (
+    <a className="btn site-back" href={href} title={`Back to ${project}`}>
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <path
+          d="M10 3.5 5.5 8l4.5 4.5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span>{short}</span>
+    </a>
   );
 }

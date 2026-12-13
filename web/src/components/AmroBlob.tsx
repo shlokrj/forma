@@ -1,7 +1,57 @@
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Mood } from "../amro";
 import { reduceMotion } from "../look";
 import { cx } from "./DocMapView";
+
+/** Little things Amro does on its own now and then, and how long each takes. */
+export const ANTICS = {
+  wink: 900,
+  look: 2200,
+  surprise: 1200,
+  sleepy: 3400,
+  wiggle: 900,
+  spin: 1100,
+  shy: 1700,
+  bounce: 1000,
+} as const;
+export type Antic = keyof typeof ANTICS;
+const ANTIC_NAMES = Object.keys(ANTICS) as Antic[];
+
+/** One antic every 12 to 30 seconds, never the same twice in a row. */
+function useAntics(on: boolean): Antic | null {
+  const [antic, setAntic] = useState<Antic | null>(null);
+  useEffect(() => {
+    if (!on || reduceMotion()) {
+      setAntic(null);
+      return;
+    }
+    let last: Antic | null = null;
+    let timer = 0;
+    const next = () => {
+      timer = window.setTimeout(
+        () => {
+          // Not while the tab is hidden: nobody would see it.
+          if (document.hidden) return next();
+          const pick = ANTIC_NAMES.filter((a) => a !== last);
+          const a = pick[Math.floor(Math.random() * pick.length)]!;
+          last = a;
+          setAntic(a);
+          timer = window.setTimeout(() => {
+            setAntic(null);
+            next();
+          }, ANTICS[a]);
+        },
+        12_000 + Math.random() * 18_000,
+      );
+    };
+    next();
+    return () => {
+      clearTimeout(timer);
+      setAntic(null);
+    };
+  }, [on]);
+  return antic;
+}
 
 /**
  * Amro: a soft apricot blob of clay that hasn't settled on a shape, like a project before Forma
@@ -21,6 +71,8 @@ export function AmroBlob({
   className?: string;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
+  // Whimsy only when it has nothing else to show.
+  const antic = useAntics(mood === "idle" || mood === "listening");
 
   // Its eyes follow the pointer, a little: never far enough to leave its face.
   useEffect(() => {
@@ -54,7 +106,7 @@ export function AmroBlob({
   return (
     <span
       ref={ref}
-      className={cx("amro", `is-${mood}`, named && "is-named", className)}
+      className={cx("amro", `is-${mood}`, antic && `do-${antic}`, named && "is-named", className)}
       style={{ "--s": `${size}px` } as CSSProperties}
       aria-hidden="true"
     >
@@ -64,12 +116,15 @@ export function AmroBlob({
           <span className="amro-sheen" />
         </span>
         <span className="amro-face">
-          <span className="amro-eye" />
-          <span className="amro-eye" />
-          <span className="amro-cheek" />
-          <span className="amro-cheek" />
+          <span className="amro-eyes">
+            <span className="amro-eye" />
+            <span className="amro-eye" />
+          </span>
+          <span className="amro-cheek is-l" />
+          <span className="amro-cheek is-r" />
           <span className="amro-mouth" />
         </span>
+        <span className="amro-z">z</span>
       </span>
     </span>
   );
