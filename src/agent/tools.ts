@@ -484,7 +484,9 @@ export function historyTool(
           .filter(([, n]) => n > 0)
           .sort((a, b) => b[1] - a[1]);
         return [
-          `${who(i)}: ${p.commits} of ${span}, from ${day(p.first)} to ${day(p.last)}.`,
+          `${who(i)}: ${p.commits} of ${span} (${Math.round((p.commits / h.commits.length) * 100)}%, ranked ${
+            h.people.filter((o) => o.commits > p.commits).length + 1
+          } of ${h.people.length} by commits), from ${day(p.first)} to ${day(p.last)}.`,
           `Folders they changed most: ${
             areas(i)
               .slice(0, 6)
@@ -529,14 +531,18 @@ export function historyTool(
     );
   }
 
+  const ranked = h.people
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => b.p.commits - a.p.commits || a.p.name.localeCompare(b.p.name));
+  const all = h.commits.length;
   return [
-    `${h.people.filter((p) => !p.bot).length} people made ${span}, from ${day(h.commits.at(-1)!.at)} to ${day(h.commits[0]!.at)}:`,
-    ...h.people.map((p, i) => {
+    `${h.people.filter((p) => !p.bot).length} people made ${span}, from ${day(h.commits.at(-1)!.at)} to ${day(h.commits[0]!.at)}. Ranked by commits, most first:`,
+    ...ranked.map(({ p, i }, n) => {
       const top = areas(i)
         .slice(0, 3)
         .map(([a]) => a)
         .join(", ");
-      return `- ${who(i)}${p.bot ? " [a bot]" : ""}: ${p.commits} commits, last on ${day(p.last)}${top ? `, mostly in ${top}` : ""}`;
+      return `${n + 1}. ${who(i)}${p.bot ? " [a bot]" : ""}: ${p.commits} commits (${Math.round((p.commits / all) * 100)}%), last on ${day(p.last)}${top ? `, mostly in ${top}` : ""}`;
     }),
     "Newest commits:",
     ...h.commits.slice(0, 8).map(commitLine),

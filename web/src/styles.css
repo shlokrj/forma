@@ -436,6 +436,10 @@ code {
     background-color 150ms var(--ease),
     color 150ms var(--ease);
 }
+.topbar-steps button:disabled {
+  opacity: 0.35;
+  pointer-events: none;
+}
 .topbar-steps button:hover {
   background: rgb(var(--shade) / 0.06);
   color: var(--ink);
@@ -2517,6 +2521,9 @@ code {
    along the bar's bottom edge fills as it goes: the one sign of it where the name is hidden. */
 .topbar-note {
   color: var(--ink-2);
+  animation: fade-in 240ms var(--ease) both;
+}
+.topbar-counts {
   animation: fade-in 240ms var(--ease) both;
 }
 .topbar-note::before {
@@ -5060,6 +5067,7 @@ code {
 }
 .agent-steps li {
   position: relative;
+  overflow-wrap: anywhere;
   padding: 3px 0 3px 22px;
   animation: step-in 320ms var(--ease) backwards;
 }
@@ -5104,6 +5112,8 @@ code {
   }
 }
 .agent-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 18px;
   line-height: 1.6;
   color: var(--ink);
@@ -8451,16 +8461,23 @@ body.is-resizing {
   background: transparent;
   color: var(--ink-2);
   cursor: pointer;
-  transition: background-color 150ms var(--ease);
+  transition:
+    background-color 150ms var(--ease),
+    opacity 220ms ease-out;
 }
 .amro-icon:hover {
   background: var(--wash);
+}
+/* Nothing to start over yet: kept in its place, out of sight. */
+.amro-icon.is-idle {
+  opacity: 0;
+  pointer-events: none;
 }
 .amro-body-scroll {
   flex: 1;
   min-height: 0;
   padding: 16px;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
 }
 .amro-hello p {
@@ -8471,6 +8488,7 @@ body.is-resizing {
 }
 .amro-turns {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   margin: 0;
   padding: 0;
@@ -8478,6 +8496,7 @@ body.is-resizing {
 }
 .amro-turn {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   animation: amro-turn-in 360ms var(--ease) both;
 }
@@ -8870,11 +8889,8 @@ body.is-resizing {
 .private-token .private-note {
   margin: 0;
 }
-.private-error {
-  margin: -4px 0 0;
+.private-note.private-error {
   color: var(--danger);
-  font-size: 13px;
-  line-height: 18px;
 }
 .private-how {
   font-size: 13px;
@@ -8971,12 +8987,19 @@ body.is-resizing {
   font-size: 13px;
   line-height: 18px;
   transform: translateX(-50%);
-  animation: front-note-in 360ms var(--ease) both;
+  transition:
+    opacity 220ms ease-out,
+    translate 320ms var(--ease);
 }
-@keyframes front-note-in {
-  from {
+/* It comes and goes the same way (Presence). */
+[data-leaving] > .front-note {
+  opacity: 0;
+  translate: 0 -6px;
+}
+@starting-style {
+  .presence:not([data-entered]) > .front-note {
     opacity: 0;
-    transform: translate(-50%, -6px);
+    translate: 0 -6px;
   }
 }
 
@@ -9286,4 +9309,24 @@ body.is-resizing {
 .link-btn.amro-name {
   color: inherit;
   text-underline-offset: 2px;
+}
+
+/* Code and tables in an answer scroll inside themselves; the answer never does. */
+.agent-text :is(pre, table) {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.agent-text code {
+  overflow-wrap: anywhere;
+}
+
+/* A mark in a commit's place is a face's size. */
+.version-mark {
+  width: 20px;
+  height: 20px;
+}
+
+/* Something that joins a row fades in where it lands; nothing else moves for it. */
+.appear {
+  animation: fade-in 240ms var(--ease) both;
 }

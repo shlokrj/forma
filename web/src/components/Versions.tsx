@@ -119,11 +119,12 @@ export function Versions({
         ? void go(linkAt(s, first.sha), `commit ${first.sha.slice(0, 7)}`)
         : undefined;
 
-  const arrow = (
+  /** A mark the size of a face, so every row's name starts on one line. */
+  const mark = (d: string) => (
     <span className="face version-mark" aria-hidden="true">
       <svg viewBox="0 0 16 16" width="12" height="12">
         <path
-          d="M8 13V3M4 7l4-4 4 4"
+          d={d}
           fill="none"
           stroke="currentColor"
           strokeWidth="1.5"
@@ -138,7 +139,7 @@ export function Versions({
       ? [
           {
             key: "latest",
-            mark: arrow,
+            mark: mark("M8 13V3M4 7l4-4 4 4"),
             name: "Back to the latest",
             note: "What the branch has now",
             go: () => void go(latestOf(s), "the latest"),
@@ -149,7 +150,7 @@ export function Versions({
       ? [
           {
             key: "typed",
-            mark: arrow,
+            mark: mark("M8 2v3.5M8 10.5V14M10.5 8a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z"),
             name: `Commit ${id.slice(0, 7)}`,
             note: "Not listed here; Forma will look",
             go: () => void go(linkAt(s, id), `commit ${id.slice(0, 7)}`),
@@ -187,7 +188,7 @@ export function Versions({
   return (
     <Dialog open={open} onClose={onClose} title="Versions" className="versions-dialog">
       <p className="versions-lede">
-        Read {s.owner}/{s.repo} as it was at an earlier commit.{" "}
+        Read {s.owner}/{s.repo} as it was at {s.pinned ? "another" : "an earlier"} commit.{" "}
         {s.pinned
           ? `You’re reading commit ${here?.slice(0, 7)}.`
           : `You’re reading the latest${s.ref ? ` on ${s.ref}` : ""}.`}

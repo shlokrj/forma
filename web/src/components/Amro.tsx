@@ -150,6 +150,21 @@ export function AmroDock({
             <h2>Amro</h2>
             <p className="amro-seeing">{seeing}</p>
           </div>
+          {/* Laid out always, and first, so the buttons beside it never move. */}
+          {onClear && (
+            <button
+              type="button"
+              className={cx("amro-icon", !turns.length && "is-idle")}
+              onClick={onClear}
+              disabled={!turns.length}
+              aria-hidden={!turns.length}
+              tabIndex={turns.length ? undefined : -1}
+              title="Start over"
+              aria-label="Start over"
+            >
+              {icon("M3.5 8a4.5 4.5 0 1 0 1.3-3.2M3.5 3v2.5H6")}
+            </button>
+          )}
           {onPage && (
             <button
               type="button"
@@ -162,17 +177,6 @@ export function AmroDock({
               aria-label="Open Amro's page"
             >
               {icon("M9.5 3.5h3v3M12.5 3.5 8 8M6.5 4.5h-3v8h8v-3")}
-            </button>
-          )}
-          {onClear && turns.length > 0 && (
-            <button
-              type="button"
-              className="amro-icon"
-              onClick={onClear}
-              title="Start over"
-              aria-label="Start over"
-            >
-              {icon("M3.5 8a4.5 4.5 0 1 0 1.3-3.2M3.5 3v2.5H6")}
             </button>
           )}
           <button type="button" className="amro-icon" onClick={close} aria-label="Close Amro">

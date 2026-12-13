@@ -217,24 +217,30 @@ export function TopBar({
             >
               {liveNote}
             </span>
-          ) : scan.source.type === "github" && scan.source.pinned ? (
-            // An old commit: say which, in place of the connection count, to keep the line short.
-            <>
-              commit {scan.source.commit?.slice(0, 7)}, {scan.docs.length}{" "}
-              {scan.docs.length === 1 ? "doc" : "docs"}
-            </>
-          ) : scan.docs.length === 0 ? (
-            <>
-              {scan.codeMap.files.toLocaleString()} {scan.codeMap.files === 1 ? "file" : "files"}
-              <span className="topbar-links">, no docs</span>
-            </>
           ) : (
-            <>
-              {scan.docs.length} {scan.docs.length === 1 ? "doc" : "docs"}
-              <span className="topbar-links">
-                , {docEdges} {docEdges === 1 ? "connection" : "connections"}
-              </span>
-            </>
+            // The counts come back the way the note came.
+            <span key="counts" className="topbar-counts">
+              {scan.source.type === "github" && scan.source.pinned ? (
+                // An old commit: say which, in place of the connection count, to keep the line short.
+                <>
+                  commit {scan.source.commit?.slice(0, 7)}, {scan.docs.length}{" "}
+                  {scan.docs.length === 1 ? "doc" : "docs"}
+                </>
+              ) : scan.docs.length === 0 ? (
+                <>
+                  {scan.codeMap.files.toLocaleString()}{" "}
+                  {scan.codeMap.files === 1 ? "file" : "files"}
+                  <span className="topbar-links">, no docs</span>
+                </>
+              ) : (
+                <>
+                  {scan.docs.length} {scan.docs.length === 1 ? "doc" : "docs"}
+                  <span className="topbar-links">
+                    , {docEdges} {docEdges === 1 ? "connection" : "connections"}
+                  </span>
+                </>
+              )}
+            </span>
           )}
         </span>
       </button>
@@ -302,11 +308,12 @@ export function TopBar({
                   : `${matches.current + 1} of ${matches.total}`}
             </span>
           )}
-          {matches !== null && matches.total > 0 && (
+          {matches !== null && (
             <span className="topbar-steps">
               <button
                 type="button"
                 onClick={() => onStep(-1)}
+                disabled={!matches.total}
                 aria-label="Previous match"
                 title="Previous match (Shift+Enter)"
               >
@@ -324,6 +331,7 @@ export function TopBar({
               <button
                 type="button"
                 onClick={() => onStep(1)}
+                disabled={!matches.total}
                 aria-label="Next match"
                 title="Next match (Enter)"
               >

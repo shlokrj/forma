@@ -162,7 +162,7 @@ export function IdeaAsk({
               )}
               {turn && (
                 <p className="muted">
-                  Answered by {turn.by.provider} ({turn.by.model}).
+                  Answered by <span title={`${turn.by.provider}, ${turn.by.model}`}>Amro</span>.
                 </p>
               )}
             </div>

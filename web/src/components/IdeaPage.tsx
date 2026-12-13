@@ -365,7 +365,7 @@ function Shaped({
               {hasEdits(edits) && (
                 <button
                   type="button"
-                  className="link-btn"
+                  className="link-btn appear"
                   onClick={() => change({ edits: NO_EDITS })}
                 >
                   Undo your changes

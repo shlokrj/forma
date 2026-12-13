@@ -120,15 +120,11 @@ export function PrivateRepos({ open, onClose }: { open: boolean; onClose: () => 
               Sign out
             </button>
           </div>
-          <p className="private-note">
-            Private repos you open stay in Recent with a lock. Once you sign out, they ask you to
-            sign in again, and nobody can open them from this browser without your GitHub.
+          {/* What went wrong takes the note's place, so the box keeps its size. */}
+          <p className={cx("private-note", error && "private-error")} aria-live="polite">
+            {error ??
+              "Private repos you open stay in Recent with a lock. Once you sign out, they ask you to sign in again, and nobody can open them from this browser without your GitHub."}
           </p>
-          {error && (
-            <p className="private-error" role="alert">
-              {error}
-            </p>
-          )}
         </div>
       ) : (
         <div className="private-body">
@@ -159,11 +155,15 @@ export function PrivateRepos({ open, onClose }: { open: boolean; onClose: () => 
                   <Swap options={["Connect", "Checking"]} shown={busy ? 1 : 0} />
                 </button>
               </div>
-              <p className="private-note">
-                <a href={NEW_TOKEN} target="_blank" rel="noreferrer">
-                  Make a fine-grained token
-                </a>{" "}
-                with read-only access to Contents, for just the repos you want.
+              <p className={cx("private-note", error && "private-error")} aria-live="polite">
+                {error ?? (
+                  <>
+                    <a href={NEW_TOKEN} target="_blank" rel="noreferrer">
+                      Make a fine-grained token
+                    </a>{" "}
+                    with read-only access to Contents, for just the repos you want.
+                  </>
+                )}
               </p>
             </form>
           ) : (
@@ -172,13 +172,10 @@ export function PrivateRepos({ open, onClose }: { open: boolean; onClose: () => 
                 <GithubMark size={18} />
                 Continue with GitHub
               </a>
-              <p className="private-note">Read-only, for just the repositories you pick.</p>
+              <p className={cx("private-note", error && "private-error")} aria-live="polite">
+                {error ?? "Read-only, for just the repositories you pick."}
+              </p>
             </>
-          )}
-          {error && (
-            <p className="private-error" role="alert">
-              {error}
-            </p>
           )}
           <details className="private-how">
             <summary>How your data is used</summary>

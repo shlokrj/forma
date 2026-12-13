@@ -16,6 +16,7 @@ import { Lines } from "./Lines";
 import { Showcase } from "./Showcase";
 import { BackTo, shortRepo, SiteBar, SiteFoot } from "./SiteBar";
 import { sourceName } from "./TopBar";
+import { Presence } from "./Presence";
 import { reduceMotion } from "../look";
 
 /** Put the cursor in one side's field. */
@@ -111,11 +112,13 @@ export function HomePage({
             />
           </p>
           <div className="front-start">
-            {signedIn && (
-              <p className="front-note" role="status">
-                {signedIn}
-              </p>
-            )}
+            <Presence>
+              {signedIn && (
+                <p className="front-note" role="status">
+                  {signedIn}
+                </p>
+              )}
+            </Presence>
             <Doors door={door} onDoor={setDoor} />
             {/* Both are always laid out, so the box is one size whichever is open. */}
             <div className="front-panels">
