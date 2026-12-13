@@ -8964,3 +8964,29 @@ body.is-resizing {
     transform: translate(-50%, -6px);
   }
 }
+
+/* Nothing to list yet: a line's room, so the box keeps its size. */
+.start-empty {
+  padding: 7px 8px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--muted);
+}
+.front-panel .start-empty {
+  color: var(--ink-on-color);
+}
+.start-item-name svg {
+  margin-right: 6px;
+  vertical-align: -2px;
+  opacity: 0.7;
+}
+/* In the box of everything, the list has more room, one height whatever is typed, and scrolls. */
+.start-dialog .front-panel .start-under {
+  height: auto;
+}
+.start-dialog .start-list ul {
+  height: min(328px, 45vh);
+  max-height: none;
+  overflow: auto;
+  overscroll-behavior: contain;
+}

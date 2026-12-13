@@ -1,7 +1,8 @@
 import { useEffect, useId, useState } from "react";
 import { GITHUB_SIGN_IN } from "../api";
-import { connectToken, signOut, useGithub } from "../github";
+import { connectToken, signOut, useGithub, useRepos } from "../github";
 import { Dialog } from "./Dialog";
+import { cx } from "./DocMapView";
 
 const NEW_TOKEN = "https://github.com/settings/personal-access-tokens/new";
 
@@ -33,6 +34,9 @@ export const LockMark = () => (
  */
 export function PrivateRepos({ open, onClose }: { open: boolean; onClose: () => void }) {
   const github = useGithub();
+  const repos = useRepos();
+  const count = Array.isArray(repos) ? repos.length : null;
+  const privates = Array.isArray(repos) ? repos.filter((r) => r.private).length : 0;
   const own = useId();
   // Without an app to sign in through, a token is the only way.
   const [withToken, setWithToken] = useState(false);
@@ -83,16 +87,25 @@ export function PrivateRepos({ open, onClose }: { open: boolean; onClose: () => 
             </span>
           </p>
           <p className="private-lede">
-            Paste a link to any repo{" "}
-            {github.via === "app" ? "you let Forma read" : "your token can read"}, and it opens like
-            any other. Only you see it.
+            {count === null
+              ? "Listing the repositories Forma can read for you."
+              : count === 0
+                ? github.via === "app"
+                  ? "Forma can’t read any of your repositories yet. Choose the ones it may read."
+                  : "Your token can’t read any repositories. Make one with access to Contents."
+                : `Forma can read ${count} of your repositories${privates ? `, ${privates} of them private` : ""}. They’re listed under the link field, the ones you changed last first. Only you see what you open.`}
           </p>
           <div className="private-actions">
-            <button type="button" className="btn btn-ink" onClick={onClose}>
+            <button type="button" className={cx("btn", count !== 0 && "btn-ink")} onClick={onClose}>
               Done
             </button>
             {github.manage && (
-              <a className="btn" href={github.manage} target="_blank" rel="noreferrer">
+              <a
+                className={cx("btn", count === 0 && "btn-ink")}
+                href={github.manage}
+                target="_blank"
+                rel="noreferrer"
+              >
                 Choose repositories
               </a>
             )}

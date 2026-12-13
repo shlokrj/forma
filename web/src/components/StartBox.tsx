@@ -123,6 +123,8 @@ export interface StartItem {
   go: string | (() => void);
   /** It is what the page shows now. */
   here?: boolean;
+  /** A small sign before the name, as a lock for a private repo. */
+  mark?: ReactNode;
   /** Takes it off the list. With `sure`, only once that is pressed too. */
   drop?: { word: string; sure?: string; go: () => void };
 }
@@ -132,9 +134,12 @@ export function StartList({
   title,
   items,
   all,
+  empty,
 }: {
   title: string;
   items: StartItem[];
+  /** What to say, in a line's room, when there is nothing to list. */
+  empty?: ReactNode;
   /** Where the rest are, when these are not all. */
   all?: { count: number; go: () => void };
 }) {
@@ -157,10 +162,14 @@ export function StartList({
             el.style.minHeight = `${el.offsetHeight}px`;
         }}
       >
-        {items.map(({ key, name, note, go, here, drop }) => {
+        {items.length === 0 && empty && <li className="start-empty">{empty}</li>}
+        {items.map(({ key, name, note, go, here, drop, mark }) => {
           const words = (
             <>
-              <span className="start-item-name">{name}</span>
+              <span className="start-item-name">
+                {mark}
+                {name}
+              </span>
               <span className="start-item-note">{note}</span>
             </>
           );

@@ -9,8 +9,10 @@ import type {
   IdeaForm,
   IdeaTurn,
   InfoPayload,
+  GithubRepo,
   GithubStatus,
   QuestionsPayload,
+  ReposPayload,
   ReadingStatus,
   ScanEvent,
   ScanPayload,
@@ -22,6 +24,7 @@ export type {
   AskResult,
   DocPayload,
   FilePayload,
+  GithubRepo,
   GithubStatus,
   IdeaAnswer,
   IdeaForm,
@@ -139,6 +142,9 @@ export const connectGithubToken = (token: string) =>
   postJson<GithubStatus>("/api/github/token", { token });
 export const signOutGithub = () => postJson<GithubStatus>("/api/github/sign-out", {});
 /** Where "Continue with GitHub" goes: the server sends it on to GitHub. */
+/** The repos this visitor's sign-in can read, the most recently pushed first. */
+export const fetchRepos = (fresh = false) =>
+  request<ReposPayload>(`/api/github/repos${fresh ? "?fresh=1" : ""}`).then((x) => x.repos);
 export const GITHUB_SIGN_IN = "/api/github/sign-in";
 
 export const fetchAgentStatus = () => request<AgentStatus>("/api/agent");

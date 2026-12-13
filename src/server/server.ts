@@ -28,18 +28,21 @@ import type { DocReading, ReadingStatus } from "../reader/types.js";
 import { isCommitRef, parseGithubUrl } from "../ingest/github.js";
 import {
   exchangeCode,
+  forget,
   GITHUB,
   installationsOf,
   revoke,
   githubAppFrom,
   isPrivateRepo,
   liveToken,
+  reposOf,
   signedOut,
   signInUrl,
   statusOf,
   userOf,
   type GithubApp,
   type GithubEndpoints,
+  type GithubRepo,
   type GithubSignIn,
   type GithubStatus,
 } from "./githubAuth.js";
@@ -68,7 +71,12 @@ export interface InfoPayload {
   given: boolean;
 }
 
-export type { GithubStatus };
+export type { GithubRepo, GithubStatus };
+
+/** GET /api/github/repos: the repos the visitor's sign-in can read. */
+export interface ReposPayload {
+  repos: GithubRepo[];
+}
 
 /** Sent on GET /api/events (server-sent events) after every new scan. */
 export interface ScanEvent {
@@ -739,6 +747,22 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       await liveToken(auth, app, ends);
       return sendJson(res, 200, githubStatus(ws));
     }
+    if (pathname === "/api/github/repos" && req.method === "GET") {
+      const token = await liveToken(auth, app, ends);
+      if (!token) return sendJson(res, 401, { error: "Sign in to GitHub first." });
+      // Asked once a minute at most: the list changes when someone picks repos on GitHub.
+      const fresh = url.searchParams.has("fresh");
+      if (!fresh && auth.repos && Date.now() - auth.repos.at < 60_000) {
+        return sendJson(res, 200, { repos: auth.repos.list } satisfies ReposPayload);
+      }
+      try {
+        const list = await reposOf(token, auth.via, ends);
+        auth.repos = { at: Date.now(), list };
+        return sendJson(res, 200, { repos: list } satisfies ReposPayload);
+      } catch (err) {
+        return sendJson(res, 502, { error: err instanceof Error ? err.message : String(err) });
+      }
+    }
     if (pathname === "/api/github/token" && req.method === "POST") {
       if (!fromThisApp(req, res)) return;
       let token: string;
@@ -754,7 +778,8 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       try {
         const login = await userOf(token, ends);
         if (auth.via === "app" && auth.token && app) await revoke(app, auth.token, ends);
-        Object.assign(auth, signedOut(), { token, login, via: "token" });
+        forget(auth);
+        Object.assign(auth, { token, login, via: "token" as const });
         return sendJson(res, 200, githubStatus(ws));
       } catch (err) {
         return sendJson(res, 400, { error: err instanceof Error ? err.message : String(err) });
@@ -763,7 +788,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
     if (pathname === "/api/github/sign-out" && req.method === "POST") {
       if (!fromThisApp(req, res)) return;
       if (auth.via === "app" && auth.token && app) await revoke(app, auth.token, ends);
-      Object.assign(auth, signedOut());
+      forget(auth);
       await signedOutOf(ws);
       return sendJson(res, 200, githubStatus(ws));
     }
@@ -790,7 +815,8 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
       try {
         const got = await exchangeCode(app, code, callbackUrl(req), ends);
         const login = await userOf(got.token!, ends);
-        Object.assign(auth, signedOut(), got, { login, via: "app" });
+        forget(auth);
+        Object.assign(auth, got, { login, via: "app" as const });
       } catch {
         return redirect(res, "/#/?github=failed");
       }

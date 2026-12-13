@@ -27,7 +27,24 @@ function fakeGithub(): Promise<{ url: string; server: Server; asked: string[] }>
     if (req.url === "/user") return good ? json(200, { login: "octo" }) : json(401, {});
     if (req.url === "/repos/acme/secret")
       return good ? json(200, { private: true }) : json(404, {});
-    if (req.url?.startsWith("/user/installations")) return json(200, { total_count: 1 });
+    const repo = (name: string, priv: boolean, pushed: string) => ({
+      full_name: name,
+      private: priv,
+      description: null,
+      pushed_at: pushed,
+      html_url: `https://github.com/${name}`,
+    });
+    if (req.url?.startsWith("/user/repos"))
+      return good
+        ? json(200, [
+            repo("octo/old", false, "2025-01-01T00:00:00Z"),
+            repo("acme/secret", true, "2026-12-01T00:00:00Z"),
+          ])
+        : json(401, {});
+    if (req.url?.startsWith("/user/installations/7/repositories"))
+      return json(200, { repositories: [repo("acme/secret", true, "2026-12-01T00:00:00Z")] });
+    if (req.url?.startsWith("/user/installations"))
+      return json(200, { total_count: 1, installations: [{ id: 7 }] });
     if (req.url === "/login/oauth/access_token") {
       let body = "";
       req.on("data", (c: Buffer) => (body += c.toString()));
@@ -143,6 +160,20 @@ describe("private repos on a hosted Forma", () => {
     expect(await (await a("/api/github")).text()).not.toContain(TOKEN);
   });
 
+  it("lists the repos a sign-in can read, the most recently pushed first", async () => {
+    const a = visitor(app.url);
+    expect((await a("/api/github/repos")).status).toBe(401);
+    await a("/api/github/token", { json: { token: TOKEN } });
+    const { repos } = (await (await a("/api/github/repos")).json()) as {
+      repos: { name: string; private: boolean }[];
+    };
+    expect(repos.map((r) => r.name)).toEqual(["acme/secret", "octo/old"]);
+    expect(repos[0]!.private).toBe(true);
+    // Signed out, the list it saw goes too.
+    await a("/api/github/sign-out", { json: {} });
+    expect((await a("/api/github/repos")).status).toBe(401);
+  });
+
   it("refuses a token GitHub doesn't accept, and says so", async () => {
     const a = visitor(app.url);
     const res = await a("/api/github/token", { json: { token: "github_pat_wrong_0123456789" } });
@@ -183,6 +214,11 @@ describe("private repos on a hosted Forma", () => {
     const status = (await (await a("/api/github")).json()) as GithubStatus;
     expect(status).toMatchObject({ connected: true, login: "octo", via: "app", app: true });
     expect(status.manage).toBe(`${gh.url}/apps/forma-test/installations/new`);
+    // An app's sign-in lists the repos it was given.
+    const { repos } = (await (await a("/api/github/repos")).json()) as {
+      repos: { name: string }[];
+    };
+    expect(repos.map((r) => r.name)).toEqual(["acme/secret"]);
   });
 
   it("can't be signed in to from another site", async () => {

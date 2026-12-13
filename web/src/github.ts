@@ -1,16 +1,41 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { connectGithubToken, fetchGithub, signOutGithub, type GithubStatus } from "./api";
+import {
+  connectGithubToken,
+  fetchGithub,
+  fetchRepos,
+  signOutGithub,
+  type GithubRepo,
+  type GithubStatus,
+} from "./api";
 
 /**
- * This visitor's GitHub sign-in, for private repos (decision 033), shared by every part of the
- * page that shows it. The page only ever knows who is signed in, never the token.
+ * This visitor's GitHub sign-in, for private repos (decision 033), and the repos it can read,
+ * shared by every part of the page that shows them. The page only ever knows who is signed in,
+ * never the token.
  */
 let status: GithubStatus | null = null;
 let asking: Promise<void> | null = null;
+
+/** The repos, once listed; "failed" when GitHub would not say. */
+export type Repos = GithubRepo[] | "failed" | null;
+let repos: Repos = null;
+let listing: Promise<void> | null = null;
+let listedAt = 0;
+/** Coming back to the page this long after the last list asks GitHub again. */
+const STALE_MS = 20_000;
+
 const listeners = new Set<() => void>();
-const set = (next: GithubStatus) => {
-  status = next;
+const changed = () => {
   for (const l of listeners) l();
+};
+const set = (next: GithubStatus) => {
+  // Someone else, or nobody: what was listed was theirs.
+  if (next.login !== status?.login || !next.connected) {
+    repos = null;
+    listedAt = 0;
+  }
+  status = next;
+  changed();
 };
 const subscribe = (l: () => void) => {
   listeners.add(l);
@@ -25,6 +50,36 @@ export function refreshGithub(): Promise<void> {
   return asking;
 }
 
+/** List the repos again; `fresh` past the server's own short memory of them. */
+export function refreshRepos(fresh = false): Promise<void> {
+  if (!status?.connected) return Promise.resolve();
+  const login = status.login;
+  listing ??= fetchRepos(fresh)
+    .then(
+      (list) => list,
+      () => "failed" as const,
+    )
+    .then((list) => {
+      // Signed out, or in as someone else, while it was asked.
+      if (status?.login !== login) return;
+      repos = list;
+      listedAt = Date.now();
+      changed();
+    })
+    .finally(() => (listing = null));
+  return listing;
+}
+
+// Back from GitHub, where repos may have been given to Forma or taken away.
+if (typeof window !== "undefined") {
+  const back = () => {
+    if (document.visibilityState !== "visible" || !status?.connected) return;
+    if (Date.now() - listedAt > STALE_MS) void refreshRepos(true);
+  };
+  window.addEventListener("focus", back);
+  document.addEventListener("visibilitychange", back);
+}
+
 /** The sign-in, asked for once when first needed. Null until known. */
 export function useGithub(): GithubStatus | null {
   const now = useSyncExternalStore(subscribe, () => status);
@@ -32,6 +87,16 @@ export function useGithub(): GithubStatus | null {
     if (!status) void refreshGithub();
   }, []);
   return now;
+}
+
+/** The repos the sign-in can read, listed once it is known to be there. Null until then. */
+export function useRepos(): Repos {
+  const github = useGithub();
+  const now = useSyncExternalStore(subscribe, () => repos);
+  useEffect(() => {
+    if (github?.connected && repos === null) void refreshRepos();
+  }, [github?.connected, github?.login]);
+  return github?.connected ? now : null;
 }
 
 export async function connectToken(token: string): Promise<void> {

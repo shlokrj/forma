@@ -39,9 +39,20 @@ export interface GithubSignIn {
   refresh?: string;
   /** The state sent to GitHub with a sign-in, to know the answer is to it. */
   state?: string;
+  /** The repos it could read when last asked. */
+  repos?: { at: number; list: GithubRepo[] };
 }
 
 export const signedOut = (): GithubSignIn => ({ token: null, login: null, via: null });
+
+/** Forget everything about a sign-in, in place: token, renewal, state and the repos it saw. */
+export function forget(s: GithubSignIn) {
+  delete s.expiresAt;
+  delete s.refresh;
+  delete s.state;
+  delete s.repos;
+  Object.assign(s, signedOut());
+}
 
 /** What the page is told: never the token. */
 export interface GithubStatus {
@@ -156,7 +167,7 @@ export async function liveToken(
   if (!s.token) return null;
   if (!s.expiresAt || Date.now() < s.expiresAt - 60_000) return s.token;
   if (!app || !s.refresh) {
-    Object.assign(s, signedOut());
+    forget(s);
     return null;
   }
   try {
@@ -168,7 +179,7 @@ export async function liveToken(
     Object.assign(s, next);
     return s.token;
   } catch {
-    Object.assign(s, signedOut());
+    forget(s);
     return null;
   }
 }
@@ -202,4 +213,80 @@ export async function revoke(app: GithubApp, token: string, ends = GITHUB): Prom
     body: JSON.stringify({ access_token: token }),
     signal: AbortSignal.timeout(10_000),
   }).catch(() => {});
+}
+
+/** One repo the sign-in can read, as the page lists it. */
+export interface GithubRepo {
+  /** owner/name */
+  name: string;
+  private: boolean;
+  description: string | null;
+  /** When it last had a push, to list the ones in use first. */
+  pushedAt: string | null;
+  url: string;
+}
+
+/** The most repos listed: enough for anyone's own work, without paging through an org. */
+const MAX_REPOS = 300;
+
+/**
+ * The repos this sign-in can read, the most recently pushed first. An app's sign-in sees the repos
+ * it was given in each installation; a token, the ones it was made for.
+ */
+export async function reposOf(
+  token: string,
+  via: GithubSignIn["via"],
+  ends = GITHUB,
+): Promise<GithubRepo[]> {
+  const get = async (url: string) => {
+    const res = await fetch(url, { headers: headers(token), signal: AbortSignal.timeout(15_000) });
+    if (res.status === 401) throw new Error("GitHub signed you out. Sign in again.");
+    if (!res.ok) throw new Error(`GitHub answered ${res.status} when asked for your repos.`);
+    return res.json() as Promise<unknown>;
+  };
+  type Raw = {
+    full_name?: string;
+    private?: boolean;
+    description?: string | null;
+    pushed_at?: string | null;
+    html_url?: string;
+  };
+  const raw: Raw[] = [];
+  if (via === "app") {
+    const inst = (await get(`${ends.api}/user/installations?per_page=100`)) as {
+      installations?: { id: number }[];
+    };
+    for (const { id } of inst.installations ?? []) {
+      for (let page = 1; raw.length < MAX_REPOS; page++) {
+        const got = (await get(
+          `${ends.api}/user/installations/${id}/repositories?per_page=100&page=${page}`,
+        )) as { repositories?: Raw[] };
+        const list = got.repositories ?? [];
+        raw.push(...list);
+        if (list.length < 100) break;
+      }
+    }
+  } else {
+    for (let page = 1; raw.length < MAX_REPOS; page++) {
+      const list = (await get(
+        `${ends.api}/user/repos?per_page=100&sort=pushed&page=${page}`,
+      )) as Raw[];
+      raw.push(...list);
+      if (list.length < 100) break;
+    }
+  }
+  const seen = new Set<string>();
+  return raw
+    .filter(
+      (r) => typeof r.full_name === "string" && !seen.has(r.full_name) && seen.add(r.full_name),
+    )
+    .map((r) => ({
+      name: r.full_name!,
+      private: Boolean(r.private),
+      description: r.description ?? null,
+      pushedAt: r.pushed_at ?? null,
+      url: r.html_url ?? `https://github.com/${r.full_name}`,
+    }))
+    .sort((a, b) => (b.pushedAt ?? "").localeCompare(a.pushedAt ?? ""))
+    .slice(0, MAX_REPOS);
 }
