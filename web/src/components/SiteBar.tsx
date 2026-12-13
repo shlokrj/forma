@@ -119,3 +119,12 @@ export function BackTo({ label, href, title }: { label: string; href: string; ti
     </a>
   );
 }
+
+/** The play mark every "walk me through it" starts with, so every tour looks the same. */
+export function PlayMark() {
+  return (
+    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+      <path d="M5 3.5v9l7-4.5z" fill="currentColor" />
+    </svg>
+  );
+}

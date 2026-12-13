@@ -23,6 +23,7 @@ import { cx } from "./DocMapView";
 import { useMatchCursor, type MatchState, type SearchStep } from "../search";
 import { useListKeys } from "./Shortcuts";
 import { reduceMotion } from "../look";
+import { PlayMark } from "./SiteBar";
 
 interface Props {
   scan: ScanPayload;
@@ -231,6 +232,7 @@ export function FeaturesView({ scan, ix, route, navigate, query, step, onMatchCo
                   style={{ viewTransitionName: stepIx !== null ? undefined : "tour" }}
                   onClick={() => withTransition(() => setStepIx(0), "tour")}
                 >
+                  <PlayMark />
                   Walk me through it
                 </button>
               )}

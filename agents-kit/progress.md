@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-12
 
+- Every tour starts the same way: "Walk me through it" on features, the architecture and the timeline, and "Take the tour" on the overview, all lead with the same play mark. A check's group name cut short in the side list shows in full on hover.
 - Amro's faces change in one move: the eyes, mouth and cheeks are now layers that only fade and scale, all on one timing, so happy, thinking, surprised, sleepy and shy no longer pop part by part, and puzzled tilts its head instead of snapping. Its suggestions are a row you can drag or scroll sideways, with a fade only on the side that has more, and up to five of them. Up and Down in its field bring back what you asked before. A project's conversation now survives a reload of the tab.
 - The front page's way back leads to the page you came from: the idea, if you came from one, and otherwise the open project. Before, it always offered the project, even straight after an idea.
 - Amro on the front page (decision 032): the same blob in the corner answers about Forma itself, with no model: what it is for, how to open a project or start an idea, whether you need a model, private repos, repos without docs, and who Amro is. Paste a GitHub link or write an idea and it offers to put it in the right side of the box. Every whole answer, in a project, on an idea or on the front page, has a button that copies it.

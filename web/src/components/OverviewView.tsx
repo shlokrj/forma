@@ -28,6 +28,7 @@ import type { Entity } from "../api";
 import { cx } from "./DocMapView";
 import { sourceName } from "./TopBar";
 import { Lines } from "./Lines";
+import { PlayMark } from "./SiteBar";
 
 interface Props {
   scan: ScanPayload;
@@ -113,6 +114,7 @@ export function OverviewView({ scan, ix, codeIx, navigate, onOpened }: Props) {
                     className="btn btn-ink btn-lg"
                     onClick={() => navigate({ view: "architecture", from: "code", tour: true })}
                   >
+                    <PlayMark />
                     Take the tour
                   </button>
                 )}
@@ -141,6 +143,7 @@ export function OverviewView({ scan, ix, codeIx, navigate, onOpened }: Props) {
                     className="btn btn-ink btn-lg"
                     onClick={() => navigate({ view: "architecture", from: "docs", tour: true })}
                   >
+                    <PlayMark />
                     Take the tour
                   </button>
                 ) : (

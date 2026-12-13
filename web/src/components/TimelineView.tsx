@@ -15,6 +15,7 @@ import { Presence } from "./Presence";
 import { withTransition } from "../transition";
 import { useMatchCursor, type MatchState, type SearchStep } from "../search";
 import { reduceMotion } from "../look";
+import { PlayMark } from "./SiteBar";
 
 interface Props {
   scan: ScanPayload;
@@ -114,6 +115,7 @@ export function TimelineView({ scan, ix, route, navigate, query, step, onMatchCo
       style={{ viewTransitionName: touring ? undefined : "tour" }}
       onClick={() => withTransition(() => setStepIx(0), "tour")}
     >
+      <PlayMark />
       Walk me through it
     </button>
   );

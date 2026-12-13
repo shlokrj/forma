@@ -113,6 +113,7 @@ export function ChecksView({ scan, ix, route, navigate, query, step, onMatchCoun
                 aria-current={g.id === selected?.id ? "true" : undefined}
                 data-list-id={g.id}
                 onClick={() => navigate({ entity: g.id })}
+                title={g.title}
               >
                 <span className="entity-item-name">{g.title}</span>
                 <span className="entity-item-meta">{g.findings.length}</span>
