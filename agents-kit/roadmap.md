@@ -74,6 +74,7 @@ Make a project's architecture clear at a glance and easy to follow for someone n
 - [x] Ask about what's on screen from any view: Amro, in the corner, explains the part, doc or file in view (decision 030)
 - [x] Amro keeps answering when a model fumbles a step or hits a per-minute limit, and reads who did what from the history (decision 036)
 - [x] Amro says only what it read: answers are checked against the tool results, and what nothing backs is left out (decision 037)
+- [x] Amro is one page for projects and ideas, with a chat each visit and the earlier ones listed (decision 039)
 
 **Exit:** someone new to a repo can explain its architecture after taking the tour.
 

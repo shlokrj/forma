@@ -7187,12 +7187,12 @@ body.is-resizing {
   font-size: 13px;
   color: var(--muted);
 }
-.idea-ask-page ul {
+.idea-suggestions {
   margin: 14px 0 0;
   padding: 0;
   list-style: none;
 }
-.idea-ask-page li {
+.idea-suggestions li {
   display: grid;
   grid-template-columns: minmax(0, 180px) minmax(0, 1fr) 100px;
   gap: 2px 20px;
@@ -7201,22 +7201,22 @@ body.is-resizing {
   border-top: 1px solid var(--grid-minor);
   line-height: 20px;
 }
-.idea-ask-page li strong {
+.idea-suggestions li strong {
   font-weight: 600;
 }
-.idea-ask-page li > span {
+.idea-suggestions li > span {
   color: var(--ink-2);
 }
-.idea-ask-page li .muted {
+.idea-suggestions li .muted {
   display: block;
   font-size: 13px;
 }
-.idea-ask-page li .btn {
+.idea-suggestions li .btn {
   justify-content: center;
   height: 36px;
   padding: 0;
 }
-.idea-ask-page li .btn[aria-pressed="true"] {
+.idea-suggestions li .btn[aria-pressed="true"] {
   background: var(--wash);
   color: var(--ink-2);
   box-shadow: none;
@@ -7228,6 +7228,26 @@ body.is-resizing {
 }
 .idea-ask-panel .busy {
   padding-inline: 28px;
+}
+/* A project's answers run longer than an idea's, so Amro's card is a little taller, the same everywhere. */
+.amro-card {
+  height: clamp(432px, 56vh, 560px);
+}
+.amro-card .idea-ask-page > :is(.agent, .busy) {
+  margin-top: 12px;
+}
+/* A project's answer reads at the size of an idea's. */
+.amro-card .agent-text {
+  font-size: inherit;
+  color: var(--ink-2);
+}
+.amro-chats {
+  margin-top: 32px;
+}
+.link-btn:disabled {
+  color: var(--muted);
+  text-decoration-color: transparent;
+  cursor: default;
 }
 
 .idea-again {
@@ -7527,14 +7547,14 @@ body.is-resizing {
   .idea-ask-page {
     padding: 20px;
   }
-  .idea-ask-page li {
+  .idea-suggestions li {
     grid-template-columns: minmax(0, 1fr) 92px;
   }
-  .idea-ask-page li > span {
+  .idea-suggestions li > span {
     grid-row: 2;
     grid-column: 1;
   }
-  .idea-ask-page li .btn {
+  .idea-suggestions li .btn {
     grid-row: 1 / 3;
     grid-column: 2;
   }

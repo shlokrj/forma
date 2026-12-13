@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { askAmro, turnFor, useAmro, useAmroMood } from "../amro";
+import { useEffect, useMemo, useState } from "react";
+import { askAmro, newAmroChat, openAmroChat, useAmro, useAmroChats, useAmroMood } from "../amro";
 import {
   fetchAnswer,
   fetchQuestions,
@@ -14,9 +14,8 @@ import { VERIFY_LABELS } from "../checks";
 import { ENTITY_LABELS, ENTITY_SWATCH, swatchVars } from "../kinds";
 import { displayName, entityRoute, type ModelIndex } from "../model";
 import { VIEW_LABELS, type Route } from "../route";
-import { AgentAnswer, type AgentRun } from "./AgentAnswer";
-import { AmroBlob } from "./AmroBlob";
-import { Lines } from "./Lines";
+import { AgentAnswer } from "./AgentAnswer";
+import { AmroPage } from "./AmroPage";
 import { cx } from "./DocMapView";
 import { SourceLink } from "./SourceLink";
 
@@ -36,23 +35,18 @@ type State =
 /** Ask the project a question; the answer cites the doc and code lines it comes from. */
 export function AskView({ scan, ix, route, navigate }: Props) {
   const asked = route.q?.trim() ?? "";
-  const [draft, setDraft] = useState(asked);
   const [state, setState] = useState<State>({ status: "idle" });
   const [questions, setQuestions] = useState<string[]>([]);
-  const input = useRef<HTMLInputElement>(null);
   // Amro answers every question: Forma's own reader, or a model the server found. The rules'
-  // structured answer shows below it. The conversation is the corner panel's too (decision 030).
+  // structured answer shows below it. The chat is the corner panel's too (decision 030).
   const turns = useAmro();
+  const chats = useAmroChats();
   const mood = useAmroMood(turns);
+  // A question in the address is asked, unless this chat has asked it (Back goes to it).
   useEffect(() => {
-    if (asked && !turnFor(asked)) askAmro(asked, { view: "ask" }, null);
+    if (asked && !turns.some((t) => t.question === asked)) askAmro(asked, { view: "ask" }, null);
   }, [asked]);
-  const run: AgentRun | null = asked
-    ? (turns.findLast((t) => t.question === asked)?.run ?? null)
-    : null;
-  const earlier = turns.filter((t) => t.question !== asked && t.run.status === "done").slice(-4);
-
-  useEffect(() => setDraft(asked), [asked]);
+  const busy = turns.at(-1)?.run.status === "running";
 
   // Ask again after every scan: the answer is about the docs as they are now.
   useEffect(() => {
@@ -84,7 +78,7 @@ export function AskView({ scan, ix, route, navigate }: Props) {
       ...(feature ? [`How does ${displayName(feature)} work?`] : []),
     ];
     const merge = (more: string[]) =>
-      [...broad, ...more.filter((q) => !broad.includes(q))].slice(0, 6);
+      [...broad, ...more.filter((q) => !broad.includes(q))].slice(0, 4);
     fetchQuestions().then(
       (r) => live && setQuestions(merge(r.questions)),
       () => live && setQuestions(merge([])),
@@ -94,136 +88,70 @@ export function AskView({ scan, ix, route, navigate }: Props) {
     };
   }, [scan]);
 
-  useEffect(() => {
-    if (!asked) input.current?.focus();
-  }, [asked]);
-
-  const ask = (q: string) => {
-    const text = q.trim();
-    if (!text) return;
-    setDraft(text);
-    navigate({ q: text, entity: null });
-  };
-
   const open = (path: string, line: number) => navigate({ doc: path, line });
 
   const result = state.status === "ready" ? state.result : null;
   const answer = result && !("error" in result) ? result : null;
+  const shown = turns.findLast((t) => t.question === asked);
 
   return (
     <main className="ask" aria-label="Amro">
       <div className="ask-col">
-        <header className="checks-head amro-page-head">
-          <AmroBlob size={72} mood={mood} named />
-          <div>
-            <h1>
-              Ask Amro about {scan.source.type === "github" ? scan.source.repo : "this project"}
-            </h1>
-            <p>
-              <Lines
-                of={[
-                  "Ask in your own words.",
-                  "Amro says which lines of the docs and code each answer comes from.",
-                ]}
-              />
-            </p>
-          </div>
-        </header>
-        <form
-          className="ask-form"
-          role="search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            ask(draft);
+        <AmroPage
+          title={`Ask Amro about ${scan.source.type === "github" ? scan.source.repo : "this project"}`}
+          lines={[
+            "Ask in your own words.",
+            "Amro says which lines of the docs and code each answer comes from.",
+          ]}
+          mood={mood}
+          placeholder="Ask Amro about this project"
+          note="Amro reads the docs and the code, and checks each answer against what it read."
+          starters={questions}
+          busy={busy}
+          intro={{
+            title: "Ask Amro",
+            body: (
+              <p>
+                Ask about anything in this project, in your own words. Each answer says which lines
+                it comes from, so you can check it.
+              </p>
+            ),
           }}
+          turns={turns.map((t) => ({
+            key: t.id,
+            question: t.question,
+            body: <AgentAnswer run={t.run} onOpen={open} />,
+          }))}
+          asked={asked}
+          onShow={(q) => q !== asked && navigate({ q: q || null, entity: null }, { replace: true })}
+          onAsk={(q) =>
+            // The same again, after it failed: ask it again.
+            q === asked ? askAmro(q, { view: "ask" }, null) : navigate({ q, entity: null })
+          }
+          chats={chats}
+          onNewChat={newAmroChat}
+          onOpenChat={openAmroChat}
         >
-          <div className="ask-row">
-            <input
-              id="ask-q"
-              aria-label="Your question"
-              ref={input}
-              className="ask-input"
-              type="text"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder="Ask Amro about this project"
-              autoComplete="off"
-              maxLength={500}
-            />
-            <button type="submit" className="btn ask-submit" disabled={!draft.trim()}>
-              Ask
-            </button>
-          </div>
-        </form>
-
-        {state.status === "idle" && (
-          <Suggestions questions={questions} onAsk={ask} lead="Or start with one of these" />
-        )}
-        {run && <AgentAnswer run={run} onOpen={open} />}
-        {!run && state.status === "loading" && <p className="ask-status">Reading the docs…</p>}
-        {!run && state.status === "error" && (
-          <p className="ask-status" role="alert">
-            Couldn't get an answer. {state.message}
-          </p>
-        )}
-        {!run && result && "error" in result && (
-          <div className="ask-unread" role="status">
-            <p>{result.error}</p>
-            <Suggestions questions={result.suggestions} onAsk={ask} lead="Or try one of these" />
-          </div>
-        )}
-        {answer && run && answer.query.kind !== "about" && (
-          <h2 className="ask-model-head">From the project model</h2>
-        )}
-        {answer && run && answer.query.kind === "about" && (
-          <ViewButton answer={answer} ix={ix} navigate={navigate} />
-        )}
-        {answer && !(run && answer.query.kind === "about") && (
-          <AnswerBody
-            key={answer.question}
-            answer={answer}
-            understood={answer.understood}
-            scan={scan}
-            ix={ix}
-            navigate={navigate}
-            onOpen={open}
-          />
-        )}
-        {earlier.length > 0 && (
-          <Suggestions
-            questions={earlier.map((t) => t.question).reverse()}
-            onAsk={ask}
-            lead="Asked earlier"
-          />
-        )}
+          {shown?.run.status === "done" && answer && answer.query.kind === "about" && (
+            <ViewButton answer={answer} ix={ix} navigate={navigate} />
+          )}
+          {shown?.run.status === "done" && answer && answer.query.kind !== "about" && (
+            <>
+              <h2 className="ask-model-head">From the project model</h2>
+              <AnswerBody
+                key={answer.question}
+                answer={answer}
+                understood={answer.understood}
+                scan={scan}
+                ix={ix}
+                navigate={navigate}
+                onOpen={open}
+              />
+            </>
+          )}
+        </AmroPage>
       </div>
     </main>
-  );
-}
-
-function Suggestions({
-  questions,
-  onAsk,
-  lead,
-}: {
-  questions: string[];
-  onAsk: (q: string) => void;
-  lead: string;
-}) {
-  if (!questions.length) return null;
-  return (
-    <section className="ask-suggest" aria-label={lead}>
-      <h2>{lead}</h2>
-      <ul>
-        {questions.map((q) => (
-          <li key={q}>
-            <button type="button" className="idea-chip" onClick={() => onAsk(q)}>
-              {q}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

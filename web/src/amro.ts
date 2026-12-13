@@ -16,7 +16,8 @@ export interface AmroTurn {
 }
 
 let turns: AmroTurn[] = [];
-let nextId = 1;
+// Ids from the time, so a turn asked now never shares one with a kept chat's.
+let nextId = Date.now();
 const running = new Map<number, AbortController>();
 const listeners = new Set<() => void>();
 const tell = () => {
@@ -25,40 +26,138 @@ const tell = () => {
 };
 
 /**
- * The conversation is kept for the tab, per project, so a reload doesn't lose it. Only finished
- * answers are kept: one still coming in can't be picked up again.
+ * Chats. Each visit to a project starts a new one; a reload keeps the one it was in (the tab
+ * remembers which). Earlier chats are kept in this browser, per project, to go back to. Only
+ * finished answers are kept: one still coming in can't be picked up again.
  */
-const KEEP_KEY = "forma.amro";
+export interface AmroChat {
+  id: string;
+  /** When it was last asked in. */
+  at: number;
+  turns: AmroTurn[];
+}
+const CHATS_KEY = "forma.amroChats";
+const CURRENT_KEY = "forma.amroChat";
+const MAX_CHATS = 12;
 let keptFor: string | null = null;
-function keep() {
-  if (keptFor === null) return;
+let chatId = "";
+let chats: AmroChat[] = [];
+
+const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+function readChats(project: string): AmroChat[] {
   try {
-    const done = turns.filter((t) => t.run.status === "done");
-    sessionStorage.setItem(KEEP_KEY, JSON.stringify({ project: keptFor, turns: done }));
+    const all = JSON.parse(localStorage.getItem(CHATS_KEY) ?? "{}") as Record<string, AmroChat[]>;
+    const list = all[project];
+    return Array.isArray(list) ? list.filter((c) => c && Array.isArray(c.turns)) : [];
   } catch {
-    // Without storage it lasts as long as the page.
+    return [];
   }
 }
 
-/** Amro's conversation is the one about `project`: the kept one, if this tab had it open. */
-export function amroFor(project: string) {
-  if (keptFor === project) return;
-  keptFor = project;
-  let kept: AmroTurn[] = [];
+function keep() {
+  if (keptFor === null) return;
+  const done = turns.filter((t) => t.run.status === "done");
+  const others = chats.filter((c) => c.id !== chatId);
+  const mine = chats.find((c) => c.id === chatId);
+  chats = done.length
+    ? [
+        {
+          id: chatId,
+          at: done.length !== mine?.turns.length ? Date.now() : (mine?.at ?? Date.now()),
+          turns: done,
+        },
+        ...others,
+      ]
+        .sort((a, b) => b.at - a.at)
+        .slice(0, MAX_CHATS)
+    : others;
   try {
-    const raw = JSON.parse(sessionStorage.getItem(KEEP_KEY) ?? "null") as {
-      project?: string;
-      turns?: AmroTurn[];
-    } | null;
-    if (raw?.project === project && Array.isArray(raw.turns)) kept = raw.turns;
+    const all = JSON.parse(localStorage.getItem(CHATS_KEY) ?? "{}") as Record<string, AmroChat[]>;
+    all[keptFor] = chats;
+    localStorage.setItem(CHATS_KEY, JSON.stringify(all));
+    sessionStorage.setItem(CURRENT_KEY, JSON.stringify({ project: keptFor, id: chatId }));
   } catch {
-    // Nothing kept, or nothing readable: start fresh.
+    // Without storage the chat lasts as long as the page.
   }
+}
+
+function stopAll() {
   for (const stop of running.values()) stop.abort();
   running.clear();
-  turns = kept;
-  nextId = Math.max(0, ...kept.map((t) => t.id)) + 1;
+}
+
+/** Amro's chats are the ones about `project`; the tab carries on the chat it was in, if any. */
+export function amroFor(project: string) {
+  if (keptFor === project) return;
+  const first = keptFor === null;
+  keptFor = project;
+  chats = readChats(project);
+  let current: string | null = null;
+  try {
+    const raw = JSON.parse(sessionStorage.getItem(CURRENT_KEY) ?? "null") as {
+      project?: string;
+      id?: string;
+    } | null;
+    if (raw?.project === project && raw.id) current = raw.id;
+  } catch {
+    // A new chat, then.
+  }
+  // Asked before the project was known, as from a link to the Ask page: it carries on here.
+  const early = first ? turns : [];
+  if (!early.length) stopAll();
+  const found = current ? chats.find((c) => c.id === current) : undefined;
+  chatId = found?.id ?? newId();
+  turns = [...(found?.turns ?? []), ...early];
+  nextId = Math.max(nextId, ...chats.flatMap((c) => c.turns.map((t) => t.id + 1)));
   tell();
+}
+
+/** A fresh chat; the one before stays in the list. */
+export function newAmroChat() {
+  stopAll();
+  chatId = newId();
+  turns = [];
+  tell();
+}
+
+/** Carry on an earlier chat. */
+export function openAmroChat(id: string) {
+  const found = chats.find((c) => c.id === id);
+  if (!found || id === chatId) return;
+  stopAll();
+  chatId = id;
+  turns = found.turns;
+  tell();
+}
+
+/** The chats to list, newest first, with the one open now marked. */
+export interface ChatLine {
+  id: string;
+  first: string;
+  count: number;
+  at: number;
+  current: boolean;
+}
+let lines: ChatLine[] = [];
+function chatLines(): ChatLine[] {
+  const list =
+    chats.some((c) => c.id === chatId) || !turns.length
+      ? chats
+      : [{ id: chatId, at: Date.now(), turns }, ...chats];
+  const next = list.map((c) => {
+    const t = c.id === chatId ? turns : c.turns;
+    return {
+      id: c.id,
+      first: t[0]?.question ?? "",
+      count: t.length,
+      at: c.at,
+      current: c.id === chatId,
+    };
+  });
+  // The same list while nothing changed, for useSyncExternalStore.
+  if (JSON.stringify(next) !== JSON.stringify(lines)) lines = next;
+  return lines;
 }
 
 const subscribe = (l: () => void) => {
@@ -66,6 +165,7 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 export const useAmro = () => useSyncExternalStore(subscribe, () => turns);
+export const useAmroChats = () => useSyncExternalStore(subscribe, chatLines);
 
 function update(id: number, change: (r: AgentRun) => AgentRun) {
   turns = turns.map((t) => (t.id === id ? { ...t, run: change(t.run) } : t));
@@ -129,12 +229,9 @@ export function askAmro(question: string, screen: Screen | null, about: string |
   return turn;
 }
 
-/** Start over: a new project, or the person asks for a clean slate. */
+/** Start over: another project is opening. Its own chats come with it (`amroFor`). */
 export function forgetAmro() {
-  for (const stop of running.values()) stop.abort();
-  running.clear();
-  turns = [];
-  tell();
+  newAmroChat();
 }
 
 export type Mood = "idle" | "listening" | "thinking" | "happy" | "puzzled";
@@ -176,10 +273,6 @@ export function useIdeaMood(busy: boolean, error: string | null, answers: number
   if (error) return "puzzled";
   return beaming ? "happy" : "idle";
 }
-
-/** The turn that asked this question, unless it failed. */
-export const turnFor = (question: string) =>
-  turns.findLast((t) => t.question === question && t.run.status !== "error");
 
 const CALL = "forma:call-amro";
 

@@ -13,6 +13,7 @@ import {
   pickedFiles,
   questionsToShow,
   rememberLastIdea,
+  shelveChat,
   saveDraft,
   settled,
   signature,
@@ -32,6 +33,7 @@ import { cx } from "./DocMapView";
 import { EditIdea, type Editing } from "./EditIdea";
 import { IdeaAmro } from "./IdeaAmro";
 import { IdeaAsk } from "./IdeaAsk";
+import type { PageChat } from "./AmroPage";
 import { IdeaFiles } from "./IdeaFiles";
 import { IdeaMap } from "./IdeaMap";
 import { IdeaQuestions } from "./IdeaQuestions";
@@ -73,6 +75,18 @@ export function IdeaPage({ id, ...props }: Props & { id: string }) {
 }
 
 type ShapedDraft = IdeaDraft & { form: IdeaForm };
+
+/** Whether this tab has not opened the idea before, so its Amro starts a new chat. */
+const firstVisit = (id: string) => {
+  try {
+    const seen: string[] = JSON.parse(sessionStorage.getItem("forma.ideaChats") ?? "[]");
+    if (seen.includes(id)) return false;
+    sessionStorage.setItem("forma.ideaChats", JSON.stringify([...seen, id]));
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 /** Under an idea's name in the bar, as a project has its counts there: "3 features, 6 parts". */
 const ideaDetail = (form: IdeaForm) => {
@@ -281,12 +295,43 @@ function Shaped({
           parts: form.parts,
           question: q,
           earlier: turns.slice(-3),
+          files: form.files
+            .filter((f) => picked.includes(f.path))
+            .map((f) => ({ path: f.path, why: f.why })),
+          rules: (form.rules ?? []).map((r) => ({ file: r.file, text: r.text })),
         },
         signal,
       ),
     );
     if (turn) change({ turns: [...turns, turn].slice(-MAX_TURNS) });
   };
+  const chats: PageChat[] = [
+    ...(turns.length
+      ? [
+          {
+            id: "current",
+            first: turns[0]?.question ?? "",
+            count: turns.length,
+            at: Date.now(),
+            current: true,
+          },
+        ]
+      : []),
+    ...(draft.chats ?? []).map((c, i) => ({
+      id: String(i),
+      first: c.turns[0]?.question ?? "",
+      count: c.turns.length,
+      at: c.at,
+      current: false,
+    })),
+  ];
+  // Each visit starts a new chat: what was asked before is put with the earlier ones.
+  const visited = useRef(false);
+  useEffect(() => {
+    if (visited.current) return;
+    visited.current = true;
+    if (firstVisit(draft.id) && turns.length) change(shelveChat(draft));
+  });
   const hosted = useHosted();
   const picked = useMemo(() => pickedFiles(form, choices), [form, choices]);
   const prompt = useMemo(
@@ -553,6 +598,12 @@ function Shaped({
             asking={asking.busy ? question : null}
             error={asking.error}
             onStop={asking.stop}
+            chats={chats}
+            onNewChat={() => change(shelveChat(draft))}
+            onOpenChat={(id) => {
+              const chat = draft.chats?.[Number(id)];
+              if (chat) change(shelveChat(draft, chat));
+            }}
           />
         </div>
       )}

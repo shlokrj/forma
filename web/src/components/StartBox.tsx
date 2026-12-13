@@ -134,6 +134,7 @@ export function StartList({
   title,
   items,
   all,
+  action,
   empty,
 }: {
   /** Left out when the list's heading is outside it. */
@@ -143,6 +144,8 @@ export function StartList({
   empty?: ReactNode;
   /** Where the rest are, when these are not all. */
   all?: { count: number; go: () => void };
+  /** Something to do with the list, beside its title: "New chat". */
+  action?: { label: string; go: () => void; disabled?: boolean };
 }) {
   /** The one asked to be dropped, until it is pressed again. */
   const [asked, setAsked] = useState<string | null>(null);
@@ -154,6 +157,16 @@ export function StartList({
           {all && (
             <button type="button" className="link-btn" onClick={all.go}>
               See all {all.count}
+            </button>
+          )}
+          {action && (
+            <button
+              type="button"
+              className="link-btn"
+              onClick={action.go}
+              disabled={action.disabled}
+            >
+              {action.label}
             </button>
           )}
         </h3>

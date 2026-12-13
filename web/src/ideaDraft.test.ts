@@ -10,6 +10,8 @@ import {
   pickedFiles,
   questionsToShow,
   readDraft,
+  shelveChat,
+  MAX_CHATS,
   signature,
   withAnswer,
 } from "./ideaDraft";
@@ -90,5 +92,30 @@ describe("a copy of ideas", () => {
     expect(loadDrafts().map((d) => d.text)).toEqual(["an app for walks", "an app for birds"]);
     expect(addDrafts("not a list")).toBe(0);
     vi.unstubAllGlobals();
+  });
+});
+
+describe("chats about an idea", () => {
+  const turn = (question: string) => ({
+    question,
+    answer: "So.",
+    suggestions: [],
+    by: { provider: "G", model: "m" },
+  });
+
+  it("puts the chat with the earlier ones, newest first, and opens one again", () => {
+    const old = { at: 1, turns: [turn("Old?")] };
+    const shelved = shelveChat({ turns: [turn("Now?")], chats: [old] });
+    expect(shelved.turns).toEqual([]);
+    expect(shelved.chats!.map((c) => c.turns[0]!.question)).toEqual(["Now?", "Old?"]);
+    const back = shelveChat(shelved, shelved.chats![1]!);
+    expect(back.turns).toEqual(old.turns);
+    expect(back.chats!.map((c) => c.turns[0]!.question)).toEqual(["Now?"]);
+  });
+
+  it("keeps nothing for an empty chat, and only so many", () => {
+    expect(shelveChat({ turns: [], chats: [] }).chats).toEqual([]);
+    const many = Array.from({ length: MAX_CHATS }, (_, i) => ({ at: i, turns: [turn(`${i}?`)] }));
+    expect(shelveChat({ turns: [turn("New?")], chats: many }).chats).toHaveLength(MAX_CHATS);
   });
 });

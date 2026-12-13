@@ -12,10 +12,31 @@ export interface IdeaDraft {
   choices: Record<string, boolean>;
   /** The name, features and parts changed by hand, laid over the form. */
   edits: IdeaEdits;
-  /** What was asked about it, oldest first. */
+  /** What was asked in this chat, oldest first. */
   turns: IdeaTurn[];
+  /** Earlier chats about it, newest first; a new one starts each visit. */
+  chats?: IdeaChat[];
   /** The text and answers the form was made from, to know when it is out of date. */
   shapedFrom: string;
+}
+
+export interface IdeaChat {
+  /** When it was last asked in. */
+  at: number;
+  turns: IdeaTurn[];
+}
+
+/** Earlier chats kept with an idea. */
+export const MAX_CHATS = 8;
+
+/** This chat put with the earlier ones, and `next` (or nothing) made the one asked in. */
+export function shelveChat(
+  d: Pick<IdeaDraft, "turns" | "chats">,
+  next: IdeaChat | null = null,
+): Pick<IdeaDraft, "turns" | "chats"> {
+  const earlier = (d.chats ?? []).filter((c) => c !== next);
+  const shelved = d.turns.length ? [{ at: Date.now(), turns: d.turns }, ...earlier] : earlier;
+  return { turns: next?.turns ?? [], chats: shelved.slice(0, MAX_CHATS) };
 }
 
 export const newDraft = (text = ""): IdeaDraft => ({
@@ -26,6 +47,7 @@ export const newDraft = (text = ""): IdeaDraft => ({
   choices: {},
   edits: NO_EDITS,
   turns: [],
+  chats: [],
   shapedFrom: "",
 });
 
@@ -49,6 +71,12 @@ export function readDraft(raw: unknown): IdeaDraft | null {
     choices: d.choices && typeof d.choices === "object" ? d.choices : {},
     edits: readEdits(d.edits),
     turns: Array.isArray(d.turns) ? d.turns.filter(isTurn) : [],
+    chats: Array.isArray(d.chats)
+      ? d.chats
+          .filter((c) => c && typeof c.at === "number" && Array.isArray(c.turns))
+          .map((c) => ({ at: c.at, turns: c.turns.filter(isTurn) }))
+          .filter((c) => c.turns.length)
+      : [],
     shapedFrom: typeof d.shapedFrom === "string" ? d.shapedFrom : "",
   };
 }
@@ -67,6 +95,9 @@ function readEdits(raw: unknown): IdeaEdits {
     ...(typeof e?.name === "string" ? { name: e.name } : {}),
     features: items(e?.features) as IdeaEdits["features"],
     parts: items(e?.parts) as IdeaEdits["parts"],
+    ...(e?.rules && typeof e.rules === "object" && !Array.isArray(e.rules)
+      ? { rules: e.rules }
+      : {}),
   };
 }
 
