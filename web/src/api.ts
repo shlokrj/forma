@@ -100,7 +100,18 @@ export const fetchEarlierDocs = () => request<EarlierPayload>("/api/earlier-docs
 /** Whether this Forma is a hosted site, which opens GitHub links only. Asked once. */
 let info: Promise<InfoPayload> | null = null;
 export const fetchInfo = () =>
-  (info ??= request<InfoPayload>("/api/info").catch(() => ({ hosted: false, given: false })));
+  (info ??= request<InfoPayload>("/api/info").catch(() => {
+    // Unanswered, as while a hosted server wakes up: ask again next time, and meanwhile judge by
+    // the address. Only a page on this computer can open its folders.
+    info = null;
+    return { hosted: !onThisComputer(location.hostname), given: false };
+  }));
+
+/** Whether a page's host is this computer, where Forma can open folders. */
+export function onThisComputer(host: string): boolean {
+  return /^(localhost|127(\.\d{1,3}){3}|\[::1\]|::1)$/i.test(host);
+}
+
 /** The system's folder dialog, opened by the server. Null when nothing was chosen. */
 export const pickFolder = () =>
   request<{ path: string | null }>("/api/pick-folder", {
