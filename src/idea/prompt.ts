@@ -19,7 +19,7 @@ export const SYSTEM = `You help someone turn a rough project idea into a clear o
 
 Rules:
 - Stay inside their idea. Name what they asked for and what it plainly needs to work. Do not add features to make it bigger: a thing they might want is a question or a suggestion, not a feature.
-- Plain words and short sentences. No hype and no filler. Names start with a capital letter.
+- Plain words and short sentences. No hype and no filler. Names are separate words with one capital at the start: "Data store", never "DataStore" or "Data Store".
 - "name": the project's name only if they gave one, else null.
 - "summary": one sentence saying what it is and who it is for.
 - "features": 3 to 8 things someone can do with it. "name" is 1 to 4 words, as a user would say it. "what" is one sentence.
@@ -92,9 +92,15 @@ export function askAbout(q: IdeaQuery): string {
 
 const str = (v: unknown, max = 240): string =>
   typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "";
-/** "client app" as "Client app"; a name with capitals of its own is left as it is. */
+/** Words models end a joined-up name with: "DataStore" is one, "GitHub" and "WhatsApp" are not. */
+const JOINED =
+  /^(?!Whats)((?:[A-Z][a-z]+)+)(App|Store|Storage|Service|Server|Client|Database|Queue|Manager|Engine|Module|Handler|Gateway|Cache|Model|Interface|Component|Layer|Worker|Scheduler|Tracker)$/;
+
+/** "client app" and "ClientApp" as "Client app"; other capitals are left as they are. */
 const nameOf = (v: unknown, max: number) => {
-  const s = str(v, max);
+  const s = str(v, max).replace(JOINED, (all) =>
+    all.replace(/(?<=[a-z])[A-Z]/g, " $&").toLowerCase(),
+  );
   return s === s.toLowerCase() ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 };
 const strings = (v: unknown, n: number, max = 160): string[] =>
@@ -130,7 +136,7 @@ export function checkForm(raw: unknown, text: string, answers: IdeaAnswer[]): Om
     objects(o.parts).map((p) => ({
       name: nameOf(p.name, 40),
       what: str(p.what),
-      uses: strings(p.uses, 8, 40),
+      uses: strings(p.uses, 8, 40).map((u) => nameOf(u, 40)),
     })),
     10,
   );

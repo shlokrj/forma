@@ -310,6 +310,32 @@ describe("suggestions", () => {
   });
 });
 
+describe("names", () => {
+  it("are written as words, and what uses them still finds them", () => {
+    const form = checkForm(
+      {
+        summary: "Walks.",
+        features: [{ name: "start walk", what: "Begin." }],
+        parts: [
+          { name: "MobileApp", what: "It.", uses: ["LocationService", "GitHub", "WhatsApp"] },
+          { name: "LocationService", what: "Where you are." },
+          { name: "GitHub", what: "Code." },
+          { name: "WhatsApp", what: "Messages." },
+        ],
+      },
+      "an app for walks",
+      [],
+    );
+    expect(form.parts.map((p) => p.name)).toEqual([
+      "Mobile app",
+      "Location service",
+      "GitHub",
+      "WhatsApp",
+    ]);
+    expect(form.parts[0]!.uses).toEqual(["Location service", "GitHub", "WhatsApp"]);
+  });
+});
+
 describe("asking about an idea", () => {
   it("sends the idea as it is now, and what was asked before", () => {
     const text = askAbout(QUERY);

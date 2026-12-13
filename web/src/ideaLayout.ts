@@ -80,10 +80,13 @@ function curve(points: { x: number; y: number }[]): string {
 /** Characters of a name that fit on one line of a card. */
 const LINE = 14;
 
+/** A word too long for a line, in two where it has a capital: "LocationService". */
+const pieces = (word: string) => (word.length > LINE ? word.split(/(?<=[a-z])(?=[A-Z])/) : [word]);
+
 /** A name over at most three lines, cut with "…" past that. */
 export function wrapName(name: string): string[] {
   const lines: string[] = [];
-  for (const word of name.split(" ")) {
+  for (const word of name.split(" ").flatMap(pieces)) {
     const last = lines.at(-1);
     if (last !== undefined && `${last} ${word}`.length <= LINE)
       lines[lines.length - 1] = `${last} ${word}`;

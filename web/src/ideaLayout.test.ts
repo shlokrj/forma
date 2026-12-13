@@ -45,6 +45,7 @@ describe("wrapName", () => {
     expect(wrapName("Command line tool")).toEqual(["Command line", "tool"]);
     expect(wrapName("Photo recognition service")).toEqual(["Photo", "recognition", "service"]);
     expect(wrapName("A very long name for one small part of it")).toHaveLength(3);
+    expect(wrapName("LocationService")).toEqual(["Location", "Service"]);
     expect(wrapName("Supercalifragilisticexpialidocious")).toHaveLength(1);
   });
 });
