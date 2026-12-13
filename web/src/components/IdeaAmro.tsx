@@ -95,7 +95,7 @@ export function IdeaAmro({
       }
       onAsk={onAsk}
       onPage={() => onTab("ask")}
-      hello="I'm Amro. Ask me anything about your idea: what it's missing, what can wait, or whether there's a simpler way."
+      hello="I'm Amro. Ask me about your idea, and I'll suggest what to add or leave out."
     />
   );
 }

@@ -51,14 +51,15 @@ export interface OnScreen {
   suggestions: string[];
 }
 
+/** Said after "Looking at", as an idea's places are: "the overview". */
 const PLACE: Record<View, string> = {
-  overview: "Overview",
-  docs: "Docs",
-  features: "Features",
-  architecture: "Architecture",
-  timeline: "Timeline",
-  checks: "Checks",
-  ask: "Amro",
+  overview: "the overview",
+  docs: "the docs",
+  features: "the features",
+  architecture: "the architecture",
+  timeline: "the timeline",
+  checks: "the checks",
+  ask: "this project",
 };
 
 const base = (p: string) => p.split("/").pop() ?? p;

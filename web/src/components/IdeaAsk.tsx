@@ -73,7 +73,7 @@ export function IdeaAsk({
   return (
     <>
       <header className="checks-head amro-page-head">
-        <AmroBlob size={88} mood={mood} named />
+        <AmroBlob size={72} mood={mood} named />
         <div>
           <h1>Ask Amro about your idea</h1>
           <p>
@@ -100,7 +100,7 @@ export function IdeaAsk({
             aria-label="Your question"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
-            placeholder="Ask Amro"
+            placeholder="Ask about your idea"
             autoComplete="off"
             maxLength={MAX_QUESTION}
           />

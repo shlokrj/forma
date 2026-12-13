@@ -47,7 +47,7 @@ describe("onScreen", () => {
       entity: "code:src",
     });
     expect(here.subject).toBe("Core scanner and CLI");
-    expect(here.place).toBe("Architecture, from the code, up close");
+    expect(here.place).toBe("the architecture, from the code, up close");
     expect(here.suggestions[0]).toBe("Explain Core scanner and CLI in simple terms");
   });
 

@@ -113,7 +113,6 @@ export function AmroDock({
         }}
       >
         <header className="amro-head">
-          <AmroBlob size={30} mood={mood} />
           <div className="amro-who">
             <h2>Amro</h2>
             <p className="amro-seeing">{seeing}</p>
@@ -271,7 +270,11 @@ export function Amro({
           <>Looking at {here.place}</>
         )
       }
-      hint={here.subject ? { text: "Ask about", strong: here.subject } : { text: "Ask Amro" }}
+      hint={
+        here.subject
+          ? { text: "Ask about", strong: here.subject }
+          : { text: "Ask about this project" }
+      }
       suggestions={here.suggestions}
       busy={last?.run.status === "running"}
       turns={turns.map((t) => ({
@@ -283,7 +286,7 @@ export function Amro({
       onAsk={(q) => askAmro(q, here.screen, here.subject)}
       onPage={() => navigate({ view: "ask", q: last?.question ?? null, entity: null })}
       onClear={forgetAmro}
-      hello="I'm Amro. Ask me about this project, or about what's on your screen and I'll explain it with the lines it comes from."
+      hello="I'm Amro. Ask me about this project, or about what's on your screen, and I'll explain it with the lines it comes from."
     />
   );
 }

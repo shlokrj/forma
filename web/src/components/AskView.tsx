@@ -114,7 +114,7 @@ export function AskView({ scan, ix, route, navigate }: Props) {
     <main className="ask" aria-label="Amro">
       <div className="ask-col">
         <header className="checks-head amro-page-head">
-          <AmroBlob size={88} mood={mood} named />
+          <AmroBlob size={72} mood={mood} named />
           <div>
             <h1>
               Ask Amro about {scan.source.type === "github" ? scan.source.repo : "this project"}
@@ -146,7 +146,7 @@ export function AskView({ scan, ix, route, navigate }: Props) {
               type="text"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              placeholder="Ask Amro"
+              placeholder="Ask about this project"
               autoComplete="off"
               maxLength={500}
             />

@@ -157,7 +157,7 @@ export function OverviewView({ scan, ix, codeIx, navigate, onOpened }: Props) {
                   className="btn btn-lg"
                   onClick={() => navigate({ view: "ask" })}
                 >
-                  Ask a question
+                  Ask Amro
                 </button>
               </div>
               {stack && (

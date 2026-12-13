@@ -7953,7 +7953,7 @@ body.is-resizing {
 .amro-sheen {
   display: none;
 }
-/* The face sits low and close together: two dots and a flat mouth, ._. */
+/* The face sits in the middle, close together: two dots and a flat mouth, ._. */
 .amro-face {
   position: absolute;
   inset: 0;
@@ -7962,7 +7962,7 @@ body.is-resizing {
 }
 .amro-eye {
   position: absolute;
-  top: 50%;
+  top: 44%;
   width: 9%;
   height: 9%;
   border-radius: 50%;
@@ -7980,12 +7980,12 @@ body.is-resizing {
 .amro-eye:nth-child(2) {
   right: 33%;
   /* One eye a touch lower: a little lopsided. */
-  top: 51%;
+  top: 45%;
   animation-delay: 40ms;
 }
 .amro-cheek {
   position: absolute;
-  top: 60%;
+  top: 54%;
   width: 13%;
   height: 7%;
   border-radius: 50%;
@@ -8002,7 +8002,7 @@ body.is-resizing {
 .amro-mouth {
   position: absolute;
   left: 50%;
-  top: 59%;
+  top: 53%;
   width: 11%;
   height: 0;
   border: 0;
@@ -8047,7 +8047,7 @@ body.is-resizing {
     amro-breathe 3.6s ease-in-out 700ms infinite;
 }
 .amro.is-happy .amro-eye {
-  top: 49%;
+  top: 43%;
   width: 11%;
   height: 6%;
   background: transparent;
@@ -8471,6 +8471,11 @@ body.is-resizing {
   display: flex;
   align-items: center;
   gap: 20px;
+  margin-bottom: 24px;
+}
+/* The space under the words belongs to the header, so the blob centres on the words alone. */
+.amro-page-head p {
+  margin-bottom: 0;
 }
 .amro-page-head > div {
   min-width: 0;
