@@ -1,15 +1,19 @@
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { cx } from "./DocMapView";
 import { useNarrow } from "../narrow";
 import type { ScanPayload } from "../api";
 import type { View } from "../route";
 import type { MatchState } from "../search";
-import { Chevron, Wordmark } from "./SiteBar";
+import { Chevron, OtherWay, Wordmark } from "./SiteBar";
 import { Settings } from "./Settings";
 import { Tabs } from "./Tabs";
 
 interface Props {
   scan: ScanPayload;
+  /** The way back to the idea this tab came from, if it came from one. */
+  back?: ReactNode;
+  /** Starts an idea: the other way into Forma, from a project. */
+  onNewIdea: () => void;
   view: View;
   onView: (view: View) => void;
   featureCount: number;
@@ -143,6 +147,8 @@ export function TopBar({
   liveWarn = false,
   liveTitle,
   progress = null,
+  back = null,
+  onNewIdea,
 }: Props) {
   const searchRef = useRef<HTMLInputElement>(null);
   // On a phone only the glass shows until the box is used, and then it takes the name's place.
@@ -343,25 +349,12 @@ export function TopBar({
           aria-hidden="true"
         />
       )}
-      <button
-        type="button"
-        className={rescanning ? "btn icon-btn topbar-rescan is-busy" : "btn icon-btn topbar-rescan"}
-        onClick={onRescan}
-        disabled={rescanning}
-        aria-label={rescanning ? "Reading the project again" : "Read the project again"}
-        title="Read the project again. Forma also does this on its own when files change."
-      >
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path
-            d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9M13.5 2.5v3h-3"
-            stroke="currentColor"
-            strokeWidth="1.4"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </button>
-      <Settings project={{ name, docs: scan.docs.length, onRescan, rescanning }} />
+      {/* The same end as every bar: the way back, the other way in, then settings. */}
+      <span className="site-bar-end">
+        {back}
+        <OtherWay label="New idea" icon="idea" onClick={onNewIdea} />
+        <Settings project={{ name, docs: scan.docs.length, onRescan, rescanning }} />
+      </span>
     </header>
   );
 }

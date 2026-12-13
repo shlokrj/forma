@@ -10,7 +10,7 @@ import { OpenDialog, OpenForm, recentProjects, SAMPLE, shortName } from "./OpenP
 import { IdeaDialog, IdeaForm } from "./StartIdea";
 import { Lines } from "./Lines";
 import { Showcase } from "./Showcase";
-import { SiteBar, SiteFoot } from "./SiteBar";
+import { BackTo, shortRepo, SiteBar, SiteFoot } from "./SiteBar";
 import { sourceName } from "./TopBar";
 import { reduceMotion } from "../look";
 
@@ -77,9 +77,7 @@ export function HomePage({
     <div className="site front-page" ref={page}>
       <SiteBar>
         {current && (
-          <a className="btn site-back" href="#/overview">
-            <span>Back to {current}</span>
-          </a>
+          <BackTo label={shortRepo(current)} href="#/overview" title={`Back to ${current}`} />
         )}
         <Settings of="idea" />
       </SiteBar>

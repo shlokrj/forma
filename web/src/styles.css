@@ -5230,19 +5230,6 @@ code {
   padding: 0;
   color: var(--ink-2);
 }
-.topbar-rescan.is-busy svg {
-  animation: spin 900ms linear infinite;
-}
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .topbar-rescan.is-busy svg {
-    animation-duration: 3s;
-  }
-}
 
 .ask-views-after {
   margin-top: 24px;
@@ -5577,24 +5564,12 @@ body.is-resizing {
 .icon-btn {
   flex: none;
 }
-/* The two at the end belong together. */
-.topbar .settings-btn {
-  margin-left: -8px;
-}
 @media (min-width: 761px) and (max-width: 900px) {
   .site-bar .tab {
     padding-inline: 8px;
   }
 }
-/* The first to go when the bar is short of room. Settings has the same. */
-@media (max-width: 1040px) {
-  .topbar-rescan {
-    display: none;
-  }
-  .topbar .settings-btn {
-    margin-left: 0;
-  }
-}
+
 @media (min-width: 761px) {
   .wordmark,
   .tabs {
@@ -5618,59 +5593,6 @@ body.is-resizing {
     padding: 0 10px;
   }
 }
-@media (min-width: 761px) and (max-width: 1100px) {
-  .topbar {
-    gap: 12px;
-  }
-  .topbar .tab {
-    padding: 0 10px;
-  }
-  .wordmark-text {
-    display: none;
-  }
-}
-/* Narrower still, the name is cut shorter; it is also how another project is opened. */
-@media (min-width: 761px) and (max-width: 960px) {
-  .topbar {
-    gap: 8px;
-  }
-  .topbar-source {
-    flex-basis: 110px;
-    padding-inline: 6px;
-  }
-  .topbar .tab {
-    padding: 0 8px;
-  }
-  .topbar-search {
-    min-width: 96px;
-  }
-}
-@media (min-width: 761px) and (max-width: 1180px) {
-  .topbar-links {
-    display: none;
-  }
-}
-/* Just wider than a phone there is room for the glass alone, until it is used. */
-@media (min-width: 761px) and (max-width: 960px) {
-  .topbar .crumb-slash {
-    display: none;
-  }
-}
-@media (min-width: 761px) and (max-width: 880px) {
-  .topbar .tab {
-    padding: 0 6px;
-  }
-  .topbar .topbar-search {
-    min-width: 40px;
-  }
-  .topbar-search input::placeholder {
-    color: transparent;
-  }
-  .topbar:has(.topbar-search input:is(:focus, :not(:placeholder-shown))) .topbar-source {
-    display: none;
-  }
-}
-
 /* Checks with nothing to look at: the calm note, then what was matched to code beneath it. */
 .checks-calm {
   flex: 1;
@@ -6084,9 +6006,9 @@ body.is-resizing {
 /* Where there is room, every bar's name takes the same width, so the tabs start in one place. */
 @media (min-width: 1100px) {
   :is(.topbar, .site-bar) .topbar-source {
-    flex: 0 0 240px;
-    width: 240px;
-    max-width: 240px;
+    flex: 0 0 200px;
+    width: 200px;
+    max-width: 200px;
   }
 }
 .site-source .topbar-name {
@@ -6107,9 +6029,7 @@ body.is-resizing {
   min-width: 0;
 }
 .site-back {
-  min-width: 0;
-}
-.site-back {
+  flex: none;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -6278,7 +6198,7 @@ body.is-resizing {
 
 @media (max-width: 760px) {
   /* An idea's name opens the same box. */
-  :is(.site-back, .idea-new) {
+  :is(.site-back, .bar-other) {
     display: none;
   }
   .idea-chip {
@@ -8709,4 +8629,137 @@ body.is-resizing {
 .amro-more {
   margin-top: 8px;
   font-size: 13px;
+}
+
+/* The search gives way first: the end of the bar (back, the other way in, settings) keeps its size. */
+.topbar .topbar-search {
+  min-width: 120px;
+}
+.topbar span.topbar-search {
+  min-width: 0;
+}
+.topbar .site-bar-end {
+  margin-left: 0;
+}
+
+/*
+ * Between a phone and a wide screen, both bars make room the same way: the way back is its arrow
+ * alone (the name on hover), names take less width, and a project's search is the glass alone
+ * until it is used, when it takes the name's place, as on a phone.
+ */
+@media (min-width: 761px) and (max-width: 1360px) {
+  .site-back {
+    padding-inline: 0;
+    width: 40px;
+    justify-content: center;
+  }
+  .site-back > span {
+    display: none;
+  }
+  :is(.topbar, .site-bar) .topbar-source {
+    flex-basis: 160px;
+    width: 160px;
+    max-width: 160px;
+  }
+  .topbar form.topbar-search {
+    flex: 0 0 40px;
+    min-width: 40px;
+  }
+  .topbar .topbar-search input {
+    padding-left: 34px;
+    background-position: 12px center;
+  }
+  .topbar .topbar-search input:not(:focus)::placeholder {
+    color: transparent;
+  }
+  .topbar:has(.topbar-search input:is(:focus, :not(:placeholder-shown))) form.topbar-search {
+    flex: 0 1 240px;
+  }
+  .topbar:has(.topbar-search input:is(:focus, :not(:placeholder-shown)))
+    :is(.topbar-source, .crumb-slash) {
+    display: none;
+  }
+}
+.bar-other {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.bar-other svg {
+  display: none;
+  color: var(--ink-2);
+}
+/* Just wider than a phone, both bars keep the other way in as an icon, and the way back goes. */
+@media (min-width: 761px) and (max-width: 1040px) {
+  .site-back {
+    display: none;
+  }
+  .bar-other {
+    justify-content: center;
+    width: 40px;
+    padding-inline: 0;
+  }
+  .bar-other svg {
+    display: block;
+  }
+  .bar-other > span {
+    display: none;
+  }
+}
+
+/* Both bars, as the window narrows toward a phone: the same steps in the same order. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  :is(.topbar, .site-bar) {
+    gap: 12px;
+  }
+  :is(.topbar, .site-bar) .tab {
+    padding: 0 10px;
+  }
+  :is(.topbar, .site-bar) .wordmark-text {
+    display: none;
+  }
+}
+/* Narrower still, the name is cut shorter; it is also how another project is opened. */
+@media (min-width: 761px) and (max-width: 960px) {
+  :is(.topbar, .site-bar) {
+    gap: 8px;
+  }
+  :is(.topbar, .site-bar) .topbar-source {
+    flex-basis: 110px;
+    width: 110px;
+    max-width: 110px;
+    padding-inline: 6px;
+  }
+  :is(.topbar, .site-bar) .tab {
+    padding: 0 8px;
+  }
+  .topbar-search {
+    min-width: 96px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .topbar-links {
+    display: none;
+  }
+}
+/* Just wider than a phone there is room for the glass alone, until it is used. */
+@media (min-width: 761px) and (max-width: 960px) {
+  :is(.topbar, .site-bar) .crumb-slash {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (max-width: 880px) {
+  :is(.topbar, .site-bar) .tab {
+    padding: 0 6px;
+  }
+  .topbar .topbar-search {
+    min-width: 40px;
+  }
+  .topbar-search input::placeholder {
+    color: transparent;
+  }
+  .topbar:has(.topbar-search input:is(:focus, :not(:placeholder-shown))) .topbar-source {
+    display: none;
+  }
 }

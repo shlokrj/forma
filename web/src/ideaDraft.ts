@@ -190,3 +190,23 @@ export function questionsToShow(form: IdeaForm, answers: readonly IdeaAnswer[]) 
     .map((a) => ({ ask: a.ask, why: "", options: [] as string[] }));
   return [...before, ...form.questions];
 }
+
+const LAST_IDEA_KEY = "forma.lastIdea";
+
+/** The idea last open in this tab, so a project's bar can lead back to it. */
+export function rememberLastIdea(id: string) {
+  try {
+    sessionStorage.setItem(LAST_IDEA_KEY, id);
+  } catch {
+    // Without storage there is no way back, only the home page.
+  }
+}
+
+export function lastIdea(): IdeaDraft | null {
+  try {
+    const id = sessionStorage.getItem(LAST_IDEA_KEY);
+    return (id && loadDrafts().find((d) => d.id === id)) || null;
+  } catch {
+    return null;
+  }
+}

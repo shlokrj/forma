@@ -95,12 +95,16 @@ export function SiteFoot() {
   );
 }
 
-/** The way back to the project open behind this page: an arrow and its short name. */
-export function BackTo({ project, href }: { project: string; href: string }) {
-  // "owner/repo" says the repo; the owner is in the tooltip.
-  const short = project.split("/").pop() || project;
+/** "owner/repo" says the repo; the owner is in the tooltip. */
+export const shortRepo = (name: string) => name.split("/").pop() || name;
+
+/**
+ * The way back to where you were, in every bar: from an idea to the project open behind it, and
+ * from a project to the idea you came from. An arrow and a short name, the whole one on hover.
+ */
+export function BackTo({ label, href, title }: { label: string; href: string; title: string }) {
   return (
-    <a className="btn site-back" href={href} title={`Back to ${project}`}>
+    <a className="btn site-back" href={href} title={title}>
       <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
         <path
           d="M10 3.5 5.5 8l4.5 4.5"
@@ -111,7 +115,35 @@ export function BackTo({ project, href }: { project: string; href: string }) {
           strokeLinejoin="round"
         />
       </svg>
-      <span>{short}</span>
+      <span>{label}</span>
     </a>
+  );
+}
+
+/** The bar's other way in: a project's bar starts an idea, an idea's bar opens a project. */
+export function OtherWay({
+  label,
+  icon,
+  onClick,
+}: {
+  label: string;
+  /** Drawn alone where the bar is short of room. */
+  icon: "idea" | "project";
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" className="btn bar-other" onClick={onClick} title={label}>
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+        <path
+          d={icon === "idea" ? "M8 3.5v9M3.5 8h9" : "M2.5 4.5h4l1.5 1.5h5.5v6h-11z"}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <span>{label}</span>
+    </button>
   );
 }

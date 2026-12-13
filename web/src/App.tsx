@@ -24,6 +24,9 @@ import { IdeaPage } from "./components/IdeaPage";
 import { NoDocs } from "./components/NoDocs";
 import { OverviewView } from "./components/OverviewView";
 import { OpenDialog } from "./components/OpenProject";
+import { BackTo } from "./components/SiteBar";
+import { IdeaDialog } from "./components/StartIdea";
+import { draftName, lastIdea } from "./ideaDraft";
 import { withTransition } from "./transition";
 import { TimelineView } from "./components/TimelineView";
 import { isTyping } from "./components/Shortcuts";
@@ -36,6 +39,7 @@ import type { MatchState, SearchStep } from "./search";
 import {
   formatHash,
   HOME_HASH,
+  ideaHash,
   parseHash,
   placeOf,
   VIEW_LABELS,
@@ -168,6 +172,10 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
   const [rescanning, setRescanning] = useState(false);
   const [rescanError, setRescanError] = useState<string | null>(null);
   const [switching, setSwitching] = useState(false);
+  const [ideaOpen, setIdeaOpen] = useState(false);
+  const [openFill, setOpenFill] = useState<string | null>(null);
+  // The idea this tab was on before the project, for the bar's way back (read once per visit).
+  const [cameFrom] = useState(lastIdea);
   const ix = useMemo(() => indexModel(scan.model), [scan]);
   const codeIx = useMemo(() => indexModel(codeModel(scan.codeMap)), [scan]);
   const tabs = tabViews(scan);
@@ -340,6 +348,16 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
     <div className={cx("app", route.doc && "has-panel")}>
       <TopBar
         scan={scan}
+        back={
+          cameFrom && (
+            <BackTo
+              label={draftName(cameFrom)}
+              href={ideaHash(cameFrom.id)}
+              title={`Back to ${draftName(cameFrom)}`}
+            />
+          )
+        }
+        onNewIdea={() => setIdeaOpen(true)}
         view={route.view}
         onView={goToView}
         featureCount={scan.model.entities.filter((e) => e.type === "feature").length}
@@ -377,9 +395,23 @@ function Shell({ scan, onScan }: { scan: ScanPayload; onScan: (s: ScanPayload) =
             : undefined
         }
       />
+      <IdeaDialog
+        open={ideaOpen}
+        onClose={() => setIdeaOpen(false)}
+        onLink={(link) => {
+          // A link written as an idea is a project to open.
+          setIdeaOpen(false);
+          setOpenFill(link);
+          setSwitching(true);
+        }}
+      />
       <OpenDialog
         open={switching}
-        onClose={() => setSwitching(false)}
+        fill={openFill}
+        onClose={() => {
+          setSwitching(false);
+          setOpenFill(null);
+        }}
         onOpened={(next) => {
           setSwitching(false);
           clearDocCache();

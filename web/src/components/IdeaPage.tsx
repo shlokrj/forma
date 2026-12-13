@@ -10,6 +10,7 @@ import {
   MAX_TURNS,
   pickedFiles,
   questionsToShow,
+  rememberLastIdea,
   saveDraft,
   settled,
   signature,
@@ -36,7 +37,7 @@ import { Lines } from "./Lines";
 import { OpenDialog } from "./OpenProject";
 import { Settings } from "./Settings";
 import { isTyping } from "./Shortcuts";
-import { BackTo, SiteBar, SiteFoot } from "./SiteBar";
+import { BackTo, OtherWay, shortRepo, SiteBar, SiteFoot } from "./SiteBar";
 import { EditWords, IdeaDialog } from "./StartIdea";
 import { Tabs, type TabItem } from "./Tabs";
 import { reduceMotion } from "../look";
@@ -90,6 +91,7 @@ function Idea({ start, show, project, onOpened }: Props & { start: ShapedDraft }
 
   useEffect(() => {
     saveDraft(draft);
+    rememberLastIdea(draft.id);
     history.replaceState(null, "", ideaHash(draft.id, picked));
   }, [draft, picked]);
 
@@ -184,10 +186,10 @@ function Idea({ start, show, project, onOpened }: Props & { start: ShapedDraft }
           <Tabs label="This idea" tabs={tabs} current={tab} onPick={(to) => to !== tab && go(to)} />
         }
       >
-        {project && <BackTo project={project} href="#/overview" />}
-        <button type="button" className="btn idea-new" onClick={() => setListing(true)}>
-          New idea
-        </button>
+        {project && (
+          <BackTo label={shortRepo(project)} href="#/overview" title={`Back to ${project}`} />
+        )}
+        <OtherWay label="Open a project" icon="project" onClick={() => setOpening(true)} />
         <Settings of="idea" />
       </SiteBar>
       <IdeaDialog
