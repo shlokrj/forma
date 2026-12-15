@@ -111,22 +111,24 @@ export function AmroBlob({
       aria-hidden="true"
     >
       <span className="amro-aura" />
+      {/* Breathing, on its own layer, never stops; what it does (a hop, a tilt, an antic) moves
+          the layer inside it, so the two add up instead of one cutting the other off. */}
       <span className="amro-bob">
-        <span className="amro-body">
-          <span className="amro-sheen" />
-        </span>
-        <span className="amro-face">
-          <span className="amro-eyes">
-            <span className="amro-eye" />
-            <span className="amro-eye" />
+        <span className="amro-act">
+          <span className="amro-body" />
+          <span className="amro-face">
+            <span className="amro-eyes">
+              <span className="amro-eye" />
+              <span className="amro-eye" />
+            </span>
+            <span className="amro-cheek is-l" />
+            <span className="amro-cheek is-r" />
+            <span className="amro-mouth">
+              <span className="amro-o" />
+            </span>
           </span>
-          <span className="amro-cheek is-l" />
-          <span className="amro-cheek is-r" />
-          <span className="amro-mouth">
-            <span className="amro-o" />
-          </span>
+          <span className="amro-z">z</span>
         </span>
-        <span className="amro-z">z</span>
       </span>
     </span>
   );
