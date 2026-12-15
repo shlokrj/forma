@@ -214,6 +214,97 @@
   --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
   --shadow-md: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.35);
 }
+/*
+ * Festive: the dark theme dressed for the holidays (Settings, decision 041). Pine for the paper,
+ * cranberry for the accent, gold in the light; snow on the front page and a hat on Amro.
+ * `look.ts` puts data-festive on the page with data-theme="dark", so every dark rule still holds.
+ */
+:root[data-festive] {
+  --paper: #0f1a16;
+  --grid-minor: #15231d;
+  --grid-major: #1c2c25;
+  --rule: #283a32;
+  --rule-strong: #364b41;
+  --card: #15221c;
+  --wash: #1d2c25;
+  --btn: #1e2d26;
+  --btn-hover: #27382f;
+  --raised: #34483e;
+  --frost: 24 40 33;
+  --grid-dot: #2b3d34;
+  --edge-soft: #5f7368;
+  --highlighter: #6b2328;
+  --accent: #e2504f;
+  --accent-ink: #ff8f86;
+  --pill-dark: rgb(30 52 42 / 0.92);
+  --mark-line: #15221c;
+  --map-field: radial-gradient(
+    130% 130% at 100% 100%,
+    #b8323b 0%,
+    #7c2630 32%,
+    #3e1f22 62%,
+    #1c2520 100%
+  );
+  --field: #0f1a16;
+  --field-1: #8c2a31;
+  --field-1b: rgb(98 32 38 / 0.6);
+  --field-2: #1f5c40;
+  --field-2b: rgb(24 66 48 / 0.6);
+  --field-3: #2a5a3f;
+  --field-3b: rgb(26 60 44 / 0.6);
+  --field-4: #a5762a;
+  --field-4b: rgb(110 80 32 / 0.55);
+  --field-5: #3c6b52;
+  --field-5b: rgb(40 72 56 / 0.45);
+  --dusk: linear-gradient(180deg, #143a2b 0%, #0f2a22 55%, #0b1612 100%);
+  --glow-1: rgb(200 60 70 / 0.25);
+  --glow-2: rgb(214 170 80 / 0.18);
+}
+/* Snow over the front page: two layers of flakes, the near one larger and quicker. */
+:root[data-festive] .form-stage::before,
+:root[data-festive] .form-stage::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background-image:
+    radial-gradient(1.5px 1.5px at 24px 40px, #ffffff, transparent),
+    radial-gradient(1px 1px at 92px 128px, #ffffff, transparent),
+    radial-gradient(1.5px 1.5px at 168px 76px, #ffffff, transparent),
+    radial-gradient(1px 1px at 210px 196px, #ffffff, transparent),
+    radial-gradient(1.5px 1.5px at 132px 220px, #ffffff, transparent);
+  background-size: 240px 240px;
+  opacity: 0.5;
+  animation: snow-far 22s linear infinite;
+}
+:root[data-festive] .form-stage::after {
+  background-image:
+    radial-gradient(2.5px 2.5px at 60px 90px, #ffffff, transparent),
+    radial-gradient(2px 2px at 250px 30px, #ffffff, transparent),
+    radial-gradient(2.5px 2.5px at 180px 260px, #ffffff, transparent),
+    radial-gradient(2px 2px at 320px 170px, #ffffff, transparent);
+  background-size: 360px 360px;
+  opacity: 0.7;
+  animation: snow-near 16s linear infinite;
+}
+@keyframes snow-far {
+  to {
+    background-position: 40px 240px;
+  }
+}
+@keyframes snow-near {
+  to {
+    background-position: -60px 360px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-festive] .form-stage::before,
+  :root[data-festive] .form-stage::after {
+    animation: none;
+  }
+}
+
 .arrow-tip {
   fill: rgb(var(--shade) / 0.5);
 }
@@ -7681,9 +7772,14 @@ body.is-resizing {
 }
 .settings-looks > div {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 12px;
   margin-top: 12px;
+}
+@media (max-width: 520px) {
+  .settings-looks > div {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }
 .settings-look {
   display: grid;
@@ -7717,6 +7813,14 @@ body.is-resizing {
   background: radial-gradient(90% 130% at 0% 0%, #6b3b27, #2b2748 60%, #1a3346);
   clip-path: polygon(56% 0, 100% 0, 100% 100%, 44% 100%);
 }
+.settings-sample.is-festive {
+  background:
+    radial-gradient(1.5px 1.5px at 22% 18%, #ffffff, transparent),
+    radial-gradient(1.5px 1.5px at 64% 12%, #ffffff, transparent),
+    radial-gradient(1.5px 1.5px at 86% 78%, #ffffff, transparent),
+    radial-gradient(1.5px 1.5px at 40% 86%, #ffffff, transparent),
+    radial-gradient(90% 130% at 0% 0%, #8c2a31, #143a2b 60%, #0b1612);
+}
 .settings-sample i {
   position: absolute;
   top: 24px;
@@ -7734,6 +7838,9 @@ body.is-resizing {
 .settings-sample.is-dark i,
 .settings-sample.is-system i + i {
   background: #1d1d20;
+}
+.settings-sample.is-festive i {
+  background: #15221c;
 }
 .settings-look:hover .settings-sample {
   box-shadow: 0 0 0 1px var(--edge);
@@ -8216,6 +8323,52 @@ body.is-resizing {
 .amro.do-bounce .amro-act {
   animation: amro-bounce 1s ease-out;
 }
+/* Festive: a little red hat with a white brim, which moves with it but not with its face. */
+.amro-hat {
+  display: none;
+  position: absolute;
+  left: 22%;
+  top: -27%;
+  width: 56%;
+  height: 42%;
+  rotate: 14deg;
+  transform-origin: 50% 100%;
+  pointer-events: none;
+}
+:root[data-festive] .amro-hat {
+  display: block;
+}
+.amro-hat::before {
+  content: "";
+  position: absolute;
+  left: 10%;
+  right: 8%;
+  top: 0;
+  bottom: 22%;
+  background: linear-gradient(160deg, #f06464, #c22f3a);
+  clip-path: polygon(80% 0, 100% 100%, 0 100%);
+}
+.amro-hat::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 32%;
+  border-radius: 999px;
+  background: #fbf6f0;
+  box-shadow: inset 0 calc(var(--s) * -0.02) calc(var(--s) * 0.03) rgb(120 100 90 / 0.25);
+}
+.amro-hat-pom {
+  position: absolute;
+  right: 4%;
+  top: -10%;
+  width: 26%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fbf6f0;
+}
+
 @keyframes amro-wink {
   0%,
   100% {

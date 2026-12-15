@@ -8,6 +8,11 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Log
 
+### 2026-12-14
+
+- A festive theme (decision 041): pine, cranberry and gold on the dark theme, snow on the front page, and a hat on Amro. Choose it in Settings.
+- Amro moves without jumps. Its breathing has a layer of its own, so a hop, a tilt or an antic adds to it instead of cutting it off; where it looks is eased apart from what its face does, so looking around, thinking and shyness start and stop smoothly; its shape no longer changes speed when it starts thinking, which made it jump.
+
 ### 2026-12-13
 
 - A consistency pass. Amro's card steps through a chat with the same footer as the questions and the tours (Back, "2 of 3", Next), and while an answer is coming Stop takes Next's place, on a project as on an idea; both show the same "what it is doing" line while they think. Amro's face keeps the bottom-right corner clear on every page: the idea's prompt ends above it, and on a phone it stands above the copy bar instead of on "Copy prompt". The architecture legend names kinds as the docs legend does ("feature 3"), and both maps say "Not connected to anything else". The field says "Ask Amro anything", which fits on a phone. Fades and entrances that used their own easing now use the shared one, on the shared durations.

@@ -17,12 +17,16 @@ describe("the theme", () => {
     expect(themeOf("system", false)).toBe("light");
     expect(themeOf("light", true)).toBe("light");
     expect(themeOf("dark", false)).toBe("dark");
+    // Festive is dressed on top of dark, so every dark rule holds for it.
+    expect(themeOf("festive", false)).toBe("dark");
   });
 
   it("only changes colors the light page has", () => {
     const light = tokens(":root");
-    const unknown = [...tokens(':root[data-theme="dark"]')].filter((t) => !light.has(t));
-    expect(unknown).toEqual([]);
+    for (const theme of [':root[data-theme="dark"]', ":root[data-festive]"]) {
+      const unknown = [...tokens(theme)].filter((t) => !light.has(t));
+      expect(unknown, theme).toEqual([]);
+    }
   });
 
   it("has every swatch, with a dark tint of its own", () => {

@@ -12,8 +12,10 @@
         } catch {}
         const dark =
           look === "dark" ||
+          look === "festive" ||
           (look !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
         document.documentElement.dataset.theme = dark ? "dark" : "light";
+        if (look === "festive") document.documentElement.dataset.festive = "";
       })();
     </script>
     <title>forma</title>

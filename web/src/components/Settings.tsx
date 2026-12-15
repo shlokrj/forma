@@ -124,7 +124,12 @@ function Row({
   );
 }
 
-const LOOK_LABELS: Record<Look, string> = { system: "System", light: "Light", dark: "Dark" };
+const LOOK_LABELS: Record<Look, string> = {
+  system: "System",
+  light: "Light",
+  dark: "Dark",
+  festive: "Festive",
+};
 
 function General({ project }: { project?: OpenNow }) {
   const look = useLook();

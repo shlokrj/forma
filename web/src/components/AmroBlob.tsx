@@ -128,6 +128,10 @@ export function AmroBlob({
             </span>
           </span>
           <span className="amro-z">z</span>
+          {/* Worn only in the festive theme. */}
+          <span className="amro-hat">
+            <span className="amro-hat-pom" />
+          </span>
         </span>
       </span>
     </span>

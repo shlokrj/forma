@@ -76,6 +76,7 @@ Make a project's architecture clear at a glance and easy to follow for someone n
 - [x] Amro says only what it read: answers are checked against the tool results, and what nothing backs is left out (decision 037)
 - [x] Amro is one page for projects and ideas, with a chat each visit and the earlier ones listed (decision 039)
 - [x] An idea's Amro settles questions, names the project and writes agent rules from what you tell it, with the usual rules known without a model (decision 040)
+- [x] A festive theme, with snow and a hat on Amro (decision 041)
 
 **Exit:** someone new to a repo can explain its architecture after taking the tour.
 

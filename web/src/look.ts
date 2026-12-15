@@ -6,7 +6,8 @@ import { useSyncExternalStore } from "react";
  * dark page never flashes light; its few lines must agree with `themeOf`.
  */
 
-export const LOOKS = ["system", "light", "dark"] as const;
+/** Festive is the dark theme dressed for the holidays: pine, cranberry and gold, with snow. */
+export const LOOKS = ["system", "light", "dark", "festive"] as const;
 export type Look = (typeof LOOKS)[number];
 export type Theme = "light" | "dark";
 
@@ -33,7 +34,7 @@ const keep = (key: string, value: string | null) => {
 
 const readLook = (): Look => LOOKS.find((l) => l === read(LOOK_KEY)) ?? "system";
 export const themeOf = (look: Look, darkComputer: boolean): Theme =>
-  look === "dark" || (look === "system" && darkComputer) ? "dark" : "light";
+  look === "dark" || look === "festive" || (look === "system" && darkComputer) ? "dark" : "light";
 
 let look: Look = "system";
 let theme: Theme = "light";
@@ -42,10 +43,16 @@ const listeners = new Set<() => void>();
 
 function apply() {
   theme = themeOf(look, window.matchMedia(DARK).matches);
-  document.documentElement.dataset.theme = theme;
+  const root = document.documentElement;
+  root.dataset.theme = theme;
+  if (look === "festive") root.dataset.festive = "";
+  else delete root.dataset.festive;
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", theme === "dark" ? "#141416" : "#f6f6f3");
+    ?.setAttribute(
+      "content",
+      look === "festive" ? "#0f1a16" : theme === "dark" ? "#141416" : "#f6f6f3",
+    );
   for (const tell of listeners) tell();
 }
 
