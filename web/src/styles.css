@@ -261,12 +261,19 @@
   --glow-1: rgb(200 60 70 / 0.25);
   --glow-2: rgb(70 160 110 / 0.18);
 }
-/* Snow over the front page: two layers of flakes, the near one larger and quicker. */
+/* Snow over the front page: two layers of flakes, the near one larger and quicker. Each layer
+ * reaches one tile above the stage and falls exactly one tile, so the loop has no seam, and it
+ * moves by transform alone, so the snow keeps falling while the page is busy drawing the map.
+ * The drift is a separate sway on `translate`, out and back, so it never jumps either. */
 :root[data-festive] .form-stage::before,
 :root[data-festive] .form-stage::after {
+  --tile: 240px;
   content: "";
   position: absolute;
-  inset: 0;
+  top: calc(var(--tile) * -1);
+  bottom: 0;
+  left: -24px;
+  right: -24px;
   z-index: 2;
   pointer-events: none;
   background-image:
@@ -275,28 +282,39 @@
     radial-gradient(1.5px 1.5px at 168px 76px, #ffffff, transparent),
     radial-gradient(1px 1px at 210px 196px, #ffffff, transparent),
     radial-gradient(1.5px 1.5px at 132px 220px, #ffffff, transparent);
-  background-size: 240px 240px;
+  background-size: var(--tile) var(--tile);
   opacity: 0.5;
-  animation: snow-far 22s linear infinite;
+  will-change: transform, translate;
+  animation:
+    snow-fall 22s linear infinite,
+    snow-sway 9s ease-in-out infinite alternate;
 }
 :root[data-festive] .form-stage::after {
+  --tile: 360px;
   background-image:
     radial-gradient(2.5px 2.5px at 60px 90px, #ffffff, transparent),
     radial-gradient(2px 2px at 250px 30px, #ffffff, transparent),
     radial-gradient(2.5px 2.5px at 180px 260px, #ffffff, transparent),
     radial-gradient(2px 2px at 320px 170px, #ffffff, transparent);
-  background-size: 360px 360px;
   opacity: 0.7;
-  animation: snow-near 16s linear infinite;
+  animation:
+    snow-fall 16s linear infinite,
+    snow-sway 6.5s ease-in-out -3s infinite alternate;
 }
-@keyframes snow-far {
+@keyframes snow-fall {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
   to {
-    background-position: 40px 240px;
+    transform: translate3d(0, var(--tile), 0);
   }
 }
-@keyframes snow-near {
+@keyframes snow-sway {
+  from {
+    translate: -16px 0;
+  }
   to {
-    background-position: -60px 360px;
+    translate: 16px 0;
   }
 }
 /* Snow resting on the top of each page while they float. */

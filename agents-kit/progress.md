@@ -8,6 +8,10 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Log
 
+### 2026-12-16
+
+- The festive snow falls without a break. Each layer used to jump sideways when its loop began again, every 16 to 22 seconds, and was painted afresh each frame, so it stalled while the map was drawn. Now each layer falls exactly one tile by transform, which the loop can't see, and sways gently out and back on its own.
+
 ### 2026-12-15
 
 - Nothing scrolls sideways any more. The project overview did, by a quarter of the window, because the soft glow behind its title reaches past the right edge; it is now cut at the edge. On a phone the facts a feature's docs state were wider than the screen when a value was a long line of code; each fact now stacks (name and source, the value, what the code says) and long values wrap. Checked at 320, 360, 390, 768 and 1280 wide on every page.
