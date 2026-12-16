@@ -252,13 +252,14 @@
   --field-2b: rgb(24 66 48 / 0.6);
   --field-3: #2a5a3f;
   --field-3b: rgb(26 60 44 / 0.6);
-  --field-4: #a5762a;
-  --field-4b: rgb(110 80 32 / 0.55);
-  --field-5: #3c6b52;
-  --field-5b: rgb(40 72 56 / 0.45);
+  --field-4: #6e1f2a;
+  --field-4b: rgb(84 26 34 / 0.6);
+  /* A pale drift at the foot, like snow catching the light. */
+  --field-5: #7f9e90;
+  --field-5b: rgb(110 140 126 / 0.3);
   --dusk: linear-gradient(180deg, #143a2b 0%, #0f2a22 55%, #0b1612 100%);
   --glow-1: rgb(200 60 70 / 0.25);
-  --glow-2: rgb(214 170 80 / 0.18);
+  --glow-2: rgb(70 160 110 / 0.18);
 }
 /* Snow over the front page: two layers of flakes, the near one larger and quicker. */
 :root[data-festive] .form-stage::before,
@@ -298,9 +299,96 @@
     background-position: -60px 360px;
   }
 }
+/* Snow resting on the top of each page while they float. */
+:root[data-festive] .form-sheet-page::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 14px;
+  background:
+    radial-gradient(circle at 9px 0, #f8f6f2 9px, transparent 9.5px) 0 0 / 22px 14px repeat-x,
+    linear-gradient(#f8f6f2, #f8f6f2) 0 0 / 100% 4px no-repeat;
+  opacity: calc(var(--loose) * 0.95);
+  pointer-events: none;
+}
+
+/* A string of lights along the top of the front page (FormScene's Lights). */
+.form-lights {
+  display: none;
+}
+:root[data-festive] .form-lights {
+  position: absolute;
+  top: 72px;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  display: block;
+  height: 48px;
+  pointer-events: none;
+}
+.form-lights svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.form-lights path {
+  fill: none;
+  stroke: #0a120e;
+  stroke-width: 1.5px;
+}
+.form-lights i {
+  --bulb: #ff6b6b;
+  position: absolute;
+  width: 9px;
+  height: 13px;
+  margin-left: -4.5px;
+  border-radius: 50% 50% 48% 48% / 40% 40% 60% 60%;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0 12%, var(--bulb) 45%);
+  box-shadow:
+    0 0 6px 1px var(--bulb),
+    0 0 18px 3px color-mix(in srgb, var(--bulb) 45%, transparent);
+  animation: twinkle 3.2s ease-in-out calc(var(--n) * -0.53s) infinite;
+}
+/* The little cap each bulb hangs from. */
+.form-lights i::before {
+  content: "";
+  position: absolute;
+  top: -3px;
+  left: 2px;
+  width: 5px;
+  height: 4px;
+  border-radius: 1px;
+  background: #24332c;
+}
+.form-lights i:nth-child(4n + 2) {
+  --bulb: #ff6b6b;
+}
+.form-lights i:nth-child(4n + 3) {
+  --bulb: #58d68d;
+}
+.form-lights i:nth-child(4n + 4) {
+  --bulb: #fff1dc;
+}
+.form-lights i:nth-child(4n + 5) {
+  --bulb: #8fd3ff;
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root[data-festive] .form-stage::before,
-  :root[data-festive] .form-stage::after {
+  :root[data-festive] .form-stage::after,
+  .form-lights i {
     animation: none;
   }
 }
@@ -8323,50 +8411,22 @@ body.is-resizing {
 .amro.do-bounce .amro-act {
   animation: amro-bounce 1s ease-out;
 }
-/* Festive: a little red hat with a white brim, which moves with it but not with its face. */
+/* Festive: a little hat in Amro's own clay (AmroBlob's Hat), which moves with it, not its face. */
 .amro-hat {
   display: none;
   position: absolute;
-  left: 22%;
-  top: -27%;
-  width: 56%;
-  height: 42%;
-  rotate: 14deg;
-  transform-origin: 50% 100%;
+  left: 11%;
+  top: -36%;
+  width: 78%;
+  height: auto;
+  overflow: visible;
+  rotate: 10deg;
+  transform-origin: 40% 90%;
+  filter: drop-shadow(0 calc(var(--s) * 0.02) calc(var(--s) * 0.03) rgb(120 40 30 / 0.25));
   pointer-events: none;
 }
 :root[data-festive] .amro-hat {
   display: block;
-}
-.amro-hat::before {
-  content: "";
-  position: absolute;
-  left: 10%;
-  right: 8%;
-  top: 0;
-  bottom: 22%;
-  background: linear-gradient(160deg, #f06464, #c22f3a);
-  clip-path: polygon(80% 0, 100% 100%, 0 100%);
-}
-.amro-hat::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 32%;
-  border-radius: 999px;
-  background: #fbf6f0;
-  box-shadow: inset 0 calc(var(--s) * -0.02) calc(var(--s) * 0.03) rgb(120 100 90 / 0.25);
-}
-.amro-hat-pom {
-  position: absolute;
-  right: 4%;
-  top: -10%;
-  width: 26%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #fbf6f0;
 }
 
 @keyframes amro-wink {

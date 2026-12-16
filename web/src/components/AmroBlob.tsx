@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import type { Mood } from "../amro";
 import { reduceMotion } from "../look";
 import { cx } from "./DocMapView";
@@ -129,11 +129,47 @@ export function AmroBlob({
           </span>
           <span className="amro-z">z</span>
           {/* Worn only in the festive theme. */}
-          <span className="amro-hat">
-            <span className="amro-hat-pom" />
-          </span>
+          <Hat />
         </span>
       </span>
     </span>
+  );
+}
+
+/**
+ * Amro's holiday hat, in its own clay: matte, lit from the top left like its body, no outlines.
+ * A soft cone that flops over to one side, a puffy brim that follows its head, and a pom-pom.
+ */
+function Hat() {
+  const id = useId();
+  const red = `${id}-red`;
+  const snow = `${id}-snow`;
+  return (
+    <svg className="amro-hat" viewBox="0 0 100 80" aria-hidden="true">
+      <defs>
+        <radialGradient id={red} cx="30%" cy="20%" r="90%">
+          <stop offset="0" stopColor="#ff9a8e" />
+          <stop offset="0.45" stopColor="#ef5f5a" />
+          <stop offset="1" stopColor="#c23a40" />
+        </radialGradient>
+        <radialGradient id={snow} cx="32%" cy="25%" r="85%">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="0.6" stopColor="#f6efe9" />
+          <stop offset="1" stopColor="#dfd2c9" />
+        </radialGradient>
+      </defs>
+      <path
+        d="M17 62 C 19 38, 34 14, 58 9 C 72 6, 86 12, 92 26 C 93 30, 90 32, 87 30 C 82 25, 76 26, 74 32 C 72 42, 78 52, 84 62 Z"
+        fill={`url(#${red})`}
+      />
+      <path
+        d="M13 64 Q 50 52 88 64"
+        fill="none"
+        stroke={`url(#${snow})`}
+        strokeWidth="15"
+        strokeLinecap="round"
+      />
+      <circle cx="90" cy="31" r="9" fill={`url(#${snow})`} />
+    </svg>
   );
 }

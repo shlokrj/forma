@@ -8,6 +8,10 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Log
 
+### 2026-12-15
+
+- Festive is more festive: a string of twinkling lights across the top of the front page, snow resting on the floating pages, and the gold in the background swapped for cranberry and pine. Amro's hat is drawn in its own soft clay, with a puffy brim and a pom-pom, instead of flat shapes.
+
 ### 2026-12-14
 
 - A festive theme (decision 041): pine, cranberry and gold on the dark theme, snow on the front page, and a hat on Amro. Choose it in Settings.

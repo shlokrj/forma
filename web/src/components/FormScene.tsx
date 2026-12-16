@@ -118,6 +118,7 @@ export function FormScene({ children }: { children: ReactNode }) {
     <section className="form-scene" ref={scene}>
       <div className="form-stage">
         <div className="form-dusk" ref={dusk} aria-hidden="true" />
+        <Lights />
         <div className="form-space" aria-hidden="true">
           <div className="form-plane" ref={plane}>
             <svg className="form-arrows" viewBox="-600 -400 1200 800" width="1200" height="800">
@@ -185,5 +186,43 @@ export function FormScene({ children }: { children: ReactNode }) {
         {children}
       </div>
     </section>
+  );
+}
+
+/** How many bulbs hang on the festive theme's string of lights, and how many hang between hooks. */
+const BULBS = 25;
+const SPAN = 5;
+/** Each bulb along the string: across in %, down in px, sagging between hooks. */
+const BULB_AT = Array.from({ length: BULBS }, (_, i) => ({
+  x: ((i + 0.5) / BULBS) * 100,
+  // On the wire: the curve from one hook to the next is 8 + 80·f·(1 − f).
+  y: 8 + 80 * (((i + 0.5) % SPAN) / SPAN) * (1 - ((i + 0.5) % SPAN) / SPAN),
+}));
+/** The wire through them, hook to hook. */
+const WIRE = (() => {
+  const hooks = Math.ceil(BULBS / SPAN);
+  const step = (SPAN / BULBS) * 100;
+  let d = "M0 8";
+  for (let h = 0; h < hooks; h++) {
+    const a = h * step;
+    d += ` Q ${(a + step / 2).toFixed(2)} 48 ${(a + step).toFixed(2)} 8`;
+  }
+  return d;
+})();
+
+/**
+ * A string of lights across the top of the front page, shown only in the festive theme (decision
+ * 041): bulbs in cranberry, pine, ice and warm white that twinkle out of step.
+ */
+function Lights() {
+  return (
+    <div className="form-lights" aria-hidden="true">
+      <svg viewBox="0 0 100 48" preserveAspectRatio="none">
+        <path d={WIRE} vectorEffect="non-scaling-stroke" />
+      </svg>
+      {BULB_AT.map((b, i) => (
+        <i key={i} style={{ left: `${b.x}%`, top: `${b.y}px`, "--n": i } as React.CSSProperties} />
+      ))}
+    </div>
   );
 }
