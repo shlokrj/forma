@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { themeOf } from "./look";
+import { lookOf, themeOf } from "./look";
 import { SWATCHES } from "./kinds";
 
 const css = readFileSync(new URL("./styles.css", import.meta.url), "utf8");
@@ -19,6 +19,20 @@ describe("the theme", () => {
     expect(themeOf("dark", false)).toBe("dark");
     // Festive is dressed on top of dark, so every dark rule holds for it.
     expect(themeOf("festive", false)).toBe("dark");
+  });
+
+  it("is festive from December 1 to January 15 until something is chosen", () => {
+    const on = (m: number, d: number) => new Date(2026, m, d);
+    expect(lookOf(null, on(10, 30))).toBe("system");
+    expect(lookOf(null, on(11, 1))).toBe("festive");
+    expect(lookOf(null, on(11, 31))).toBe("festive");
+    expect(lookOf(null, on(0, 15))).toBe("festive");
+    expect(lookOf(null, on(0, 16))).toBe("system");
+    // A choice holds through the season, System included.
+    expect(lookOf("system", on(11, 20))).toBe("system");
+    expect(lookOf("light", on(11, 20))).toBe("light");
+    expect(lookOf("festive", on(5, 1))).toBe("festive");
+    expect(lookOf("nonsense", on(11, 20))).toBe("festive");
   });
 
   it("only changes colors the light page has", () => {

@@ -10,6 +10,13 @@
         try {
           look = localStorage.getItem("forma.look");
         } catch {}
+        // December 1 to January 15 is festive until something else is chosen, as in `look.ts`.
+        const day = new Date();
+        if (
+          look === null &&
+          (day.getMonth() === 11 || (day.getMonth() === 0 && day.getDate() <= 15))
+        )
+          look = "festive";
         const dark =
           look === "dark" ||
           look === "festive" ||

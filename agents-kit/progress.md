@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-16
 
+- Festive is the look from December 1 to January 15 until something else is chosen in Settings (decision 042). A choice, System included, is kept through the season.
 - The festive snow falls without a break. Each layer used to jump sideways when its loop began again, every 16 to 22 seconds, and was painted afresh each frame, so it stalled while the map was drawn. Now each layer falls exactly one tile by transform, which the loop can't see, and sways gently out and back on its own.
 
 ### 2026-12-15

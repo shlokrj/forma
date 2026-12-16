@@ -374,3 +374,11 @@ Template:
 - context: A theme for the holidays was asked for, as a bit of fun. It must not break anything the dark theme already gets right, or need every rule written again.
 - decision: "Festive" is a fourth choice in Settings, beside System, Light and Dark. `look.ts` (and `index.html`, before anything is drawn) puts `data-theme="dark"` on the page with `data-festive`, so every dark rule holds and `:root[data-festive]` changes only colors the light page already has: pine for the paper and surfaces, cranberry for the accent, gold and pine in the front page's field and the maps' wash. The kinds keep their swatches, so a feature is still apricot. Snow falls on the front page in two layers of flakes; each layer reaches one tile above the page and falls exactly one tile by transform, with a separate sway out and back, so the loop has no seam and keeps moving while the page is busy, and rests on the top of each floating page; a string of lights in cranberry, pine, ice and warm white hangs across the top and twinkles out of step. Both stop with less motion. There is no gold or yellow in the field. Amro wears a hat drawn in its own clay (an SVG lit from the top left like its body, with a puffy brim and a pom-pom, no outlines), which moves with it but not with its face. It is offered all year.
 - consequences: One block of colors and two small effects; the rest is the dark theme. A color added to the dark theme later is festive too unless festive sets its own.
+
+## 042: festive by default in the holidays
+
+- date: 2026-12-16
+- status: accepted
+- context: Festive was asked to be what people see for the holidays, from the start of December to the middle of January, without taking away anyone's choice.
+- decision: From December 1 to January 15, by the visitor's own clock, the look is Festive when nothing has been chosen in Settings. `lookOf` in `look.ts` decides it, and `index.html` has the same dates so the page is festive before it is drawn. A choice is now kept whatever it is, System included, so someone who picks System or Light keeps it through the season. Outside those dates nothing changes.
+- consequences: Someone who chose System before this change had nothing stored, so they see Festive this season until they choose again. The dates live in two places that must agree.

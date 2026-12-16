@@ -32,7 +32,17 @@ const keep = (key: string, value: string | null) => {
   }
 };
 
-const readLook = (): Look => LOOKS.find((l) => l === read(LOOK_KEY)) ?? "system";
+/**
+ * From December 1 to January 15 Forma is festive until something else is chosen. A choice made in
+ * Settings is kept, System included, so it holds through the season. `index.html` has the same
+ * dates.
+ */
+export const inSeason = (day: Date) =>
+  day.getMonth() === 11 || (day.getMonth() === 0 && day.getDate() <= 15);
+export const lookOf = (kept: string | null, day: Date): Look =>
+  LOOKS.find((l) => l === kept) ?? (inSeason(day) ? "festive" : "system");
+
+const readLook = (): Look => lookOf(read(LOOK_KEY), new Date());
 export const themeOf = (look: Look, darkComputer: boolean): Theme =>
   look === "dark" || look === "festive" || (look === "system" && darkComputer) ? "dark" : "light";
 
@@ -74,7 +84,7 @@ export function startLook() {
 
 export function setLook(next: Look) {
   look = next;
-  keep(LOOK_KEY, next === "system" ? null : next);
+  keep(LOOK_KEY, next);
   apply();
 }
 
