@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-15
 
+- Nothing scrolls sideways any more. The project overview did, by a quarter of the window, because the soft glow behind its title reaches past the right edge; it is now cut at the edge. On a phone the facts a feature's docs state were wider than the screen when a value was a long line of code; each fact now stacks (name and source, the value, what the code says) and long values wrap. Checked at 320, 360, 390, 768 and 1280 wide on every page.
 - Festive is more festive: a string of twinkling lights across the top of the front page, snow resting on the floating pages, and the gold in the background swapped for cranberry and pine. Amro's hat is drawn in its own soft clay, with a puffy brim and a pom-pom, instead of flat shapes.
 
 ### 2026-12-14
