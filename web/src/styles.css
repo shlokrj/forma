@@ -346,6 +346,13 @@
   height: 48px;
   pointer-events: none;
 }
+/* On a phone the title starts higher, so the string hangs higher and sags less, clear of it. */
+@media (max-width: 760px) {
+  :root[data-festive] .form-lights {
+    top: 60px;
+    height: 32px;
+  }
+}
 .form-lights svg {
   position: absolute;
   inset: 0;
@@ -4444,7 +4451,9 @@ code {
   .topbar .topbar-search {
     min-width: 40px;
   }
+  /* As tall as settings beside it, so the bar is one height on every view. */
   .topbar .topbar-search input {
+    height: 34px;
     padding-left: 34px;
     background-position: 12px center;
   }
@@ -9004,9 +9013,15 @@ body.is-resizing {
   color: var(--muted);
 }
 
-/* The search gives way first; then the way back gives up its name, and settings keeps its size. */
-.topbar .topbar-search {
-  min-width: 120px;
+/*
+ * The search gives way first; then the way back gives up its name, and settings keeps its size.
+ * On a phone the search is the glass alone (40px) until it is used, so the bar keeps one row and
+ * is the same height on every view.
+ */
+@media (min-width: 761px) {
+  .topbar .topbar-search {
+    min-width: 120px;
+  }
 }
 .topbar span.topbar-search {
   min-width: 0;

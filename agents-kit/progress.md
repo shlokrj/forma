@@ -8,6 +8,10 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Log
 
+### 2026-12-17
+
+- On a phone a project's bar is one height on every view. On the views with a search it wrapped settings onto a row of its own, because a rule for wider screens gave the search a 120px minimum everywhere; it covered the top of the page. The search is the glass alone again until it is used, and as tall as settings beside it. The festive lights hang higher on a phone, clear of the title.
+
 ### 2026-12-16
 
 - Festive is the look from December 1 to January 15 until something else is chosen in Settings (decision 042). A choice, System included, is kept through the season.
