@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entity } from "../api";
-import { layoutFocus } from "./OverviewView";
+import { focusLinks, layoutFocus } from "./OverviewView";
 
 const parts = (n: number) =>
   Array.from({ length: n }, (_, i) => ({
@@ -27,5 +27,34 @@ describe("the home page's focus map", () => {
     expect(above!.cards[0]!.y).toBeLessThan(l.mid.y);
     expect(below!.cards[0]!.y).toBeGreaterThan(l.mid.y);
     expect(l.w).toBeLessThan(400);
+  });
+
+  it("meets each side's arrows at one point, with one arrowhead into the middle card", () => {
+    for (const narrow of [false, true]) {
+      const l = layoutFocus(parts(3), parts(2), narrow);
+      const links = focusLinks(l);
+      const end = (d: string) =>
+        d
+          .split(/[ ,MLC]+/)
+          .filter(Boolean)
+          .slice(-2)
+          .map(Number);
+      // Three curves in and a stub to the card; a stub out of it and two curves.
+      expect(links.filter((x) => x.stub)).toHaveLength(2);
+      const ins = links.filter((x) => x.key.startsWith("in-") && !x.stub);
+      expect(new Set(ins.map((x) => end(x.d).join()))).toHaveLength(1);
+      // Arrowheads: the one into the middle card, and one on each card it uses.
+      expect(links.filter((x) => x.arrow)).toHaveLength(3);
+      // Every curve leaves and arrives level: its control points share their ends' cross axis.
+      for (const x of links.filter((y) => !y.stub)) {
+        const n = x.d
+          .split(/[ ,MC]+/)
+          .filter(Boolean)
+          .map(Number);
+        const across = narrow ? [0, 2, 4, 6] : [1, 3, 5, 7];
+        expect(n[across[0]!]).toBeCloseTo(n[across[1]!]!);
+        expect(n[across[2]!]).toBeCloseTo(n[across[3]!]!);
+      }
+    }
   });
 });

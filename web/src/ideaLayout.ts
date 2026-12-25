@@ -30,7 +30,7 @@ export function layoutParts(parts: readonly IdeaPart[]): {
   h: number;
 } {
   const g = new dagre.graphlib.Graph();
-  g.setGraph({ rankdir: "LR", nodesep: 16, ranksep: 44, marginx: MARGIN, marginy: MARGIN });
+  g.setGraph({ rankdir: "LR", nodesep: 16, ranksep: 56, marginx: MARGIN, marginy: MARGIN });
   g.setDefaultEdgeLabel(() => ({}));
   for (const p of parts) g.setNode(p.name, { width: PART_W, height: PART_H });
   for (const p of parts) for (const u of p.uses) if (g.hasNode(u)) g.setEdge(p.name, u);

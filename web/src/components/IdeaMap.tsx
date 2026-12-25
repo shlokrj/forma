@@ -4,6 +4,7 @@ import { layoutParts, PART_H, PART_W } from "../ideaLayout";
 import { ENTITY_SWATCH, SWATCHES } from "../kinds";
 import { useNarrow } from "../narrow";
 import { cx } from "./DocMapView";
+import { ArrowMarker } from "./ArrowMarker";
 
 const listing = (names: string[]) =>
   names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
@@ -96,17 +97,7 @@ export function IdeaMap({
         aria-label="The parts and what uses what"
       >
         <defs>
-          <marker
-            id="idea-arrow"
-            viewBox="0 0 8 8"
-            refX="7"
-            refY="4"
-            markerWidth="7"
-            markerHeight="7"
-            orient="auto"
-          >
-            <path d="M0,0.5 L7.5,4 L0,7.5 z" className="arrow-tip" />
-          </marker>
+          <ArrowMarker id="idea-arrow" />
           <radialGradient id="idea-part-dot" cx="0.28" cy="0.22" r="1">
             <stop offset="0" stopColor={SWATCHES[ENTITY_SWATCH.component][0]} />
             <stop offset="1" stopColor={SWATCHES[ENTITY_SWATCH.component][1]} />

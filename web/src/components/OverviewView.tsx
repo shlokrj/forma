@@ -22,6 +22,7 @@ import type { Entity } from "../api";
 import { cx } from "./DocMapView";
 import { sourceName } from "./TopBar";
 import { Lines } from "./Lines";
+import { ArrowMarker } from "./ArrowMarker";
 import { PlayMark } from "./SiteBar";
 import { Face, Name } from "./People";
 import { isGroup, useProjectHistory, whoChanged, workers } from "../people";
@@ -437,11 +438,14 @@ function waysToRead(scan: ScanPayload, f: Facts): Way[] {
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
 /** The picture keeps one size whatever the project's: one part and its neighbours. */
-const SIDE_W = 180;
+const SIDE_W = 172;
 const SIDE_H = 54;
-const MID_W = 208;
+const MID_W = 192;
 const MID_H = 84;
 const GAP = 14;
+/** How far from the middle card the arrows on one side meet, and how far short of a card they stop. */
+const LEAD = 16;
+const SHORT = 2;
 
 interface Neighbour {
   entity: Entity;
@@ -479,7 +483,8 @@ export function layoutFocus(uses: Neighbour[], used: Neighbour[], narrow: boolea
     return { shown, more: items.length - shown.length };
   };
   if (!narrow) {
-    const w = 660;
+    // Wide enough that an arrow bends gently between a column and the middle card.
+    const w = 720;
     const h = 440;
     const column = (items: Neighbour[], dir: "in" | "out"): Group => {
       const { shown, more } = cut(items, 5);
@@ -539,6 +544,85 @@ export function layoutFocus(uses: Neighbour[], used: Neighbour[], narrow: boolea
     mid,
     groups: [above, below].filter((g): g is Group => g !== null),
   };
+}
+
+export interface FocusLink {
+  key: string;
+  d: string;
+  dashed: boolean;
+  /** The short piece between where one side's arrows meet and the middle card. */
+  stub: boolean;
+  arrow: boolean;
+}
+
+/**
+ * The arrows of the focus map, in the direction each relation runs. Those on one side meet at one
+ * point a little way from the middle card and go on to it as one, so it takes a single arrowhead;
+ * each leaves and arrives level, and stops just short of the card it points at.
+ */
+export function focusLinks(l: Layout): FocusLink[] {
+  const m = l.mid;
+  const out: FocusLink[] = [];
+  // Along the flow: x when wide, y on a phone. Across it: the other.
+  const at = (along: number, across: number): [number, number] =>
+    l.vertical ? [across, along] : [along, across];
+  const curve = (a: [number, number], b: [number, number]) => {
+    const [a0, a1] = l.vertical ? [a[1], a[0]] : a;
+    const [b0, b1] = l.vertical ? [b[1], b[0]] : b;
+    const k = (b0 - a0) / 2;
+    const c1 = at(a0 + k, a1);
+    const c2 = at(b0 - k, b1);
+    return `M${a[0]},${a[1]} C${c1[0]},${c1[1]} ${c2[0]},${c2[1]} ${b[0]},${b[1]}`;
+  };
+  const line = (a: [number, number], b: [number, number]) => `M${a[0]},${a[1]} L${b[0]},${b[1]}`;
+  const midAcross = l.vertical ? m.x + MID_W / 2 : m.y + MID_H / 2;
+  const midStart = l.vertical ? m.y : m.x;
+  const midEnd = l.vertical ? m.y + MID_H : m.x + MID_W;
+  const sideSize = l.vertical ? SIDE_H : SIDE_W;
+  const sideAcross = (n: Placed) => (l.vertical ? n.x + SIDE_W / 2 : n.y + SIDE_H / 2);
+  const sideStart = (n: Placed) => (l.vertical ? n.y : n.x);
+  for (const g of l.groups) {
+    if (!g.cards.length) continue;
+    if (g.dir === "in") {
+      const meet = at(midStart - LEAD, midAcross);
+      for (const n of g.cards) {
+        const from = at(sideStart(n) + sideSize, sideAcross(n));
+        out.push({
+          key: `in-${n.entity.id}`,
+          d: curve(from, meet),
+          dashed: n.dashed,
+          stub: false,
+          arrow: false,
+        });
+      }
+      out.push({
+        key: "in-stub",
+        d: line(meet, at(midStart - SHORT, midAcross)),
+        dashed: false,
+        stub: true,
+        arrow: true,
+      });
+    } else {
+      const meet = at(midEnd + LEAD, midAcross);
+      out.push({
+        key: "out-stub",
+        d: line(at(midEnd, midAcross), meet),
+        dashed: false,
+        stub: true,
+        arrow: false,
+      });
+      for (const n of g.cards) {
+        out.push({
+          key: `out-${n.entity.id}`,
+          d: curve(meet, at(sideStart(n) - SHORT, sideAcross(n))),
+          dashed: n.dashed,
+          stub: false,
+          arrow: true,
+        });
+      }
+    }
+  }
+  return out;
 }
 
 /** The part with the most connections: where a reader of the architecture would start. */
@@ -682,39 +766,14 @@ function MiniMap({
             x={mid ? 16 : 13}
             y={mid ? 60 : 42}
           >
-            {clip(displayName(e), mid ? 19 : 21)}
+            {clip(displayName(e), mid ? 18 : 20)}
           </text>
         </g>
       </g>
     );
   };
 
-  /** An arrow between a neighbour and the middle card, in the direction the relation runs. */
-  const link = (l: Layout, g: Group, n: Placed) => {
-    const m = l.mid;
-    let a: [number, number];
-    let b: [number, number];
-    if (l.vertical) {
-      a = g.dir === "in" ? [n.x + SIDE_W / 2, n.y + SIDE_H] : [m.x + MID_W / 2, m.y + MID_H];
-      b = g.dir === "in" ? [m.x + MID_W / 2, m.y - 4] : [n.x + SIDE_W / 2, n.y - 4];
-    } else {
-      a = g.dir === "in" ? [n.x + SIDE_W, n.y + SIDE_H / 2] : [m.x + MID_W, m.y + MID_H / 2];
-      b = g.dir === "in" ? [m.x - 4, m.y + MID_H / 2] : [n.x - 4, n.y + SIDE_H / 2];
-    }
-    const d = l.vertical
-      ? `M${a[0]},${a[1]} C${a[0]},${(a[1] + b[1]) / 2} ${b[0]},${(a[1] + b[1]) / 2} ${b[0]},${b[1]}`
-      : `M${a[0]},${a[1]} C${(a[0] + b[0]) / 2},${a[1]} ${(a[0] + b[0]) / 2},${b[1]} ${b[0]},${b[1]}`;
-    return (
-      <path
-        key={`${g.dir}-${n.entity.id}`}
-        className={cx("home-map-line", n.dashed && "is-dashed")}
-        d={d}
-        pathLength={1}
-        markerEnd="url(#home-arrow)"
-        style={{ "--col": 1 } as React.CSSProperties}
-      />
-    );
-  };
+  const links = layout ? focusLinks(layout) : [];
 
   return (
     <figure className="home-map" ref={tilt} onPointerMove={onMove} onPointerLeave={onLeave}>
@@ -733,19 +792,18 @@ function MiniMap({
                 <stop offset="1" stopColor={SWATCHES[sw][1]} />
               </radialGradient>
             ))}
-            <marker
-              id="home-arrow"
-              viewBox="0 0 8 8"
-              refX="7"
-              refY="4"
-              markerWidth="7"
-              markerHeight="7"
-              orient="auto"
-            >
-              <path d="M0,0.5 L7.5,4 L0,7.5 z" className="arrow-tip" />
-            </marker>
+            <ArrowMarker id="home-arrow" />
           </defs>
-          {layout.groups.map((g) => g.cards.map((n) => link(layout, g, n)))}
+          {links.map((l) => (
+            <path
+              key={l.key}
+              className={cx("home-map-line", l.dashed && "is-dashed", l.stub && "is-stub")}
+              d={l.d}
+              pathLength={1}
+              {...(l.arrow && { markerEnd: "url(#home-arrow)" })}
+              style={{ "--col": 1 } as React.CSSProperties}
+            />
+          ))}
           {card(focus, layout.mid.x, layout.mid.y, true)}
           {layout.groups.map((g) => (
             <g key={g.dir}>
