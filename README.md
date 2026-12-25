@@ -29,6 +29,8 @@ For Claude Code there is also a plugin, with skills to write, check and build fr
 /plugin install forma@forma
 ```
 
+In VS Code, the Forma extension (`plugins/vscode`) gives the editor's agent the same server, shows the idea beside your files, counts the docs in the status bar, and lists where the docs and the code disagree in Problems.
+
 ## Start from a repo
 
 Paste a GitHub link: a repo, a folder in it, a branch, or a single commit. Forma reads the Markdown docs and the code beside them, and shows:

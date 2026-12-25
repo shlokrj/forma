@@ -1,0 +1,75 @@
+{
+  "name": "forma",
+  "displayName": "Forma",
+  "description": "Your idea beside your files: Forma's server for your agent, the docs it asked for as they are written, and where the docs and the code disagree.",
+  "version": "0.1.0",
+  "publisher": "shlokrj",
+  "private": true,
+  "license": "UNLICENSED",
+  "repository": "https://github.com/shlokrj/visualizing-spec",
+  "engines": {
+    "vscode": "^1.101.0"
+  },
+  "categories": [
+    "AI",
+    "Other"
+  ],
+  "keywords": [
+    "mcp",
+    "docs",
+    "spec",
+    "architecture",
+    "roadmap"
+  ],
+  "main": "./out/extension.js",
+  "activationEvents": [
+    "workspaceContains:.forma/idea.json",
+    "workspaceContains:**/*.md"
+  ],
+  "contributes": {
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "forma",
+        "label": "Forma"
+      }
+    ],
+    "commands": [
+      {
+        "command": "forma.showIdea",
+        "title": "Show the idea",
+        "category": "Forma"
+      },
+      {
+        "command": "forma.check",
+        "title": "Check the docs against the code",
+        "category": "Forma"
+      }
+    ],
+    "configuration": {
+      "title": "Forma",
+      "properties": {
+        "forma.server.command": {
+          "type": "string",
+          "default": "npx",
+          "description": "The command that starts Forma's server. Use node to run Forma from a checkout."
+        },
+        "forma.server.args": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "-y",
+            "giveitforma",
+            "mcp"
+          ],
+          "description": "Its arguments. The workspace folder is added at the end. From a checkout: [\"/path/to/forma/dist/cli.js\", \"mcp\"]."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "package": "npx -y @vscode/vsce package --no-dependencies"
+  }
+}
