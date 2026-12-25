@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-25
 
+- An idea and a project look like one product (decision 047). An idea's overview now opens as a project's does: its name as a display headline, what it is, its figures (two by two on a phone), large buttons, and its map below in the same colored field as a project's, instead of a card holding it all and a map on dotted paper. Section titles are 20px everywhere (they were small bold type on an idea and in a feature, grey labels on a project's overview), a feature's figures are in the overviews' style, and Checks' title matches every other view's.
 - Two more places that changed shape with their content. The roadmap's milestones share rows, so one whose name takes two lines no longer pushes its status, bar and tasks below its neighbours'. On a phone, Connect your agent puts Copy under each line, so the line has the whole width and shows in full, and keeps one size there too.
 - The questions Amro suggests put the name they ask about in quotes ("How does “Where it could go” work?"), so a name that reads as a phrase reads as a name. Quotes make no difference to how a question is read.
 - Mermaid boxes keep labels with arrows in them. A box like `T[forma idea --start]` was read as an arrow, so the map showed a component called "T"; arrows are now looked for only outside brackets and quotes, and an arrow's own label is read in full.

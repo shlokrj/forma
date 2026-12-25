@@ -1768,7 +1768,15 @@ code {
 .ws-section + .ws-section {
   margin-top: 28px;
 }
-.ws-section h2,
+/* One scale on every page, an idea's or a project's: a view's title is 28px, a section's 20px. */
+.ws-section h2 {
+  margin: 0 0 12px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
 .rail-group h2 {
   margin: 0 0 10px;
   font-size: 13px;
@@ -2021,13 +2029,17 @@ code {
   display: flex;
   flex-direction: column;
 }
+/* Figures, in the same style as an overview's, a size down for a card. */
 .ws-stats dt {
-  font-size: 12px;
-  color: var(--muted);
+  font-size: 13px;
+  color: var(--ink-2);
 }
 .ws-stats dd {
-  margin: 0;
+  margin: 4px 0 0;
+  font-size: 24px;
   font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
 .text-btn {
@@ -4079,9 +4091,11 @@ code {
 .home-team h2,
 .home-questions h2 {
   margin: 0 0 32px;
-  font-size: 15px;
-  font-weight: 500;
-  color: var(--muted);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--ink);
 }
 .home-ways-grid {
   display: grid;
@@ -5889,6 +5903,10 @@ body.is-resizing {
   overflow-y: auto;
   padding-top: var(--chrome);
 }
+.checks-calm .view-empty h1 {
+  font-size: 28px;
+  letter-spacing: -0.02em;
+}
 .checks-calm .view-empty,
 .checks-calm .checks {
   max-width: 880px;
@@ -7252,6 +7270,45 @@ body.is-resizing {
 .idea-main > .ws-section {
   margin-top: 28px;
 }
+/* An idea's overview opens as a project's does: open on the page, the map below in color. */
+.idea-hero {
+  padding: 32px 0 8px;
+}
+.idea-hero .home-lede {
+  max-width: 40rem;
+  margin-top: 20px;
+}
+.idea-figures {
+  flex-wrap: wrap;
+  gap: 16px 48px;
+  margin: 32px 0 0;
+  padding: 0;
+}
+.idea-figures dd {
+  font-size: 32px;
+}
+.idea-figure-of {
+  font-size: 20px;
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.idea-hero .home-actions {
+  margin-top: 32px;
+}
+.idea-main > .idea-hero + .ws-section {
+  margin-top: 40px;
+}
+@media (max-width: 560px) {
+  .idea-hero {
+    padding-top: 16px;
+  }
+  /* Two by two, rather than three and one left over. */
+  .idea-figures {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 24px;
+  }
+}
 .idea-main > .checks-head {
   padding-top: 4px;
 }
@@ -7294,14 +7351,23 @@ body.is-resizing {
   gap: 8px;
 }
 
-/* The parts, on the same dotted paper as a project's architecture. */
+/* The parts, in the same colored field as a project's map on its overview. */
 .idea-map {
   margin: 0;
-  padding: 24px 20px 14px;
-  border: 1px solid var(--rule);
-  border-radius: 14px;
-  background: radial-gradient(circle, var(--grid-dot) 0.7px, transparent 0.8px) 0 0 / 22px 22px
-    var(--paper);
+  padding: 44px 32px 20px;
+  border-radius: 32px;
+  background:
+    radial-gradient(
+      70% 80% at 18% 20%,
+      rgb(255 246 238 / calc(0.95 * var(--sheen))) 0%,
+      transparent 70%
+    ),
+    var(--map-field);
+  box-shadow: var(--shadow-md);
+}
+.idea-map figcaption,
+.idea-map figcaption .muted {
+  color: var(--ink-on-color);
 }
 .idea-map svg {
   display: block;

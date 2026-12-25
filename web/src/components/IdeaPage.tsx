@@ -30,7 +30,6 @@ import {
   withFolderAnswers,
   type IdeaDraft,
 } from "../ideaDraft";
-import { swatchVars } from "../kinds";
 import { useMedia } from "../narrow";
 import { HOME_HASH, ideaHash, type IdeaTab } from "../route";
 import { useRequest, useShaping } from "../shaping";
@@ -393,22 +392,21 @@ function Shaped({
     <main className="idea-shaped">
       {tab === "overview" && (
         <div key="overview" className="idea-main">
-          <header className="ws-head" style={swatchVars("apricot")}>
-            <span className="ws-tab">idea</span>
-            <div className="ws-titlerow">
-              <h1
-                {...onTwice(
-                  () => setEditing({ kind: "name" }),
-                  form.name ? "Double-click to rename it" : "Double-click to name it",
-                )}
-              >
-                {form.name ?? "Your idea, so far"}
-              </h1>
-            </div>
-            <p className="idea-summary" {...onTwice(onEdit, "Double-click to edit the idea")}>
+          {/* The same hero as a project's overview: the name, what it is, its figures and what
+              to do next, open on the page, with the map below as the one thing in color. */}
+          <header className="home-intro idea-hero">
+            <h1
+              {...onTwice(
+                () => setEditing({ kind: "name" }),
+                form.name ? "Double-click to rename it" : "Double-click to name it",
+              )}
+            >
+              {form.name ?? "Your idea, so far"}
+            </h1>
+            <p className="home-lede" {...onTwice(onEdit, "Double-click to edit the idea")}>
               {form.summary}
             </p>
-            <dl className="ws-stats">
+            <dl className="home-figures idea-figures">
               <div>
                 <dt>Parts</dt>
                 <dd>{form.parts.length}</dd>
@@ -420,7 +418,8 @@ function Shaped({
               <div>
                 <dt>Questions answered</dt>
                 <dd>
-                  {questions.length - open} of {questions.length}
+                  {questions.length - open}
+                  <span className="idea-figure-of"> of {questions.length}</span>
                 </dd>
               </div>
               <div>
@@ -428,20 +427,24 @@ function Shaped({
                 <dd>{picked.length}</dd>
               </div>
             </dl>
-            <div className="idea-acts">
+            <div className="home-actions">
               <button
                 type="button"
-                className="btn btn-ink"
+                className="btn btn-ink btn-lg"
                 onClick={() => onTab(open ? "questions" : "files")}
               >
                 {open
                   ? `Answer ${open} ${open === 1 ? "question" : "questions"}`
                   : "Pick the files"}
               </button>
-              <button type="button" className="btn" onClick={onEdit}>
+              <button type="button" className="btn btn-lg" onClick={onEdit}>
                 Edit the idea
               </button>
-              <button type="button" className="btn" onClick={() => setEditing({ kind: "name" })}>
+              <button
+                type="button"
+                className="btn btn-lg"
+                onClick={() => setEditing({ kind: "name" })}
+              >
                 {rename}
               </button>
               {hasEdits(edits) && (
@@ -454,7 +457,7 @@ function Shaped({
                 </button>
               )}
             </div>
-            <p className="ws-meta">
+            <p className="home-stack">
               {form.by ? (
                 <span title={`${form.by.provider}, ${form.by.model}`}>
                   Read by <AmroName />.
