@@ -4338,11 +4338,20 @@ code {
 :root {
   --chrome: 80px;
   --glass-fill: linear-gradient(135deg, rgb(var(--frost) / 0.78) 0%, rgb(var(--frost) / 0.52) 100%);
+  /* A hairline of light on two sides, brighter where it faces the light (top left), and a soft
+     glow just inside the rim, so the pane has thickness. */
+  --rim-hi: rgb(255 255 255 / 0.95);
+  --rim-lo: rgb(255 255 255 / 0.6);
+  --rim-glow: rgb(255 255 255 / 0.55);
   --glass-rim:
-    inset 0 1px 0 rgb(255 255 255 / calc(0.95 * var(--sheen))),
-    inset 0 -1px 0 rgb(255 255 255 / calc(0.35 * var(--sheen))),
-    inset 1px 0 0 rgb(255 255 255 / calc(0.5 * var(--sheen))), 0 0 0 1px rgb(var(--cast) / 0.06),
+    inset 0.6px 0.6px 0.3px var(--rim-hi), inset -0.6px -0.6px 0.3px var(--rim-lo),
+    inset 0 0 14px -6px var(--rim-glow), 0 0 0 1px rgb(var(--cast) / 0.06),
     0 12px 40px rgb(var(--cast) / 0.08), 0 2px 6px rgb(var(--cast) / 0.04);
+}
+:root[data-theme="dark"] {
+  --rim-hi: rgb(214 228 255 / 0.42);
+  --rim-lo: rgb(214 228 255 / 0.2);
+  --rim-glow: rgb(214 228 255 / 0.1);
 }
 
 .glass,
@@ -4356,6 +4365,42 @@ code {
   backdrop-filter: blur(22px) saturate(180%);
   border: 1px solid rgb(255 255 255 / calc(0.6 * var(--sheen)));
   box-shadow: var(--glass-rim);
+}
+/*
+ * Where the browser can bend a backdrop (glass.ts), the pane does: the page shows through clear
+ * in the middle and bends at the rim, so it needs less frosting and less fill to read as glass.
+ */
+:root[data-lens]
+  :is(
+    .glass:not(.next-card),
+    .topbar,
+    .legend,
+    .react-flow__controls,
+    .inspector,
+    .feature-tour,
+    .front-start,
+    .home-chip
+  ) {
+  --lens-blur: 1px;
+  -webkit-backdrop-filter: var(--lens,) blur(var(--lens-blur)) saturate(170%) brightness(1.04);
+  backdrop-filter: var(--lens,) blur(var(--lens-blur)) saturate(170%) brightness(1.04);
+}
+/* Panes that hold paragraphs stay frosted enough to read over anything. */
+:root[data-lens] :is(.feature-tour, .inspector, .front-start) {
+  --lens-blur: 10px;
+}
+:root[data-lens] {
+  --glass-fill: linear-gradient(
+    100deg,
+    rgb(var(--frost) / 0.56) 0%,
+    rgb(var(--frost) / 0.38) 50%,
+    rgb(var(--frost) / 0.44) 100%
+  );
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-lens] {
+    --glass-fill: rgb(var(--frost) / 0.94);
+  }
 }
 .tour-start {
   background: var(--pill-dark);

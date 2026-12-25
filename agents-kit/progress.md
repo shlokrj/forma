@@ -8,6 +8,10 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Log
 
+### 2026-12-24
+
+- Liquid glass (decision 043): the floating bars, legends, switches, map controls, tour and the front page's box bend the page behind them at their rounded rim and show it clear in the middle, with a thin two-sided rim of light, in Chrome and Edge. Safari and Firefox keep the frosted glass, with the new rim.
+
 ### 2026-12-17
 
 - On a phone a project's bar is one height on every view. On the views with a search it wrapped settings onto a row of its own, because a rule for wider screens gave the search a 120px minimum everywhere; it covered the top of the page. The search is the glass alone again until it is used, and as tall as settings beside it. The festive lights hang higher on a phone, clear of the title.

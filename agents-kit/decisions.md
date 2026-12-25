@@ -382,3 +382,11 @@ Template:
 - context: Festive was asked to be what people see for the holidays, from the start of December to the middle of January, without taking away anyone's choice.
 - decision: From December 1 to January 15, by the visitor's own clock, the look is Festive when nothing has been chosen in Settings. `lookOf` in `look.ts` decides it, and `index.html` has the same dates so the page is festive before it is drawn. A choice is now kept whatever it is, System included, so someone who picks System or Light keeps it through the season. Outside those dates nothing changes.
 - consequences: Someone who chose System before this change had nothing stored, so they see Festive this season until they choose again. The dates live in two places that must agree.
+
+## 043: liquid glass that bends the page
+
+- date: 2026-12-24
+- status: accepted
+- context: The floating chrome (the bars, legends, map controls, switches, the tour and the front page's box) was frosted glass: a blur, a fill and a white rim. It was asked to feel more like liquid glass, as in a reference whose panes refract what moves behind them.
+- decision: `glass.ts` draws, for each floating pane, a displacement map of its own size and corners: flat in the middle, and toward the rim a squircle dome that turns the light inward by Snell's law at n = 1.5, red a little more than blue. An SVG filter uses it in the pane's `backdrop-filter`, so the page shows through clear in the middle and bends at the edge. Panes of one size share a filter, and filters no pane uses are dropped. Only Chromium bends a backdrop through an SVG filter, so the module runs only there (`navigator.userAgentData` names Chromium) and marks the page `data-lens`; elsewhere the frosted glass stays. With the lens the blur drops to 1px and the fill is lighter; panes that hold paragraphs keep a 10px blur to read over anything. Every pane's rim is now a hairline of light on two sides, brighter at the top left, with a soft glow inside it, in light and dark. Less transparency, when asked for by the computer, makes the fill nearly solid.
+- consequences: The glass looks different in Chromium and in Safari or Firefox, though both are glass and nothing moves or changes size. A pane whose corners change without its size changing keeps its old map until it is resized.
