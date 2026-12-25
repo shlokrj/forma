@@ -4,7 +4,14 @@ import { Swap } from "./Swap";
 import { buildPrompt } from "../../../src/idea/brief";
 import { ConnectAgent } from "./ConnectAgent";
 import { applyEdits, hasEdits, keyed, NO_EDITS, withEdit } from "../../../src/idea/edits";
-import { askIdea, openProject, type IdeaFeature, type IdeaForm, type ScanPayload } from "../api";
+import {
+  askIdea,
+  fetchConnect,
+  openProject,
+  type IdeaFeature,
+  type IdeaForm,
+  type ScanPayload,
+} from "../api";
 import { useFolderProgress } from "../folderProgress";
 import {
   answerTo,
@@ -346,6 +353,10 @@ function Shaped({
   });
   const hosted = useHosted();
   const [connecting, setConnecting] = useState(false);
+  // Asked for early, so the lines are there when the dialog opens rather than arriving in it.
+  useEffect(() => {
+    if (hosted !== null) void fetchConnect().catch(() => undefined);
+  }, [hosted]);
   // The live loop: the folder it was started in, as the agent writes there (decision 045).
   const { folder } = draft;
   const { progress, gone } = useFolderProgress(folder, hosted === false);

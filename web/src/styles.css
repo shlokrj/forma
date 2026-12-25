@@ -9869,7 +9869,6 @@ body.is-resizing {
   padding: 0;
   list-style: none;
   font-size: 13px;
-  animation: fade-in 220ms var(--ease) backwards;
 }
 .connect-wrote li {
   display: flex;
@@ -9917,7 +9916,8 @@ body.is-resizing {
 .connect-line pre {
   flex: 1;
   min-width: 0;
-  max-height: 180px;
+  /* Three lines, whichever agent: a longer line scrolls inside instead of growing the box. */
+  height: 76px;
   margin: 0;
   padding: 10px 14px;
   overflow: auto;
@@ -9932,4 +9932,31 @@ body.is-resizing {
 }
 .connect-line .btn {
   flex: none;
+  justify-content: center;
+  min-width: 100px;
+}
+/* Room for two lines, whichever text is there, so a section never grows when it changes. */
+.connect-step .connect-two {
+  min-height: 3em;
+}
+.connect-copy {
+  justify-content: center;
+  min-width: 132px;
+}
+.connect-slot {
+  display: grid;
+  align-content: start;
+  min-height: 76px;
+}
+.connect-wrote li.is-written span,
+.connect-wrote li.is-unchanged span {
+  color: var(--ok);
+}
+.connect-wrote li span {
+  transition: color 200ms var(--ease);
+}
+@media (max-width: 560px) {
+  .connect-where {
+    min-height: 3em;
+  }
 }

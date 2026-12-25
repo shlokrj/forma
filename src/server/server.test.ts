@@ -238,7 +238,14 @@ describe("opening a project from the app", () => {
     const lines = (await (await fetch(`${app.url}/api/idea/connect`)).json()) as ConnectPayload;
     expect(lines.claude).toMatch(/^claude mcp add forma -- /);
     expect(lines.codex).toMatch(/^codex mcp add forma -- .* mcp$/);
-    expect(JSON.parse(lines.vscode).servers.forma.args.at(-1)).toBe("mcp");
+    // One line each: VS Code's adds Forma to the profile, told the folder it is opened in.
+    const vscode = lines.vscode.match(/^code --add-mcp '(.*)'$/)?.[1];
+    expect(JSON.parse(vscode!)).toMatchObject({
+      name: "forma",
+      args: expect.arrayContaining(["mcp", "${workspaceFolder}"]),
+    });
+    expect(JSON.parse(lines.cursor).mcpServers.forma.args.at(-1)).toBe("mcp");
+    expect(lines.cursor).not.toContain("\n");
   });
 
   afterAll(async () => {

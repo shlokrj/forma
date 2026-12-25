@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import type { IdeaAnswer, IdeaForm } from "../../../src/idea/types";
 import type { IdeaEdits } from "../../../src/idea/edits";
 import {
@@ -32,6 +32,25 @@ const AGENTS: { id: Agent; label: string }[] = [
   { id: "cursor", label: "Cursor and others" },
 ];
 
+/** What "Start it in a folder" writes, and for whom. */
+const PLANNED = [
+  { file: ".forma/idea.json", for: "For your agent" },
+  { file: ".mcp.json", for: "For Claude Code" },
+  { file: ".vscode/mcp.json", for: "For VS Code" },
+];
+
+/** Where each agent's line goes, in one line. */
+const WHERE: Record<Agent, ReactNode> = {
+  claude: "Run it once, in the project's folder.",
+  codex: "Run it once; Codex's app and IDE extension share it.",
+  vscode: "Run it once; VS Code then has Forma in every folder.",
+  cursor: (
+    <>
+      Put it in <code>.cursor/mcp.json</code>; most other agents take the same.
+    </>
+  ),
+};
+
 /** A command or a config to copy, with its own button. */
 function CopyLine({ text, label, shown }: { text: string; label: string; shown?: string }) {
   const [state, setState] = useState<"ready" | "copied" | "failed">("ready");
@@ -49,6 +68,7 @@ function CopyLine({ text, label, shown }: { text: string; label: string; shown?:
       <button
         type="button"
         className="btn"
+        disabled={!text}
         onClick={() =>
           void (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error())).then(
             () => setState("copied"),
@@ -57,7 +77,7 @@ function CopyLine({ text, label, shown }: { text: string; label: string; shown?:
         }
       >
         <span aria-live="polite">
-          {state === "copied" ? "Copied" : state === "failed" ? "Select and copy" : "Copy"}
+          {state === "copied" ? "Copied" : state === "failed" ? "Can't copy" : "Copy"}
         </span>
       </button>
     </div>
@@ -75,7 +95,7 @@ function CopyButtonLine({ text, ink }: { text: string | null; ink: boolean }) {
   return (
     <button
       type="button"
-      className={ink ? "btn btn-ink" : "btn"}
+      className={ink ? "btn btn-ink connect-copy" : "btn connect-copy"}
       disabled={!text}
       onClick={() =>
         void ((text && navigator.clipboard?.writeText(text)) || Promise.reject(new Error())).then(
@@ -182,6 +202,24 @@ export function ConnectAgent({
   const line = lines?.[agent] ?? "";
   const root = started?.root ?? folder;
 
+  const base = (p: string) => p.split(/[\\/]/).filter(Boolean).at(-1) ?? p;
+  // What the folder gets, listed before and after: after, with what became of each.
+  const wrote = PLANNED.map((planned) => {
+    const done = started?.wrote.find((w) => w.file === planned.file);
+    return {
+      file: planned.file,
+      state: done?.state,
+      text: !done
+        ? planned.for
+        : done.state === "kept"
+          ? "Left alone"
+          : done.state === "unchanged"
+            ? "Already there"
+            : "Written",
+      title: done?.note,
+    };
+  });
+
   return (
     <Dialog open={open} onClose={onClose} title="Connect your agent" className="connect-dialog">
       <div className="connect-body">
@@ -193,12 +231,37 @@ export function ConnectAgent({
         {!hosted && (
           <section className="connect-step" aria-labelledby="connect-start">
             <h3 id="connect-start">Start it in a folder</h3>
-            {!root ? (
-              <>
-                <p>
-                  Forma writes the idea into a folder you pick, as <code>.forma/idea.json</code>,
-                  and connects Claude Code and VS Code there. An empty folder is best.
-                </p>
+            {/* Two lines always: what happens, where it started, or what went wrong. */}
+            <p className="connect-two" aria-live="polite">
+              {error ? (
+                <span className="connect-error" role="alert">
+                  {error}
+                </span>
+              ) : root ? (
+                <>
+                  Started in <code>{base(root)}</code>. Open your agent there and ask it to write
+                  the docs; this page follows the folder as it writes.
+                </>
+              ) : (
+                "Forma writes the idea into a folder you pick and connects Claude Code and VS Code there. An empty folder is best."
+              )}
+            </p>
+            <ul className="connect-wrote">
+              {wrote.map((w) => (
+                <li key={w.file} className={w.state ? `is-${w.state}` : undefined}>
+                  <code>{w.file}</code>
+                  <span title={w.title}>{w.text}</span>
+                </li>
+              ))}
+            </ul>
+            {/* The button and the line that opens the agent take the same room. */}
+            <div className="connect-slot">
+              {root ? (
+                <CopyLine
+                  label="Open Claude Code in the folder"
+                  text={`cd ${shellQuote(root)} && claude`}
+                />
+              ) : (
                 <div className="connect-actions">
                   <button
                     type="button"
@@ -219,46 +282,14 @@ export function ConnectAgent({
                     </button>
                   )}
                 </div>
-                {error && (
-                  <p className="connect-error" role="alert">
-                    {error}
-                  </p>
-                )}
-              </>
-            ) : (
-              <>
-                {started ? (
-                  <ul className="connect-wrote">
-                    {started.wrote.map((w) => (
-                      <li key={w.file} className={w.state === "kept" ? "is-kept" : undefined}>
-                        <code>{w.file}</code>
-                        <span>
-                          {w.state === "kept" ? `Left alone. ${w.note ?? ""}` : `For ${w.for}`}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p>
-                    Started in <code>{root}</code>.
-                  </p>
-                )}
-                <p>
-                  Open your agent there, and ask it to write the docs for this idea. This page
-                  follows the folder as it writes.
-                </p>
-                <CopyLine
-                  label="Open Claude Code in the folder"
-                  text={`cd ${shellQuote(root)} && claude`}
-                />
-              </>
-            )}
+              )}
+            </div>
           </section>
         )}
 
         <section className="connect-step" aria-labelledby="connect-share">
           <h3 id="connect-share">{hosted ? "Take it to your computer" : "Share it"}</h3>
-          <p>
+          <p className="connect-two">
             A link that carries the idea itself, so no server sees it. Whoever opens it gets this
             form, with your answers and the files you picked.
           </p>
@@ -268,13 +299,15 @@ export function ConnectAgent({
               Download idea.json
             </button>
           </div>
-          {hosted && lines?.works && link && (
+          {hosted && lines?.works && (
             <>
               <p>Then start it in an empty folder, and open your agent there:</p>
               <CopyLine
                 label="Start the idea in this folder"
-                text={`npx -y giveitforma start '${link}'`}
-                shown={`npx -y giveitforma start '${link.slice(0, 48)}…'`}
+                text={link ? `npx -y giveitforma start '${link}'` : ""}
+                shown={
+                  link ? `npx -y giveitforma start '${link.slice(0, 48)}…'` : "Making the link…"
+                }
               />
             </>
           )}
@@ -286,9 +319,7 @@ export function ConnectAgent({
             <p className="connect-error" role="alert">
               {failed}
             </p>
-          ) : !lines ? (
-            <p className="connect-wait">Getting the lines…</p>
-          ) : hosted && !lines.works ? (
+          ) : hosted && lines && !lines.works ? (
             <p>
               Connecting an agent needs Forma on your own computer, which isn&rsquo;t released yet.
               For now, copy the prompt and paste it into your agent.
@@ -301,41 +332,34 @@ export function ConnectAgent({
                     key={a.id}
                     type="button"
                     aria-pressed={agent === a.id}
+                    disabled={!lines}
                     onClick={() => setAgent(a.id)}
                   >
                     {a.label}
                   </button>
                 ))}
               </div>
-              <p className="connect-where">
-                {agent === "claude" && "Run it once, in the project's folder."}
-                {agent === "codex" && "Run it once; Codex's app and IDE extension share it."}
-                {agent === "vscode" && (
-                  <>
-                    Put it in <code>.vscode/mcp.json</code> in the project&rsquo;s folder.
-                  </>
-                )}
-                {agent === "cursor" && (
-                  <>
-                    Cursor reads it from <code>.cursor/mcp.json</code>; most others take the same
-                    lines.
-                  </>
-                )}
-              </p>
+              {/* One line of where, a box of one size, and two lines of note, whichever agent. */}
+              <p className="connect-where">{WHERE[agent]}</p>
               <CopyLine
                 text={line}
+                shown={lines ? line : "Getting the lines…"}
                 label={`${AGENTS.find((a) => a.id === agent)?.label ?? ""} setup`}
               />
-              {lines.local && (
-                <p className="connect-note">These run Forma from its folder on this computer.</p>
-              )}
-              {agent === "claude" && !lines.local && (
-                <p className="connect-note">
-                  Or install Forma&rsquo;s plugin, which adds skills to write, check and build from
-                  the docs: <code>/plugin marketplace add {PLUGIN_REPO}</code>, then{" "}
-                  <code>/plugin install forma@forma</code>.
-                </p>
-              )}
+              <p className="connect-note connect-two">
+                {!lines ? (
+                  ""
+                ) : lines.local ? (
+                  "These run Forma from its folder on this computer."
+                ) : agent === "claude" ? (
+                  <>
+                    Or install the plugin, with skills to write, check and build from the docs:{" "}
+                    <code>/plugin marketplace add {PLUGIN_REPO}</code>
+                  </>
+                ) : (
+                  "Your agent starts Forma from npm when it needs it."
+                )}
+              </p>
             </>
           )}
         </section>

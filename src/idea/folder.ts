@@ -117,13 +117,20 @@ export async function writeAgentConfigs(
 export function connectLines(cmd: ServerCommand = serverCommand()) {
   const quoted = [cmd.command, ...cmd.args].map((a) => (/[\s"'$]/.test(a) ? JSON.stringify(a) : a));
   const line = quoted.join(" ");
-  const json = (key: string) =>
-    JSON.stringify({ [key]: { [SERVER_NAME]: { command: cmd.command, args: cmd.args } } }, null, 2);
+  // One line each, so every agent's setup is the same size to copy. VS Code's is added to the
+  // user's profile, so it is told the folder it is opened in.
+  const vscode = JSON.stringify({
+    name: SERVER_NAME,
+    command: cmd.command,
+    args: [...cmd.args, "${workspaceFolder}"],
+  });
   return {
     command: line,
     claude: `claude mcp add ${SERVER_NAME} -- ${line}`,
     codex: `codex mcp add ${SERVER_NAME} -- ${line}`,
-    vscode: json("servers"),
-    cursor: json("mcpServers"),
+    vscode: `code --add-mcp '${vscode.replace(/'/g, `'\\''`)}'`,
+    cursor: JSON.stringify({
+      mcpServers: { [SERVER_NAME]: { command: cmd.command, args: cmd.args } },
+    }),
   };
 }
