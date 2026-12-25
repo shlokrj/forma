@@ -43,13 +43,21 @@ export function buildPrompt({ idea, form, picked, answers = [] }: BriefInput): s
   section("The idea", "In my own words:", quote(idea));
   if (form.by && form.summary) out.push(`In short: ${sentence(form.summary)}`);
 
-  if (form.features.length)
+  const feature = (f: IdeaForm["features"][number]) =>
+    `- ${f.what ? `**${f.name}**: ${sentence(f.what)}` : f.name}`;
+  const first = form.features.filter((f) => !f.later);
+  const later = form.features.filter((f) => f.later);
+  const roadmap = files.find((f) => f.kind === "roadmap");
+  if (later.length)
     section(
       "What it does",
-      form.features
-        .map((f) => `- ${f.what ? `**${f.name}**: ${sentence(f.what)}` : f.name}`)
-        .join("\n"),
+      `The first version does only this, so it can be finished:\n\n${first.map(feature).join("\n") || "- (nothing chosen yet: ask me)"}`,
+      `Later, once the first version works:\n\n${later.map(feature).join("\n")}`,
+      roadmap
+        ? `In \`${roadmap.path}\`, the first milestone is the first version and nothing else; the later features go in milestones after it.`
+        : "Plan the first version on its own, and the later features after it.",
     );
+  else if (form.features.length) section("What it does", form.features.map(feature).join("\n"));
 
   if (decided.length)
     section("What I've decided", decided.map((a) => `- ${a.ask} ${a.answer.trim()}`).join("\n"));

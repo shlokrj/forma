@@ -18,7 +18,7 @@ Point at the words the idea uses but never pins down ("users", "fast", "secure",
 
 "Works offline" and "syncs live between phones"; "no accounts" and "each person sees their own list". Flag the pair, quote both, and ask which wins. Rules first, a model where one is connected.
 
-### First version and later (next, M)
+### First version and later (built)
 
 Each feature gets a place: the first version, or later. The roadmap the agent writes follows it, phase by phase, and the map shows the first version on its own. This is the single biggest help to people who are new to building, who try to make everything at once.
 

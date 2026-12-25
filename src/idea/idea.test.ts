@@ -525,3 +525,24 @@ describe("shapeIdea", () => {
     expect(form.by?.model).toBe("a");
   });
 });
+
+describe("first version and later", () => {
+  it("keeps the first version apart in the prompt, and asks the roadmap to follow it", () => {
+    const form = shapeByRules(CHORES);
+    expect(form.features.length).toBeGreaterThan(1);
+    const [first, ...rest] = form.features;
+    const placed = { ...form, features: [first!, ...rest.map((f) => ({ ...f, later: true }))] };
+    const text = buildPrompt({ idea: CHORES, form: placed, picked: ["docs/roadmap.md"] });
+    const firstAt = text.indexOf("The first version does only this");
+    const laterAt = text.indexOf("Later, once the first version works");
+    expect(firstAt).toBeGreaterThan(0);
+    expect(text.indexOf(first!.name, firstAt)).toBeLessThan(laterAt);
+    expect(text.indexOf(rest[0]!.name, laterAt)).toBeGreaterThan(laterAt);
+    expect(text).toContain("In `docs/roadmap.md`, the first milestone is the first version");
+  });
+
+  it("is one list, as before, while nothing is left for later", () => {
+    const form = shapeByRules(CHORES);
+    expect(buildPrompt({ idea: CHORES, form, picked: [] })).not.toContain("first version does");
+  });
+});

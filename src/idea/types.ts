@@ -10,6 +10,8 @@ export interface IdeaAnswer {
 export interface IdeaFeature {
   name: string;
   what: string;
+  /** Left for after the first version, by the user; in the first version otherwise. */
+  later?: boolean;
 }
 
 /** A part the project probably needs, and the parts it relies on, by name. */

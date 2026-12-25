@@ -107,7 +107,11 @@ function Fields({
     if (editing.kind === "feature")
       return onSave({
         ...edits,
-        features: withEdit(edits.features, key ?? addedKey(edits.features), item),
+        // Where it was placed, first version or later, stays with it.
+        features: withEdit(edits.features, key ?? addedKey(edits.features), {
+          ...item,
+          ...(feature?.later && { later: true }),
+        }),
       });
     onSave({
       ...edits,

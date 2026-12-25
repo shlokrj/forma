@@ -7353,6 +7353,18 @@ body.is-resizing {
 .idea-row > span {
   color: var(--ink-2);
 }
+.idea-row-acts {
+  display: flex;
+  gap: 16px;
+}
+.idea-features + .idea-features {
+  margin-top: 20px;
+}
+.idea-features-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
 .idea-row .link-btn {
   font-size: 13px;
   color: var(--muted);

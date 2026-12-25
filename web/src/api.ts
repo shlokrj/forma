@@ -49,6 +49,7 @@ export type {
 export type {
   IdeaFile,
   IdeaPart,
+  IdeaFeature,
   IdeaQuestion,
   IdeaSuggestion,
   IdeaTurn,

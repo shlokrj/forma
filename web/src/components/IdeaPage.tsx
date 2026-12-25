@@ -4,7 +4,7 @@ import { Swap } from "./Swap";
 import { buildPrompt } from "../../../src/idea/brief";
 import { ConnectAgent } from "./ConnectAgent";
 import { applyEdits, hasEdits, keyed, NO_EDITS, withEdit } from "../../../src/idea/edits";
-import { askIdea, openProject, type IdeaForm, type ScanPayload } from "../api";
+import { askIdea, openProject, type IdeaFeature, type IdeaForm, type ScanPayload } from "../api";
 import { useFolderProgress } from "../folderProgress";
 import {
   answerTo,
@@ -504,38 +504,27 @@ function Shaped({
               </div>
             </div>
             {form.features.length > 0 ? (
-              <ul className="req-list">
-                {keyed(read.features, edits.features).map(({ key, item }) => (
-                  <li
-                    key={key}
-                    className="idea-row"
-                    {...onTwice(
-                      () => setEditing({ kind: "feature", key }),
-                      "Double-click to change it",
-                    )}
-                  >
-                    <strong>{item.name}</strong>
-                    <span>
-                      {item.what}
-                      {following && progress && (
-                        <span className="idea-landed">
-                          {progress.drawn.features.find((f) => f.name === item.name)?.in
-                            ? " In the docs."
-                            : " Not in the docs yet."}
-                        </span>
-                      )}
-                    </span>
-                    <button
-                      type="button"
-                      className="link-btn"
-                      aria-label={`Change ${item.name}`}
-                      onClick={() => setEditing({ kind: "feature", key })}
-                    >
-                      Change
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <FeatureList
+                features={keyed(read.features, edits.features)}
+                onChange={(key) => setEditing({ kind: "feature", key })}
+                onPlace={(key, item, later) =>
+                  change({
+                    edits: {
+                      ...edits,
+                      features: withEdit(edits.features, key, {
+                        name: item.name,
+                        what: item.what,
+                        ...(later && { later: true }),
+                      }),
+                    },
+                  })
+                }
+                landed={
+                  following && progress
+                    ? (name) => Boolean(progress.drawn.features.find((f) => f.name === name)?.in)
+                    : undefined
+                }
+              />
             ) : (
               <p className="muted">Nothing yet. Add what people should be able to do with it.</p>
             )}
@@ -799,4 +788,85 @@ function CopyButton({ text, disabled }: { text: string; disabled: boolean }) {
       </span>
     </button>
   );
+}
+
+type KeyedFeature = { key: string; item: IdeaFeature };
+
+/**
+ * What the idea does, each placed in the first version or left for later (phase 9). With anything
+ * left for later the two are listed apart, and the prompt asks for a roadmap that keeps them so.
+ */
+function FeatureList({
+  features,
+  onChange,
+  onPlace,
+  landed,
+}: {
+  features: KeyedFeature[];
+  onChange: (key: string) => void;
+  onPlace: (key: string, item: IdeaFeature, later: boolean) => void;
+  /** Following a folder: whether the docs have it yet. */
+  landed?: (name: string) => boolean;
+}) {
+  const later = features.filter((f) => f.item.later);
+  const groups = later.length
+    ? [
+        { title: "First version", items: features.filter((f) => !f.item.later) },
+        { title: "Later", items: later },
+      ]
+    : [{ title: null, items: features }];
+  return groups.map((g) => (
+    <div key={g.title ?? "all"} className="idea-features">
+      {g.title && (
+        <h3 className="idea-features-title">
+          {g.title} <span className="muted">{g.items.length}</span>
+        </h3>
+      )}
+      {g.items.length ? (
+        <ul className="req-list">
+          {g.items.map(({ key, item }) => (
+            <li
+              key={key}
+              className="idea-row"
+              {...onTwice(() => onChange(key), "Double-click to change it")}
+            >
+              <strong>{item.name}</strong>
+              <span>
+                {item.what}
+                {landed && (
+                  <span className="idea-landed">
+                    {landed(item.name) ? " In the docs." : " Not in the docs yet."}
+                  </span>
+                )}
+              </span>
+              <span className="idea-row-acts">
+                <button
+                  type="button"
+                  className="link-btn"
+                  aria-label={
+                    item.later
+                      ? `Bring ${item.name} into the first version`
+                      : `Leave ${item.name} for later`
+                  }
+                  onClick={() => onPlace(key, item, !item.later)}
+                >
+                  {item.later ? "First version" : "Later"}
+                </button>
+                <button
+                  type="button"
+                  className="link-btn"
+                  aria-label={`Change ${item.name}`}
+                  onClick={() => onChange(key)}
+                >
+                  Change
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">Nothing yet. Bring a feature in from Later.</p>
+      )}
+    </div>
+  ));
 }
