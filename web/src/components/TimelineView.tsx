@@ -191,9 +191,12 @@ export function TimelineView({ scan, ix, route, navigate, query, step, onMatchCo
                     <StatusBadge status={m.status} />
                     <SourceLink anchor={m.sources[0]!.anchor} onOpen={openSource} />
                   </div>
-                  {m.progress && (
-                    <ProgressBar done={m.progress.done} total={m.progress.total} label="done" />
-                  )}
+                  {/* Kept when there is no bar, so every milestone's tasks start on one line. */}
+                  <div className="tl-progress">
+                    {m.progress && (
+                      <ProgressBar done={m.progress.done} total={m.progress.total} label="done" />
+                    )}
+                  </div>
                   <ul className="tl-tasks">
                     {tasks.map(({ task, tracks }) => (
                       <li

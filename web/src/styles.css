@@ -2565,10 +2565,13 @@ code {
   letter-spacing: -0.02em;
 }
 
+/* Each milestone's title, status, bar and tasks share rows with its neighbours', so a name that
+   takes two lines moves none of them out of line. */
 .tl-track {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(250px, 1fr);
+  grid-template-rows: auto auto auto 1fr;
   margin: 0;
   padding: 0 0 8px;
   list-style: none;
@@ -2576,6 +2579,10 @@ code {
 }
 .tl-milestone {
   position: relative;
+  display: grid;
+  grid-row: span 4;
+  grid-template-rows: subgrid;
+  align-items: start;
   padding: 28px 20px 0 0;
   transition: opacity 150ms var(--ease);
 }
@@ -2614,6 +2621,7 @@ code {
   background: linear-gradient(90deg, var(--partial) 50%, var(--card) 50%);
 }
 .tl-title {
+  justify-self: start;
   padding: 0;
   border: 0;
   background: none;
@@ -9957,6 +9965,24 @@ body.is-resizing {
 }
 @media (max-width: 560px) {
   .connect-where {
-    min-height: 3em;
+    min-height: 2lh;
+  }
+  /* Narrow, the notes take three lines; room for three, so starting doesn't shrink the box. */
+  .connect-step .connect-two {
+    min-height: 3lh;
+  }
+  /* The line takes the whole width, with Copy under it, so it is not squeezed beside it. */
+  .connect-line {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .connect-line pre {
+    flex: none;
+  }
+  .connect-line .btn {
+    align-self: flex-start;
+  }
+  .connect-slot {
+    min-height: calc(76px + 8px + 34px);
   }
 }
