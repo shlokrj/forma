@@ -386,7 +386,15 @@ Template:
 ## 043: liquid glass that bends the page
 
 - date: 2026-12-24
-- status: accepted
+- status: superseded by 044
 - context: The floating chrome (the bars, legends, map controls, switches, the tour and the front page's box) was frosted glass: a blur, a fill and a white rim. It was asked to feel more like liquid glass, as in a reference whose panes refract what moves behind them.
 - decision: `glass.ts` draws, for each floating pane, a displacement map of its own size and corners: flat in the middle, and toward the rim a squircle dome that turns the light inward by Snell's law at n = 1.5, red a little more than blue. An SVG filter uses it in the pane's `backdrop-filter`, so the page shows through clear in the middle and bends at the edge. Panes of one size share a filter, and filters no pane uses are dropped. Only Chromium bends a backdrop through an SVG filter, so the module runs only there (`navigator.userAgentData` names Chromium) and marks the page `data-lens`; elsewhere the frosted glass stays. With the lens the blur drops to 1px and the fill is lighter; panes that hold paragraphs keep a 10px blur to read over anything. Every pane's rim is now a hairline of light on two sides, brighter at the top left, with a soft glow inside it, in light and dark. Less transparency, when asked for by the computer, makes the fill nearly solid.
 - consequences: The glass looks different in Chromium and in Safari or Firefox, though both are glass and nothing moves or changes size. A pane whose corners change without its size changing keeps its old map until it is resized.
+
+## 044: liquid glass drawn in light, not bent
+
+- date: 2026-12-24
+- status: accepted
+- context: The bending glass of 043 lagged: the browser filters a backdrop through an SVG filter without the graphics card, again on every frame the page moves under a pane, and stalled when the map first moved. With so little frosting, the map's own text behind the bar and the legend fought with theirs. Moving between views, the bar flashed clear and frosted again, because the view transition draws the held bar apart from the page, with nothing behind it to filter.
+- decision: `glass.ts` is gone. A floating pane blurs what is behind it enough that it is soft color, never letters (12px, more saturated and a little brighter, as light is through glass), under a lighter fill than before, and the glass is in the light on it: a hairline rim on two sides, brighter at the top left, a gloss along the top, a bevel inside the edge and a soft shadow where it sits, in light and dark. Panes that hold paragraphs or lists (the tour, the inspector, the close-up's parts, the next steps) are frosted further. All of it is drawn by the graphics card. While a view transition holds the bar, the same backdrop is put on its group, so it looks the same throughout. Less transparency, when asked for by the computer, makes the fill nearly solid.
+- consequences: The glass does not refract at the rim; it reads as glass by its light and its edge. It looks the same in every browser.

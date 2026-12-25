@@ -4332,26 +4332,46 @@ code {
   }
 }
 
-/* Liquid glass: chrome that floats over the content, frosted, with a bright rim and a soft sheen.
-   Used only for what sits above something else (the bar, the legend, the tour, floating cards). */
+/*
+ * Liquid glass: chrome that floats over the content (the bars, legends, switches, map controls).
+ * It reads first: whatever passes behind is blurred to soft color, never to letters that fight the
+ * pane's own, and lifted in color, as light is through glass. The glass is in the light on it: a
+ * hairline rim on two sides, brighter at the top left, a gloss along the top, a bevel just inside
+ * the edge and a soft shadow where it sits. All of it is drawn by the graphics card, so nothing
+ * costs more as the page moves under it. Panes that hold paragraphs are frosted further.
+ */
 
 :root {
   --chrome: 80px;
-  --glass-fill: linear-gradient(135deg, rgb(var(--frost) / 0.78) 0%, rgb(var(--frost) / 0.52) 100%);
-  /* A hairline of light on two sides, brighter where it faces the light (top left), and a soft
-     glow just inside the rim, so the pane has thickness. */
-  --rim-hi: rgb(255 255 255 / 0.95);
-  --rim-lo: rgb(255 255 255 / 0.6);
-  --rim-glow: rgb(255 255 255 / 0.55);
+  --glass-fill:
+    linear-gradient(180deg, rgb(255 255 255 / var(--gloss)) 0%, rgb(255 255 255 / 0) 46%),
+    linear-gradient(
+      100deg,
+      rgb(var(--frost) / 0.66) 0%,
+      rgb(var(--frost) / 0.5) 48%,
+      rgb(var(--frost) / 0.56) 100%
+    );
+  --glass-frost: linear-gradient(
+    135deg,
+    rgb(var(--frost) / 0.78) 0%,
+    rgb(var(--frost) / 0.52) 100%
+  );
+  --glass-see: blur(12px) saturate(190%) brightness(1.06);
+  --gloss: 0.45;
+  --rim-hi: rgb(255 255 255 / 0.98);
+  --rim-lo: rgb(255 255 255 / 0.7);
+  --bevel: rgb(255 255 255 / 0.5);
   --glass-rim:
     inset 0.6px 0.6px 0.3px var(--rim-hi), inset -0.6px -0.6px 0.3px var(--rim-lo),
-    inset 0 0 14px -6px var(--rim-glow), 0 0 0 1px rgb(var(--cast) / 0.06),
-    0 12px 40px rgb(var(--cast) / 0.08), 0 2px 6px rgb(var(--cast) / 0.04);
+    inset 0 0 18px -6px var(--bevel), inset 0 -8px 16px -14px rgb(var(--cast) / 0.12),
+    0 0 0 1px rgb(var(--cast) / 0.07), 0 1px 2px rgb(var(--cast) / 0.06),
+    0 10px 30px -10px rgb(var(--cast) / 0.16);
 }
 :root[data-theme="dark"] {
-  --rim-hi: rgb(214 228 255 / 0.42);
-  --rim-lo: rgb(214 228 255 / 0.2);
-  --rim-glow: rgb(214 228 255 / 0.1);
+  --gloss: 0.07;
+  --rim-hi: rgb(214 228 255 / 0.5);
+  --rim-lo: rgb(214 228 255 / 0.24);
+  --bevel: rgb(214 228 255 / 0.12);
 }
 
 .glass,
@@ -4361,45 +4381,21 @@ code {
 .inspector,
 .tour-start {
   background: var(--glass-fill);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  backdrop-filter: blur(22px) saturate(180%);
-  border: 1px solid rgb(255 255 255 / calc(0.6 * var(--sheen)));
+  -webkit-backdrop-filter: var(--glass-see);
+  backdrop-filter: var(--glass-see);
+  border: 1px solid rgb(255 255 255 / calc(0.35 * var(--sheen)));
   box-shadow: var(--glass-rim);
 }
-/*
- * Where the browser can bend a backdrop (glass.ts), the pane does: the page shows through clear
- * in the middle and bends at the rim, so it needs less frosting and less fill to read as glass.
- */
-:root[data-lens]
-  :is(
-    .glass:not(.next-card),
-    .topbar,
-    .legend,
-    .react-flow__controls,
-    .inspector,
-    .feature-tour,
-    .front-start,
-    .home-chip
-  ) {
-  --lens-blur: 1px;
-  -webkit-backdrop-filter: var(--lens,) blur(var(--lens-blur)) saturate(170%) brightness(1.04);
-  backdrop-filter: var(--lens,) blur(var(--lens-blur)) saturate(170%) brightness(1.04);
-}
-/* Panes that hold paragraphs stay frosted enough to read over anything. */
-:root[data-lens] :is(.feature-tour, .inspector, .front-start) {
-  --lens-blur: 10px;
-}
-:root[data-lens] {
-  --glass-fill: linear-gradient(
-    100deg,
-    rgb(var(--frost) / 0.56) 0%,
-    rgb(var(--frost) / 0.38) 50%,
-    rgb(var(--frost) / 0.44) 100%
-  );
+/* Lists and paragraphs over the page stay frosted. */
+:is(.inspector, .closeup-panel, .next-card) {
+  background: var(--glass-frost);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
 }
 @media (prefers-reduced-transparency: reduce) {
-  :root[data-lens] {
+  :root {
     --glass-fill: rgb(var(--frost) / 0.94);
+    --glass-frost: rgb(var(--frost) / 0.94);
   }
 }
 .tour-start {
@@ -4609,7 +4605,7 @@ code {
   border-radius: 20px;
   background:
     radial-gradient(120% 80% at 0% 0%, rgb(255 255 255 / calc(0.9 * var(--sheen))), transparent),
-    var(--glass-fill);
+    var(--glass-frost);
 }
 .next-card header {
   display: flex;
@@ -5518,7 +5514,7 @@ code {
   max-height: calc(100vh - var(--chrome) - 48px);
   overflow-y: auto;
   border-radius: 16px;
-  background: var(--glass-fill);
+  background: var(--glass-frost);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
   backdrop-filter: blur(22px) saturate(180%);
   border: 1px solid rgb(var(--frost) / 0.6);
@@ -5622,9 +5618,18 @@ code {
   }
 }
 
-/* Moving between views: a short crossfade of the page, with the bar held still. */
+/*
+ * Moving between views: a short crossfade of the page, with the bar held still. The bar is drawn
+ * apart from the page while it is held, with nothing behind it to see through, so the same glass
+ * is put back on it there; otherwise it would flash clear and then frost again.
+ */
 .topbar {
   view-transition-name: topbar;
+}
+::view-transition-group(topbar) {
+  border-radius: 20px;
+  -webkit-backdrop-filter: var(--glass-see);
+  backdrop-filter: var(--glass-see);
 }
 ::view-transition-old(root),
 ::view-transition-new(root) {

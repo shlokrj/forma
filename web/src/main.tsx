@@ -7,7 +7,6 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import { restorePanelWidth } from "./components/PanelChrome";
-import { startGlass } from "./glass";
 import { startLook } from "./look";
 
 restorePanelWidth();
@@ -20,5 +19,3 @@ createRoot(document.getElementById("root")!).render(
     </ReactFlowProvider>
   </StrictMode>,
 );
-
-startGlass();

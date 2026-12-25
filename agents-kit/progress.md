@@ -10,7 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-24
 
-- Liquid glass (decision 043): the floating bars, legends, switches, map controls, tour and the front page's box bend the page behind them at their rounded rim and show it clear in the middle, with a thin two-sided rim of light, in Chrome and Edge. Safari and Firefox keep the frosted glass, with the new rim.
+- Liquid glass (decision 044, after 043 was tried and dropped): the floating bars, legends, switches and map controls blur what passes behind them to soft color, so their own labels always read, and carry their glass in the light: a two-sided hairline rim, a gloss along the top, a bevel and a contact shadow. Bending the page at the rim through an SVG filter (043) lagged, as the browser redrew it on every frame, and was taken out. The bar no longer flashes clear when moving between views: the view transition gets the same glass.
 
 ### 2026-12-17
 
