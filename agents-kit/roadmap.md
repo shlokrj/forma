@@ -97,6 +97,25 @@ Forma also starts before there is a repo: describe an idea, see its form, and ge
 
 **Exit:** someone with only an idea gets docs from their own agent that Forma can draw when the folder is opened.
 
+## Phase 9: an idea, built with your agent
+
+Comes before phase 8. The idea goes straight to the user's coding agent and stays connected while it writes the docs and, later, while it builds (decision 045). The plan is in [idea/agent-link.md](idea/agent-link.md), and the other features in [idea/features.md](idea/features.md).
+
+- [ ] A package name we own on npm, so setup lines never run someone else's `forma`
+- [ ] The hand-off file: `.forma/idea.json` in the project folder, from "Start it in a folder" (local), a link or a download (hosted) and `forma idea --start` (terminal)
+- [ ] `forma mcp`: a stdio MCP server with `idea_brief`, `open_questions` and `check_docs`
+- [ ] "Connect your agent" on the idea page: the exact lines for Claude Code, Codex, VS Code, Cursor and others
+- [ ] `record_answer`, and the idea page following the folder: files tick off as they are written, the map draws as docs land
+- [ ] A Claude Code plugin and marketplace in this repo: the server and two skills, `idea` and `check`
+- [ ] A VS Code extension: the server, the idea and the map beside the files, docs and code that disagree in the Problems list
+- [ ] `next_step` and `doc_drift`, so the same link guides the build
+- [ ] Talk it through: Amro asks the open questions one at a time
+- [ ] What is still vague: the words the idea never pins down, asked about
+- [ ] First version and later: each feature placed, and the roadmap the agent writes follows it
+- [ ] Share an idea by a link that carries it, so the hosted server never sees it
+
+**Exit:** someone with an idea on the site has their own agent writing the docs, with Forma connected, in under two minutes, and watches the files tick off.
+
 ## Phase 8: bidirectional sync
 
 - [ ] Edits in views become minimal Markdown patches
@@ -109,7 +128,5 @@ Forma also starts before there is a repo: describe an idea, see its form, and ge
 - [x] Who made what in a group project, and any recent commit to read the repo at (decision 035)
 
 - GitHub App with PR comments ("this PR contradicts spec.md")
-- Claude Code plugin: shape an idea and ask about a project from inside the agent
-- VS Code extension: the maps and checks beside the files
 - Team sharing and hosted workspaces
 - Support for non-Markdown sources (Notion, Linear, Google Docs)

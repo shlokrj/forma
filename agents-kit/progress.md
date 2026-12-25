@@ -4,12 +4,13 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Current phase
 
-**Phase 6: explain the project**: every item is done (the architecture tour, changes that spread step by step, the home page, layers, what to do next, opening projects from the app, tours of a feature and of the timeline, and views that keep your place). Its exit, someone new explaining the architecture after the tour, is still to be tried with a person. Phases 0–5 are done. Now: **phase 7, from an idea to docs** (decision 021); the home page, the idea page and `forma idea` work, and the form can be changed by hand; finding the docs an existing project is missing is next. Bidirectional sync moves to phase 8.
+**Phase 6: explain the project**: every item is done (the architecture tour, changes that spread step by step, the home page, layers, what to do next, opening projects from the app, tours of a feature and of the timeline, and views that keep your place). Its exit, someone new explaining the architecture after the tour, is still to be tried with a person. Phases 0–5 are done. Now: **phase 7, from an idea to docs** (decision 021); the home page, the idea page and `forma idea` work, and the form can be changed by hand; finding the docs an existing project is missing is what is left. Next: **phase 9, an idea built with your agent** (decision 045, planned in `agents-kit/idea/`), before phase 8, bidirectional sync.
 
 ## Log
 
 ### 2026-12-24
 
+- Planned phase 9, an idea built with the user's own agent (decision 045, proposed): one MCP server, `forma mcp`, with thin wrappers for Claude Code, Codex, VS Code and others, a hand-off file in the project folder, and the idea page following the folder as the agent writes. The plan and a brainstorm of other idea features are in `agents-kit/idea/`. Found that `forma` on npm belongs to someone else, so a name we own comes first.
 - Liquid glass (decision 044, after 043 was tried and dropped): the floating bars, legends, switches and map controls blur what passes behind them to soft color, so their own labels always read, and carry their glass in the light: a two-sided hairline rim, a gloss along the top, a bevel and a contact shadow. Bending the page at the rim through an SVG filter (043) lagged, as the browser redrew it on every frame, and was taken out. The bar no longer flashes clear when moving between views: the view transition gets the same glass.
 
 ### 2026-12-17

@@ -12,6 +12,8 @@ Before starting work, read these files in `agents-kit/`:
 4. [progress.md](progress.md): where things stand
 5. [decisions.md](decisions.md): choices already made (don't re-litigate them silently)
 
+Working on "I have an idea"? Also read [idea/](idea/README.md): what that section is today and the plan for it.
+
 ## Git rules (strict)
 
 - **The repo owner is the only author and committer.** Never add `Co-authored-by:` trailers, "Generated with ..." lines, or any other attribution to an agent or tool. Never change `user.name` or `user.email`.
