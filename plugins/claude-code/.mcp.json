@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "forma": {
+      "command": "npx",
+      "args": ["-y", "giveitforma", "mcp"]
+    }
+  }
+}

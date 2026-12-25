@@ -107,7 +107,7 @@ Comes before phase 8. The idea goes straight to the user's coding agent and stay
 - [x] "Connect your agent" on the idea page: the exact lines for Claude Code, Codex, VS Code, Cursor and others
 - [x] `record_answer`, and the idea page following the folder: files tick off as they are written, the agent's answers appear in Questions
 - [x] The idea's map draws itself from the docs as they land, beside the form the idea started with
-- [ ] A Claude Code plugin and marketplace in this repo: the server and two skills, `idea` and `check`
+- [x] A Claude Code plugin and marketplace in this repo: the server and three skills, `idea`, `check` and `build`
 - [ ] A VS Code extension: the server, the idea and the map beside the files, docs and code that disagree in the Problems list
 - [x] `next_step` and `doc_drift`, so the same link guides the build
 - [ ] Talk it through: Amro asks the open questions one at a time

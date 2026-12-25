@@ -1,0 +1,9 @@
+{
+  "name": "forma",
+  "version": "0.1.0",
+  "description": "Connects Forma: writes the docs for your idea, checks them against it, and guides the build from them.",
+  "author": { "name": "shlokrj" },
+  "homepage": "https://github.com/shlokrj/visualizing-spec",
+  "repository": "https://github.com/shlokrj/visualizing-spec",
+  "keywords": ["docs", "spec", "architecture", "roadmap", "mcp"]
+}

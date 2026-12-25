@@ -1,0 +1,16 @@
+{
+  "name": "forma",
+  "owner": { "name": "shlokrj" },
+  "metadata": {
+    "description": "Forma for Claude Code: give an idea its form, write its docs, and build from them."
+  },
+  "plugins": [
+    {
+      "name": "forma",
+      "source": "./plugins/claude-code",
+      "description": "Connects Forma: writes the docs for your idea, checks them against it, and guides the build from them.",
+      "version": "0.1.0",
+      "category": "productivity"
+    }
+  ]
+}

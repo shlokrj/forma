@@ -10,6 +10,25 @@ Forma is where a project's idea takes form, and where you can see the form of a 
 
 Write a sentence or two about what you want to make. Forma shows what it's made of, asks what you haven't decided yet, and gives you one prompt for your coding agent (Claude Code, Cursor or any other) to write the project's docs. Open the result in Forma to see it drawn.
 
+## Build it with your agent
+
+Forma can stay connected to your coding agent while it writes the docs and builds from them. Press "Connect your agent" on an idea, or run Forma's server yourself (the `giveitforma` package is not on npm yet; until it is, run `node dist/cli.js` from a checkout in place of `npx -y giveitforma`):
+
+```sh
+claude mcp add forma -- npx -y giveitforma mcp     # Claude Code
+codex mcp add forma -- npx -y giveitforma mcp      # Codex
+npx -y giveitforma start '<link to your idea>'      # start an idea from the site in this folder
+```
+
+The agent reads the idea, asks you what is still open, checks the docs it writes against the idea, and then asks Forma what to build next and where the docs and the code disagree. On your own computer, the idea page follows the folder as the agent writes: files tick off and the map fills in.
+
+For Claude Code there is also a plugin, with skills to write, check and build from the docs:
+
+```text
+/plugin marketplace add shlokrj/visualizing-spec
+/plugin install forma@forma
+```
+
 ## Start from a repo
 
 Paste a GitHub link: a repo, a folder in it, a branch, or a single commit. Forma reads the Markdown docs and the code beside them, and shows:

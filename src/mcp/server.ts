@@ -46,7 +46,7 @@ const INSTRUCTIONS = `Forma gave this project's idea its form: what it does, its
 
 const NO_IDEA = `There is no idea in this folder yet (${HANDOFF_PATH} is missing). Start one from Forma's idea page with "Start it in a folder", run \`forma idea "…" --start\` here, or call shape_idea with the idea in the user's words.`;
 
-const TOOLS = [
+export const TOOLS = [
   {
     name: "idea_brief",
     title: "The idea and the docs to write",

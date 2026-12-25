@@ -21,6 +21,9 @@ export interface IdeaToStart {
   edits: IdeaEdits;
 }
 
+/** Where Forma's Claude Code marketplace is (`.claude-plugin/marketplace.json`). */
+const PLUGIN_REPO = "shlokrj/visualizing-spec";
+
 type Agent = "claude" | "codex" | "vscode" | "cursor";
 const AGENTS: { id: Agent; label: string }[] = [
   { id: "claude", label: "Claude Code" },
@@ -325,6 +328,13 @@ export function ConnectAgent({
               />
               {lines.local && (
                 <p className="connect-note">These run Forma from its folder on this computer.</p>
+              )}
+              {agent === "claude" && !lines.local && (
+                <p className="connect-note">
+                  Or install Forma&rsquo;s plugin, which adds skills to write, check and build from
+                  the docs: <code>/plugin marketplace add {PLUGIN_REPO}</code>, then{" "}
+                  <code>/plugin install forma@forma</code>.
+                </p>
               )}
             </>
           )}
