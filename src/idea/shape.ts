@@ -2,6 +2,7 @@
  * A connected model gives an idea form, or answers a question about it. Forma's own rules give it
  * form when no model can; there is no such stand-in for an answer.
  */
+import { withVague } from "./vague.js";
 import { conventionsIn } from "./conventions.js";
 import { MAX_SUGGESTIONS } from "./suggest.js";
 import { chat as defaultChat, ModelError } from "../agent/provider.js";
@@ -106,8 +107,13 @@ export async function shapeIdea(
   const got = await askModel(opts, SYSTEM, askFor(text, answers), (raw) =>
     checkForm(raw, text, answers),
   );
-  if ("read" in got) return { ...got.read, by: got.by };
-  return { ...shapeByRules(text, answers), ...(got.why ? { note: got.why } : {}) };
+  // The words the idea leaves vague are asked about whoever shaped it.
+  if ("read" in got) return withVague({ ...got.read, by: got.by }, text, answers);
+  return withVague(
+    { ...shapeByRules(text, answers), ...(got.why ? { note: got.why } : {}) },
+    text,
+    answers,
+  );
 }
 
 /** Answers a question about an idea. Throws, saying why, when no model could. */

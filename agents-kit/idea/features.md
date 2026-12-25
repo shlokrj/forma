@@ -10,7 +10,7 @@ Every one keeps Forma's rules: what Forma shows comes from the idea's own words,
 
 Amro asks the open questions one at a time, as a conversation, with the likely answers as chips, and fills in the form as the user answers. Many people find answering easier than describing. It builds on Questions and Amro, which exist.
 
-### What is still vague (next, S)
+### What is still vague (built)
 
 Point at the words the idea uses but never pins down ("users", "fast", "secure", "notifications") and ask about each. Rules can find most of these, the way `conventions.ts` finds agent rules.
 
