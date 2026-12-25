@@ -7618,6 +7618,32 @@ body.is-resizing {
 .idea-file-why {
   color: var(--ink-2);
 }
+/* Following the folder the agent writes in: each file's state, in a column held for it. */
+.idea-file-note {
+  grid-column: 2 / -1;
+  font-size: 13px;
+  color: var(--muted);
+}
+.idea-file-note.is-off {
+  color: var(--partial);
+}
+.idea-file-state {
+  flex: none;
+  width: 96px;
+  padding: 12px 0;
+  font-size: 13px;
+  line-height: 20px;
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  transition: color 200ms var(--ease);
+}
+.idea-file-state:is(.is-written, .is-elsewhere) {
+  color: var(--ok);
+}
+.idea-file-state.is-off {
+  color: var(--partial);
+}
 .idea-file:not(.is-picked) :is(.idea-file-path, .idea-file-why) {
   color: var(--muted);
 }

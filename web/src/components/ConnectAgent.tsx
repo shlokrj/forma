@@ -70,9 +70,14 @@ export function ConnectAgent({
   onClose,
   idea,
   hosted,
+  folder,
+  onStarted,
 }: {
   open: boolean;
   onClose: () => void;
+  /** The folder it was started in before, if it was. */
+  folder?: string;
+  onStarted: (root: string) => void;
   idea: IdeaToStart;
   hosted: boolean;
 }) {
@@ -96,7 +101,9 @@ export function ConnectAgent({
     setError(null);
     setBusy(true);
     try {
-      setStarted(await startIdea(folder, idea, replace));
+      const done = await startIdea(folder, idea, replace);
+      setStarted(done);
+      onStarted(done.root);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -118,7 +125,7 @@ export function ConnectAgent({
   const taken = Boolean(error && picked && /already an idea/.test(error));
 
   const line = lines?.[agent] ?? "";
-  const root = started?.root;
+  const root = started?.root ?? folder;
 
   return (
     <Dialog open={open} onClose={onClose} title="Connect your agent" className="connect-dialog">
@@ -131,7 +138,7 @@ export function ConnectAgent({
         {!hosted && (
           <section className="connect-step" aria-labelledby="connect-start">
             <h3 id="connect-start">Start it in a folder</h3>
-            {!started ? (
+            {!root ? (
               <>
                 <p>
                   Forma writes the idea into a folder you pick, as <code>.forma/idea.json</code>,
@@ -165,23 +172,30 @@ export function ConnectAgent({
               </>
             ) : (
               <>
-                <ul className="connect-wrote">
-                  {started.wrote.map((w) => (
-                    <li key={w.file} className={w.state === "kept" ? "is-kept" : undefined}>
-                      <code>{w.file}</code>
-                      <span>
-                        {w.state === "kept" ? `Left alone. ${w.note ?? ""}` : `For ${w.for}`}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                <p>Open your agent there, and ask it to write the docs for this idea.</p>
-                {root && (
-                  <CopyLine
-                    label="Open Claude Code in the folder"
-                    text={`cd ${shellQuote(root)} && claude`}
-                  />
+                {started ? (
+                  <ul className="connect-wrote">
+                    {started.wrote.map((w) => (
+                      <li key={w.file} className={w.state === "kept" ? "is-kept" : undefined}>
+                        <code>{w.file}</code>
+                        <span>
+                          {w.state === "kept" ? `Left alone. ${w.note ?? ""}` : `For ${w.for}`}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p>
+                    Started in <code>{root}</code>.
+                  </p>
                 )}
+                <p>
+                  Open your agent there, and ask it to write the docs for this idea. This page
+                  follows the folder as it writes.
+                </p>
+                <CopyLine
+                  label="Open Claude Code in the folder"
+                  text={`cd ${shellQuote(root)} && claude`}
+                />
               </>
             )}
           </section>

@@ -14,6 +14,7 @@ import {
   MAX_CHATS,
   signature,
   withAnswer,
+  withFolderAnswers,
 } from "./ideaDraft";
 
 const form = shapeByRules("Something to keep track of the books I lend");
@@ -117,5 +118,24 @@ describe("chats about an idea", () => {
     expect(shelveChat({ turns: [], chats: [] }).chats).toEqual([]);
     const many = Array.from({ length: MAX_CHATS }, (_, i) => ({ at: i, turns: [turn(`${i}?`)] }));
     expect(shelveChat({ turns: [turn("New?")], chats: many }).chats).toHaveLength(MAX_CHATS);
+  });
+});
+
+describe("answers the agent settled in the folder", () => {
+  it("adds what isn't answered here and never writes over what is", () => {
+    const mine = withAnswer(withAnswer([], "Who?", "Me"), "When?", "  ");
+    const next = withFolderAnswers(mine, [
+      { ask: "Who?", answer: "The agent's guess" },
+      { ask: "When?", answer: "Weekly" },
+      { ask: "Where?", answer: "" },
+    ]);
+    expect(answerTo(next, "Who?")).toBe("Me");
+    expect(answerTo(next, "When?")).toBe("Weekly");
+    expect(answerTo(next, "Where?")).toBe("");
+  });
+
+  it("is the same answers when there is nothing new, so the page doesn't change", () => {
+    const mine = withAnswer([], "Who?", "Me");
+    expect(withFolderAnswers(mine, [{ ask: "Who?", answer: "Me" }])).toBe(mine);
   });
 });

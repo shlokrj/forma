@@ -22,6 +22,8 @@ export interface IdeaDraft {
   chats?: IdeaChat[];
   /** The text and answers the form was made from, to know when it is out of date. */
   shapedFrom: string;
+  /** The folder on this computer it was started in, which the page follows as the agent writes. */
+  folder?: string;
 }
 
 export interface IdeaChat {
@@ -82,6 +84,7 @@ export function readDraft(raw: unknown): IdeaDraft | null {
           .filter((c) => c.turns.length)
       : [],
     shapedFrom: typeof d.shapedFrom === "string" ? d.shapedFrom : "",
+    ...(typeof d.folder === "string" && d.folder ? { folder: d.folder } : {}),
   };
 }
 
@@ -206,6 +209,18 @@ export function withAnswer(answers: readonly IdeaAnswer[], ask: string, answer: 
   return answers.some((a) => a.ask === ask)
     ? answers.map((a) => (a.ask === ask ? { ask, answer } : a))
     : [...answers, { ask, answer }];
+}
+
+/**
+ * The answers with what the agent settled in the folder added: only questions not answered here,
+ * so nothing typed on the page is written over. The same array when there is nothing new.
+ */
+export function withFolderAnswers(
+  answers: IdeaAnswer[],
+  from: readonly IdeaAnswer[],
+): IdeaAnswer[] {
+  const add = from.filter((a) => a.answer.trim() && !answerTo(answers, a.ask).trim());
+  return add.reduce((all, a) => withAnswer(all, a.ask, a.answer.trim()), answers);
 }
 
 /**

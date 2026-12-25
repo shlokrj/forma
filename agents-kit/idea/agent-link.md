@@ -1,6 +1,6 @@
 # Hooking an idea into a coding agent
 
-Status: being built (phase 9, decision 045). Built: the hand-off file, `forma mcp` with its tools, `forma idea --start`, the server's start and connect routes, and the idea page's "Connect your agent" panel. Next: the live loop.
+Status: being built (phase 9, decision 045). Built: the hand-off file, `forma mcp` with its tools, `forma idea --start`, the server's start and connect routes, the idea page's "Connect your agent" panel, and the live loop (Files and Questions follow the folder; the map drawing itself from the docs is still to come). Next: packaging.
 
 ## The goal
 

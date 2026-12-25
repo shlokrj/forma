@@ -4,7 +4,8 @@ import { Swap } from "./Swap";
 import { buildPrompt } from "../../../src/idea/brief";
 import { ConnectAgent } from "./ConnectAgent";
 import { applyEdits, hasEdits, keyed, NO_EDITS, withEdit } from "../../../src/idea/edits";
-import { askIdea, type IdeaForm, type ScanPayload } from "../api";
+import { askIdea, openProject, type IdeaForm, type ScanPayload } from "../api";
+import { useFolderProgress } from "../folderProgress";
 import {
   answerTo,
   draftName,
@@ -19,6 +20,7 @@ import {
   settled,
   signature,
   withAnswer,
+  withFolderAnswers,
   type IdeaDraft,
 } from "../ideaDraft";
 import { swatchVars } from "../kinds";
@@ -232,6 +234,9 @@ function Idea({ start, show, project, onOpened }: Props & { start: ShapedDraft }
         }}
         onShape={() => void shape()}
         onOpen={() => setStarting("project")}
+        onOpenFolder={(folder) =>
+          void openProject(folder).then(onOpened, () => setStarting("project"))
+        }
       />
       <SiteFoot />
       <StartDialog
@@ -262,6 +267,7 @@ function Shaped({
   onEdit,
   onShape,
   onOpen,
+  onOpenFolder,
 }: {
   draft: ShapedDraft;
   /** As Forma read it; what is shown has the user's own changes on it. */
@@ -278,6 +284,8 @@ function Shaped({
   onEdit: () => void;
   onShape: () => void;
   onOpen: () => void;
+  /** Opens the folder the idea was started in as a project. */
+  onOpenFolder: (folder: string) => void;
 }) {
   const { text, answers, choices, edits, turns, shapedFrom } = draft;
   const form = useMemo(() => applyEdits(read, edits), [read, edits]);
@@ -338,6 +346,19 @@ function Shaped({
   });
   const hosted = useHosted();
   const [connecting, setConnecting] = useState(false);
+  // The live loop: the folder it was started in, as the agent writes there (decision 045).
+  const { folder } = draft;
+  const { progress, gone } = useFolderProgress(folder, hosted === false);
+  const following = Boolean(folder) && hosted === false && !gone;
+  useEffect(() => {
+    if (!progress) return;
+    const next = withFolderAnswers(answers, progress.answers);
+    if (next !== answers) change({ answers: next });
+  }, [progress, answers, change]);
+  const where = folder?.split(/[\\/]/).filter(Boolean).at(-1) ?? "";
+  const done = progress?.check.done ?? 0;
+  const total = progress?.check.total ?? 0;
+  const finished = following && total > 0 && done === total;
   const picked = useMemo(() => pickedFiles(form, choices), [form, choices]);
   const prompt = useMemo(
     () => buildPrompt({ idea: text, form, picked, answers }),
@@ -567,10 +588,17 @@ function Shaped({
             <h1>The files to write</h1>
             <p>
               <Lines
-                of={[
-                  "Tick the docs you want your agent to write.",
-                  "A few that stay true are better than many that don't.",
-                ]}
+                of={
+                  following
+                    ? [
+                        `Your agent is writing them in ${where}.`,
+                        progress ? `${done} of ${total} written as asked.` : "Reading the folder…",
+                      ]
+                    : [
+                        "Tick the docs you want your agent to write.",
+                        "A few that stay true are better than many that don't.",
+                      ]
+                }
               />
             </p>
           </header>
@@ -578,6 +606,7 @@ function Shaped({
             files={form.files}
             picked={picked}
             onPick={(path, on) => change({ choices: { ...choices, [path]: on } })}
+            check={following ? (progress?.check ?? null) : undefined}
           />
         </div>
       )}
@@ -632,16 +661,35 @@ function Shaped({
             <p>
               {" "}
               <Lines
-                of={[
-                  "Paste it into your coding agent, in an empty folder.",
-                  hosted ? "Then push the files to GitHub." : "Then see the project it wrote.",
-                ]}
+                of={
+                  following
+                    ? [
+                        `Your agent is writing in ${where}.`,
+                        !progress
+                          ? "Reading the folder…"
+                          : finished
+                            ? "Every file is written."
+                            : `${done} of ${total} written so far.`,
+                      ]
+                    : gone
+                      ? [`The idea isn't in ${where} any more.`, "Start it in a folder again."]
+                      : [
+                          "Paste it into your coding agent, in an empty folder.",
+                          hosted
+                            ? "Then push the files to GitHub."
+                            : "Then see the project it wrote.",
+                        ]
+                }
               />
             </p>
             <button type="button" className="btn" onClick={() => setConnecting(true)}>
               Connect your agent
             </button>
-            <button type="button" className="btn" onClick={onOpen}>
+            <button
+              type="button"
+              className={cx("btn", finished && "btn-ink")}
+              onClick={() => (following && folder ? onOpenFolder(folder) : onOpen())}
+            >
               {hosted ? "Open the repo" : "Open the folder"}
             </button>
           </footer>
@@ -652,6 +700,8 @@ function Shaped({
         onClose={() => setConnecting(false)}
         idea={{ text, form: read, answers: settled(answers), choices, edits }}
         hosted={hosted !== false}
+        {...(folder && !gone ? { folder } : {})}
+        onStarted={(root) => change({ folder: root })}
       />
 
       {/*

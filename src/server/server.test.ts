@@ -17,6 +17,7 @@ import {
   type QuestionsPayload,
   type RunningServer,
   type ScanPayload,
+  type ProgressPayload,
   type StartPayload,
 } from "./server.js";
 
@@ -208,6 +209,26 @@ describe("opening a project from the app", () => {
       expect((await start({ folder: "relative/path", idea })).status).toBe(400);
       expect((await start({ folder, idea: { text: 1 } })).status).toBe(400);
       expect((await start({ folder, idea }, { origin: "https://evil.example" })).status).toBe(403);
+
+      // The live loop: the page follows the folder as the agent writes in it.
+      const progress = (body: unknown) =>
+        fetch(`${app.url}/api/idea/progress`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      const before = (await (await progress({ folder })).json()) as ProgressPayload;
+      expect(before.check.done).toBe(0);
+      expect(before.check.files.every((f) => f.state === "missing")).toBe(true);
+      const first = before.check.files[0]!.path;
+      await mkdir(path.dirname(path.join(folder, first)), { recursive: true });
+      await writeFile(path.join(folder, first), "# Fairshare\n\nSplits chores.\n");
+      const after = (await (await progress({ folder })).json()) as ProgressPayload;
+      expect(after.check.files.find((f) => f.path === first)!.state).not.toBe("missing");
+      const gone = await progress({ folder: path.join(folder, "nothing-here") });
+      expect(gone.status).toBe(404);
+      expect(((await gone.json()) as { code: string }).code).toBe("no-idea");
+      expect((await progress({ folder: "relative" })).status).toBe(400);
     } finally {
       await rm(folder, { recursive: true, force: true });
     }
@@ -430,6 +451,7 @@ describe("a server others can reach", () => {
     expect(((await res.json()) as { error: string }).error).toMatch(/GitHub links only/);
     expect((await post("/api/pick-folder", {})).status).toBe(403);
     expect((await post("/api/idea/start", { folder: "/tmp", idea: {} })).status).toBe(403);
+    expect((await post("/api/idea/progress", { folder: "/tmp" })).status).toBe(403);
   });
 
   it("connects agents through the published package, not its own path", async () => {

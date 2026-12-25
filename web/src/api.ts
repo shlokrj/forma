@@ -22,11 +22,13 @@ import type {
   ScanEvent,
   ScanPayload,
   StartPayload,
+  ProgressPayload,
 } from "../../src/server/server";
 
 export type {
   ConnectPayload,
   StartPayload,
+  ProgressPayload,
   AgentEvent,
   AgentStatus,
   AskResult,
@@ -54,6 +56,7 @@ export type {
 export type { Answer, AnswerGroup, AnswerItem, Query, Target } from "../../src/query/types";
 export type { Evidence, Finding, VerifyStatus } from "../../src/verify/types";
 export type { DocKind } from "../../src/classify/classify";
+export type { DocCheck, DocsCheck } from "../../src/idea/handoff";
 export type {
   DocGraph,
   DocNode,
@@ -139,6 +142,15 @@ export const startIdea = (folder: string, idea: unknown, replace = false) =>
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ folder, idea, replace }),
+  });
+
+/** How the agent is getting on in the folder an idea was started in. */
+export const ideaProgress = (folder: string, signal?: AbortSignal) =>
+  request<ProgressPayload>("/api/idea/progress", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ folder }),
+    ...(signal && { signal }),
   });
 
 /** The system's folder dialog, opened by the server. Null when nothing was chosen. */

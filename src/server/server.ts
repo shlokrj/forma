@@ -20,7 +20,14 @@ import {
   writeAgentConfigs,
   writeHandoffAt,
 } from "../idea/folder.js";
-import { HANDOFF_PATH, makeHandoff, readHandoff } from "../idea/handoff.js";
+import {
+  checkDocs,
+  HANDOFF_PATH,
+  makeHandoff,
+  openQuestions,
+  readHandoff,
+  type DocsCheck,
+} from "../idea/handoff.js";
 import {
   MAX_ANSWER,
   MAX_ANSWERS,
@@ -100,6 +107,17 @@ export interface ConnectPayload {
 export interface StartPayload {
   root: string;
   wrote: { file: string; for: string; state: "written" | "kept" | "unchanged"; note?: string }[];
+}
+
+/** How the agent is getting on in a folder an idea was started in (POST /api/idea/progress). */
+export interface ProgressPayload {
+  root: string;
+  /** The picked docs, as Forma reads them in the folder now. */
+  check: DocsCheck;
+  /** What is settled in `.forma/idea.json`, the agent's answers included. */
+  answers: IdeaAnswer[];
+  /** Questions Forma asked that are still open there. */
+  open: number;
 }
 
 export interface InfoPayload {
@@ -299,6 +317,22 @@ async function removeClone(result: ScanResult) {
 
 /** Longest folder path or GitHub link POST /api/open accepts. */
 const MAX_INPUT = 500;
+
+/** Reads of a folder's progress under way, so pages asking at once share one scan. */
+const progressReads = new Map<string, Promise<ProgressPayload | null>>();
+
+/** The idea in a folder and how its docs read now, or null when there is none. */
+async function readProgress(root: string): Promise<ProgressPayload | null> {
+  const h = await readHandoffAt(root).catch(() => null);
+  if (!h || "error" in h) return null;
+  const read = await scan(root, { respectGitignore: true });
+  return {
+    root,
+    check: checkDocs(h, read),
+    answers: h.answers,
+    open: openQuestions(h).length,
+  };
+}
 
 /**
  * Requests that change what the server reads or sends out come from this app only: a JSON body
@@ -1014,6 +1048,32 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
           root: folder,
           wrote: [{ file: HANDOFF_PATH, for: "your agent", state: "written" }, ...wrote],
         } satisfies StartPayload);
+      }
+      // The live loop: the idea page asks after the folder while the agent writes in it.
+      if (pathname === "/api/idea/progress" && req.method === "POST") {
+        if (!fromThisApp(req, res)) return;
+        if (shared) return sendJson(res, 403, { error: SHARED_ONLY_GITHUB });
+        let folder = "";
+        try {
+          const body = (await readJson(req)) as { folder?: unknown };
+          folder = typeof body?.folder === "string" ? body.folder.trim() : "";
+        } catch {
+          return sendJson(res, 400, { error: "Send the folder as JSON." });
+        }
+        if (!folder || !path.isAbsolute(folder) || folder.length > MAX_INPUT)
+          return sendJson(res, 400, { error: "Name the folder the idea was started in." });
+        let reading = progressReads.get(folder);
+        if (!reading) {
+          reading = readProgress(folder).finally(() => progressReads.delete(folder));
+          progressReads.set(folder, reading);
+        }
+        const got = await reading;
+        if (!got)
+          return sendJson(res, 404, {
+            error: `There is no idea Forma can read in ${folder} now.`,
+            code: "no-idea",
+          });
+        return sendJson(res, 200, got satisfies ProgressPayload);
       }
       if (pathname === "/api/open" && req.method === "POST") {
         if (!fromThisApp(req, res)) return;

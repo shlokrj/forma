@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-25
 
+- The idea page follows the folder it was started in while your agent writes (decision 045's live loop). Files shows each picked doc as not yet, written, or not as asked, with what Forma read in it; the prompt's footer counts them; answers the agent records with `record_answer` appear in Questions, never over one typed on the page; and once every file is written, "Open the folder" opens it as a project. It asks every few seconds while the page is in view, through `POST /api/idea/progress`, on Forma on your own computer only.
 - "Connect your agent" on the idea page, beside the prompt. On Forma on your own computer, "Start it in a folder" writes the hand-off and the agent configs into a folder you pick, lists them, and gives the line that opens Claude Code there; it never replaces an idea already in that folder without asking. Below, the line for Claude Code, Codex, VS Code or Cursor, each with a Copy. On the hosted site the lines show only once `giveitforma` is published; until then it says so and points to the prompt.
 
 ### 2026-12-24
