@@ -78,6 +78,24 @@ function parseNode(spec: string): MermaidNode | null {
   return { id, label: id };
 }
 
+/**
+ * The line with what is inside brackets and quotes blanked out, at the same length, so an arrow
+ * written inside a label ("forma idea --start") is not read as one.
+ */
+function outsideLabels(line: string): string {
+  let depth = 0;
+  let quoted = false;
+  let out = "";
+  for (const ch of line) {
+    const inside = quoted || depth > 0;
+    if (ch === '"') quoted = !quoted;
+    else if (!quoted && "[({".includes(ch)) depth++;
+    else if (!quoted && "])}".includes(ch)) depth = Math.max(0, depth - 1);
+    out += inside && ch !== '"' && !"])}".includes(ch) ? "_" : ch;
+  }
+  return out;
+}
+
 /** Split on `&` outside brackets and quotes. */
 function splitAmp(group: string): string[] {
   const out: string[] = [];
@@ -121,12 +139,16 @@ export function parseMermaidFlowchart(source: string): MermaidFlowchart | null {
       arrow?: { label: string | null; directed: boolean; both: boolean };
     }[] = [];
     let last = 0;
+    const bare = outsideLabels(line);
     ARROW.lastIndex = 0;
     let m: RegExpExecArray | null;
-    while ((m = ARROW.exec(line))) {
+    while ((m = ARROW.exec(bare))) {
+      // Same length as the line, so the label is read from the line itself.
+      const pipe = m[4] === undefined ? -1 : m.index + m[0].indexOf("|") + 1;
+      const label = pipe < 0 ? null : cleanLabel(line.slice(pipe, pipe + m[4]!.length)) || null;
       parts.push({
         group: line.slice(last, m.index),
-        arrow: { label: m[4]?.trim() || null, directed: m[3] === ">", both: m[1] === "<" },
+        arrow: { label, directed: m[3] === ">", both: m[1] === "<" },
       });
       last = m.index + m[0].length;
     }

@@ -84,6 +84,21 @@ describe("parseMermaidFlowchart", () => {
     expect(chart.edges).toHaveLength(1);
   });
 
+  it("leaves arrows written inside a label alone", () => {
+    const chart = parseMermaidFlowchart(`flowchart LR
+  T[forma idea --start] --> H[".forma/idea.json --> here"]
+  H -- reads --> M(forma mcp)
+  M -->|"answers (stdio)"| T
+`)!;
+    expect(chart.nodes).toEqual([
+      { id: "T", label: "forma idea --start" },
+      { id: "H", label: ".forma/idea.json --> here" },
+      { id: "M", label: "forma mcp" },
+    ]);
+    expect(chart.edges.map((e) => `${e.from}>${e.to}`)).toEqual(["T>H", "H>M", "M>T"]);
+    expect(chart.edges[2]!.label).toBe("answers (stdio)");
+  });
+
   it("returns null for other diagram types", () => {
     expect(parseMermaidFlowchart("sequenceDiagram\n  A->>B: hi")).toBeNull();
     expect(parseMermaidFlowchart("")).toBeNull();
