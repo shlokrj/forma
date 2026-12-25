@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { IdeaAnswer, IdeaForm } from "../../../src/idea/types";
 import type { IdeaEdits } from "../../../src/idea/edits";
 import {
@@ -8,6 +8,7 @@ import {
   type ConnectPayload,
   type StartPayload,
 } from "../api";
+import { CopyLabel, useCopy } from "./Copy";
 import { Dialog } from "./Dialog";
 import { makeHandoff } from "../../../src/idea/handoff";
 import { encodeIdea, ideaLink } from "../../../src/idea/link";
@@ -53,32 +54,14 @@ const WHERE: Record<Agent, ReactNode> = {
 
 /** A command or a config to copy, with its own button. */
 function CopyLine({ text, label, shown }: { text: string; label: string; shown?: string }) {
-  const [state, setState] = useState<"ready" | "copied" | "failed">("ready");
-  useLayoutEffect(() => setState("ready"), [text]);
-  useEffect(() => {
-    if (state === "ready") return;
-    const t = setTimeout(() => setState("ready"), 2400);
-    return () => clearTimeout(t);
-  }, [state]);
+  const [state, copy] = useCopy(text);
   return (
     <div className="connect-line">
       <pre aria-label={label}>
         <code>{shown ?? text}</code>
       </pre>
-      <button
-        type="button"
-        className="btn"
-        disabled={!text}
-        onClick={() =>
-          void (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error())).then(
-            () => setState("copied"),
-            () => setState("failed"),
-          )
-        }
-      >
-        <span aria-live="polite">
-          {state === "copied" ? "Copied" : state === "failed" ? "Can't copy" : "Copy"}
-        </span>
+      <button type="button" className="btn" disabled={!text} onClick={copy}>
+        <CopyLabel label="Copy" state={state} />
       </button>
     </div>
   );
@@ -86,27 +69,10 @@ function CopyLine({ text, label, shown }: { text: string; label: string; shown?:
 
 /** Copies the link, once it is made. */
 function CopyButtonLine({ text, ink }: { text: string | null; ink: boolean }) {
-  const [state, setState] = useState<"ready" | "copied" | "failed">("ready");
-  useEffect(() => {
-    if (state === "ready") return;
-    const t = setTimeout(() => setState("ready"), 2400);
-    return () => clearTimeout(t);
-  }, [state]);
+  const [state, copy] = useCopy(text);
   return (
-    <button
-      type="button"
-      className={ink ? "btn btn-ink connect-copy" : "btn connect-copy"}
-      disabled={!text}
-      onClick={() =>
-        void ((text && navigator.clipboard?.writeText(text)) || Promise.reject(new Error())).then(
-          () => setState("copied"),
-          () => setState("failed"),
-        )
-      }
-    >
-      <span aria-live="polite">
-        {state === "copied" ? "Copied" : state === "failed" ? "Couldn't copy" : "Copy the link"}
-      </span>
+    <button type="button" className={ink ? "btn btn-ink" : "btn"} disabled={!text} onClick={copy}>
+      <CopyLabel label="Copy the link" state={state} />
     </button>
   );
 }

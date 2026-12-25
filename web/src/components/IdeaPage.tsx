@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AmroName } from "./AmroName";
 import { Swap } from "./Swap";
+import { CopyLabel, useCopy } from "./Copy";
 import { buildPrompt } from "../../../src/idea/brief";
 import { ConnectAgent } from "./ConnectAgent";
 import { applyEdits, hasEdits, keyed, NO_EDITS, withEdit } from "../../../src/idea/edits";
@@ -782,28 +783,10 @@ function PromptText({ text }: { text: string }) {
 
 /** Keeps one width through "Copied", so nothing beside it moves. */
 function CopyButton({ text, disabled }: { text: string; disabled: boolean }) {
-  const [state, setState] = useState<"ready" | "copied" | "failed">("ready");
-  useLayoutEffect(() => setState("ready"), [text]);
-  useEffect(() => {
-    if (state === "ready") return;
-    const t = setTimeout(() => setState("ready"), 2400);
-    return () => clearTimeout(t);
-  }, [state]);
-  const copy = () =>
-    (navigator.clipboard?.writeText(text) ?? Promise.reject(new Error("no clipboard"))).then(
-      () => setState("copied"),
-      () => setState("failed"),
-    );
+  const [state, copy] = useCopy(text);
   return (
-    <button
-      type="button"
-      className="btn btn-ink idea-copy"
-      disabled={disabled}
-      onClick={() => void copy()}
-    >
-      <span aria-live="polite">
-        {state === "copied" ? "Copied" : state === "failed" ? "Select and copy" : "Copy prompt"}
-      </span>
+    <button type="button" className="btn btn-ink idea-copy" disabled={disabled} onClick={copy}>
+      <CopyLabel label="Copy prompt" state={state} />
     </button>
   );
 }
@@ -836,7 +819,10 @@ function FeatureList({
   return groups.map((g) => (
     <div key={g.title ?? "all"} className="idea-features">
       {g.title && (
-        <h3 className="idea-features-title">
+        <h3
+          className="idea-features-title"
+          style={{ viewTransitionName: g.title === "Later" ? "features-later" : "features-first" }}
+        >
           {g.title} <span className="muted">{g.items.length}</span>
         </h3>
       )}
@@ -846,6 +832,8 @@ function FeatureList({
             <li
               key={key}
               className="idea-row"
+              // Its own name, so it glides to the other group when it moves there.
+              style={{ viewTransitionName: `feature-${key.replace(/[^\w-]/g, "-")}` }}
               {...onTwice(() => onChange(key), "Double-click to change it")}
             >
               <strong>{item.name}</strong>
@@ -866,7 +854,7 @@ function FeatureList({
                       ? `Bring ${item.name} into the first version`
                       : `Leave ${item.name} for later`
                   }
-                  onClick={() => onPlace(key, item, !item.later)}
+                  onClick={() => withTransition(() => onPlace(key, item, !item.later))}
                 >
                   {item.later ? "First version" : "Later"}
                 </button>

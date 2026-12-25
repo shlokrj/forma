@@ -421,6 +421,34 @@
 .arrow-tip {
   fill: rgb(var(--shade) / 0.5);
 }
+
+/*
+ * What answers the pointer eases into it, everywhere, at one speed: links, the small buttons that
+ * are only words or a line number, close buttons, fields. A rule further down that times its own
+ * change wins over this one.
+ */
+:is(
+  .link-btn,
+  .inline-link,
+  .source-link,
+  .check-line,
+  .tl-title,
+  .tl-task-name,
+  .tl-date,
+  .rail-entity,
+  .panel-close,
+  .credit-github,
+  .react-flow__controls-button,
+  input,
+  textarea
+) {
+  transition:
+    color 150ms var(--ease),
+    background-color 150ms var(--ease),
+    border-color 150ms var(--ease),
+    box-shadow 150ms var(--ease),
+    text-decoration-color 150ms var(--ease);
+}
 .form-arrows .arrow-tip {
   fill: var(--ink);
 }
@@ -2642,11 +2670,18 @@ code {
   text-align: left;
   cursor: pointer;
 }
+/* The underline is always there, unseen, so a hover fades it in rather than snapping it on. */
+.tl-title,
+.tl-task-name,
+.tl-date {
+  text-decoration: underline;
+  text-decoration-color: transparent;
+  text-underline-offset: 3px;
+}
 .tl-title:hover,
 .tl-task-name:hover,
 .tl-date:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-color: currentColor;
 }
 .tl-status {
   display: flex;
@@ -6207,7 +6242,9 @@ body.is-resizing {
       transparent 92%
     )
     no-repeat 0 0 / 0% 100%;
-  transition: background-size 320ms var(--ease);
+  transition:
+    background-size 320ms var(--ease),
+    text-decoration-color 150ms var(--ease);
 }
 .tl-milestone.is-selected .tl-title {
   background-size: 100% 100%;
@@ -7959,7 +7996,6 @@ body.is-resizing {
 .idea-copy {
   flex: none;
   justify-content: center;
-  width: 136px;
   height: 40px;
 }
 .idea-copybar {
@@ -8260,6 +8296,9 @@ body.is-resizing {
 }
 .settings-sample.is-festive i {
   background: #15221c;
+}
+.settings-sample {
+  transition: box-shadow 150ms var(--ease);
 }
 .settings-look:hover .settings-sample {
   box-shadow: 0 0 0 1px var(--edge);
@@ -10007,15 +10046,10 @@ body.is-resizing {
 .connect-line .btn {
   flex: none;
   justify-content: center;
-  min-width: 100px;
 }
 /* Room for two lines, whichever text is there, so a section never grows when it changes. */
 .connect-step .connect-two {
   min-height: 3em;
-}
-.connect-copy {
-  justify-content: center;
-  min-width: 132px;
 }
 .connect-slot {
   display: grid;
