@@ -23,10 +23,12 @@ import {
 import {
   checkDocs,
   HANDOFF_PATH,
+  ideaInDocs,
   makeHandoff,
   openQuestions,
   readHandoff,
   type DocsCheck,
+  type IdeaInDocs,
 } from "../idea/handoff.js";
 import {
   MAX_ANSWER,
@@ -114,6 +116,8 @@ export interface ProgressPayload {
   root: string;
   /** The picked docs, as Forma reads them in the folder now. */
   check: DocsCheck;
+  /** The idea's parts and features the docs draw so far, and what they add. */
+  drawn: IdeaInDocs;
   /** What is settled in `.forma/idea.json`, the agent's answers included. */
   answers: IdeaAnswer[];
   /** Questions Forma asked that are still open there. */
@@ -329,6 +333,7 @@ async function readProgress(root: string): Promise<ProgressPayload | null> {
   return {
     root,
     check: checkDocs(h, read),
+    drawn: ideaInDocs(h, read),
     answers: h.answers,
     open: openQuestions(h).length,
   };

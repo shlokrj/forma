@@ -56,7 +56,7 @@ export type {
 export type { Answer, AnswerGroup, AnswerItem, Query, Target } from "../../src/query/types";
 export type { Evidence, Finding, VerifyStatus } from "../../src/verify/types";
 export type { DocKind } from "../../src/classify/classify";
-export type { DocCheck, DocsCheck } from "../../src/idea/handoff";
+export type { DocCheck, DocsCheck, IdeaInDocs, Landed } from "../../src/idea/handoff";
 export type {
   DocGraph,
   DocNode,

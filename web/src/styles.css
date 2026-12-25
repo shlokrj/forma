@@ -6463,6 +6463,25 @@ body.is-resizing {
 .idea-part.is-dim {
   opacity: 0.45;
 }
+/* Following the folder: a part the docs don't draw yet is only outlined, and fills in as it lands. */
+.idea-part.is-waiting rect {
+  fill: transparent;
+  stroke: rgb(var(--shade) / 0.3);
+  stroke-dasharray: 5 4;
+  filter: none;
+}
+.idea-part.is-waiting text {
+  fill: var(--muted);
+}
+.idea-part rect,
+.idea-part text {
+  transition:
+    stroke 150ms var(--ease),
+    fill 320ms var(--ease);
+}
+.idea-landed {
+  color: var(--muted);
+}
 .idea-arrow.is-dim {
   opacity: 0.15;
 }

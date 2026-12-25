@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { IdeaPart } from "../api";
+import type { IdeaPart, Landed } from "../api";
 import { layoutParts, PART_H, PART_W } from "../ideaLayout";
 import { ENTITY_SWATCH, SWATCHES } from "../kinds";
 import { useNarrow } from "../narrow";
@@ -18,8 +18,14 @@ export function IdeaMap({
   onAdd,
   onRemove,
   onUndo,
+  drawn,
+  more = [],
 }: {
   parts: IdeaPart[];
+  /** Following the folder: each part and the name the docs give it, null until they do. */
+  drawn?: Landed[] | null;
+  /** Parts the docs have that the idea doesn't. */
+  more?: string[];
   onChange: (name: string) => void;
   onAdd: () => void;
   onRemove: (name: string) => void;
@@ -32,6 +38,9 @@ export function IdeaMap({
   const [removed, setRemoved] = useState<string | null>(null);
   useEffect(() => setPicked(null), [parts]);
 
+  const following = drawn !== undefined;
+  const inDocs = (name: string) => drawn?.find((d) => d.name === name)?.in ?? null;
+  const landed = drawn?.filter((d) => d.in).length ?? 0;
   const usedBy = (name: string) => parts.filter((p) => p.uses.includes(name)).map((p) => p.name);
 
   if (!parts.length)
@@ -47,6 +56,11 @@ export function IdeaMap({
             <span>
               {p.what}
               {p.uses.length > 0 && <span className="muted"> Uses {listing(p.uses)}.</span>}
+              {following && drawn && (
+                <span className="idea-landed">
+                  {inDocs(p.name) ? " In the docs." : " Not in the docs yet."}
+                </span>
+              )}
             </span>
             <button
               type="button"
@@ -119,6 +133,7 @@ export function IdeaMap({
               "idea-part",
               !near(part.name) && "is-dim",
               picked === part.name && "is-picked",
+              following && !inDocs(part.name) && "is-waiting",
             )}
             style={{ "--col": col, transform: `translate(${x}px, ${y}px)` } as React.CSSProperties}
             role="button"
@@ -165,6 +180,16 @@ export function IdeaMap({
         {shown ? (
           <>
             <strong>{shown.name}.</strong> {shown.what}
+            {following && drawn && (
+              <span className="muted">
+                {" "}
+                {inDocs(shown.name)
+                  ? inDocs(shown.name) === shown.name
+                    ? "In the docs."
+                    : `In the docs as ${inDocs(shown.name)}.`
+                  : "Not in the docs yet."}
+              </span>
+            )}
             {usedBy(shown.name).length > 0 && (
               <span className="muted"> Used by {listing(usedBy(shown.name))}.</span>
             )}{" "}
@@ -181,6 +206,13 @@ export function IdeaMap({
               Undo
             </button>
           </>
+        ) : following ? (
+          <span className="muted">
+            {!drawn
+              ? "Reading the folder…"
+              : `${landed} of ${parts.length} ${parts.length === 1 ? "part is" : "parts are"} in the docs so far. Outlined ones aren't yet.`}
+            {drawn && more.length > 0 && ` The docs also have ${listing(more)}.`}
+          </span>
         ) : (
           <span className="muted">
             An arrow points from a part to what it uses. Click a part to read its job, or

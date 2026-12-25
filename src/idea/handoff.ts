@@ -301,3 +301,65 @@ export function checkDocs(h: IdeaHandoff, scan: ScanResult): DocsCheck {
     total: files.length,
   };
 }
+
+/** One of the idea's parts or features, and the name the docs give it, or null if they don't. */
+export interface Landed {
+  name: string;
+  in: string | null;
+}
+
+/** The idea, as far as the docs written so far draw it (the live loop's map). */
+export interface IdeaInDocs {
+  parts: Landed[];
+  features: Landed[];
+  /** What the docs have that the idea doesn't. */
+  more: { parts: string[]; features: string[] };
+}
+
+const words = (name: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean);
+
+/** Same words, or every word of one in the other ("Server" and "API server"). */
+function sameThing(a: string, b: string): boolean {
+  const x = words(a);
+  const y = words(b);
+  if (!x.length || !y.length) return false;
+  const [small, big] = x.length <= y.length ? [x, y] : [y, x];
+  return small.every((w) => big.includes(w));
+}
+
+/**
+ * Which of the idea's parts and features the docs in the folder already draw, by name: exactly
+ * the same words, or all of one's words in the other. Each thing in the docs answers for one of
+ * the idea's at most. Nothing is matched by meaning, so a part named otherwise is reported missing
+ * rather than guessed.
+ */
+export function ideaInDocs(h: IdeaHandoff, scan: ScanResult): IdeaInDocs {
+  const form = formOf(h);
+  const match = (asked: { name: string }[], type: "component" | "feature") => {
+    const found = scan.model.entities.filter((e) => e.type === type);
+    const used = new Set<string>();
+    const landed = asked.map(({ name }): Landed => {
+      const hit =
+        found.find((e) => !used.has(e.id) && words(e.name).join(" ") === words(name).join(" ")) ??
+        found.find(
+          (e) => !used.has(e.id) && [e.name, ...e.aliases].some((n) => sameThing(n, name)),
+        );
+      if (hit) used.add(hit.id);
+      return { name, in: hit?.name ?? null };
+    });
+    return { landed, more: found.filter((e) => !used.has(e.id)).map((e) => e.name) };
+  };
+  const parts = match(form.parts, "component");
+  const features = match(form.features, "feature");
+  return {
+    parts: parts.landed,
+    features: features.landed,
+    more: { parts: parts.more, features: features.more },
+  };
+}

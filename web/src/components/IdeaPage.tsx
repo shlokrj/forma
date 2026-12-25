@@ -480,6 +480,10 @@ function Shaped({
                   change({ edits: { ...edits, parts: withEdit(edits.parts, part.key, null) } });
               }}
               onUndo={undo}
+              {...(following && {
+                drawn: progress?.drawn.parts ?? null,
+                more: progress?.drawn.more.parts ?? [],
+              })}
             />
           </section>
 
@@ -511,7 +515,16 @@ function Shaped({
                     )}
                   >
                     <strong>{item.name}</strong>
-                    <span>{item.what}</span>
+                    <span>
+                      {item.what}
+                      {following && progress && (
+                        <span className="idea-landed">
+                          {progress.drawn.features.find((f) => f.name === item.name)?.in
+                            ? " In the docs."
+                            : " Not in the docs yet."}
+                        </span>
+                      )}
+                    </span>
                     <button
                       type="button"
                       className="link-btn"
