@@ -9,6 +9,7 @@ import { createPool } from "../agent/pool.js";
 import { docGraphToMermaid } from "../graph/docgraph.js";
 import { MAX_IDEA, shapeIdea } from "../idea/index.js";
 import { readHandoffAt, writeHandoffAt } from "../idea/folder.js";
+import { docDrift, driftText, nextStep, nextText } from "../idea/build.js";
 import {
   briefOf,
   checkDocs,
@@ -41,7 +42,7 @@ interface Request {
   params?: Json;
 }
 
-const INSTRUCTIONS = `Forma gave this project's idea its form: what it does, its parts, what is undecided, and the Markdown docs to write before any code. Call idea_brief first and follow it. Ask the user the open questions instead of guessing, and record what they settle with record_answer. When you think the docs are done, call check_docs and fix what it says until every file is written.`;
+const INSTRUCTIONS = `Forma gave this project's idea its form: what it does, its parts, what is undecided, and the Markdown docs to write before any code. Call idea_brief first and follow it. Ask the user the open questions instead of guessing, and record what they settle with record_answer. When you think the docs are done, call check_docs and fix what it says until every file is written. Once they are, and while building, call next_step before each piece of work, and doc_drift to keep the docs and the code saying the same thing.`;
 
 const NO_IDEA = `There is no idea in this folder yet (${HANDOFF_PATH} is missing). Start one from Forma's idea page with "Start it in a folder", run \`forma idea "…" --start\` here, or call shape_idea with the idea in the user's words.`;
 
@@ -86,6 +87,20 @@ const TOOLS = [
     title: "The map of the docs",
     description:
       "The docs written so far and the links between them, as a Mermaid flowchart, as Forma draws them.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "next_step",
+    title: "What to do next",
+    description:
+      "What to work on next in this folder, from its docs and code: the docs the idea asked for that aren't written as asked, then where the docs and the code disagree, then the roadmap's next milestone and its work left, then requirements not checked off. Call it before starting work, and again after each piece is done.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "doc_drift",
+    title: "Where the docs and the code disagree",
+    description:
+      "Every place Forma finds the docs and the code disagreeing (a value, a path, work marked done with no code for it), with the doc's line and what was found and where. Fix whichever side is wrong; never change a doc only to match the code without saying so.",
     inputSchema: { type: "object", properties: {} },
   },
   {
@@ -219,6 +234,17 @@ export function createMcp(opts: McpOptions) {
       const h = makeHandoff({ text: words, form });
       await writeHandoffAt(root, h);
       return text(`Shaped by ${by}, and saved to ${HANDOFF_PATH}.\n\n${briefText(briefOf(h))}`);
+    }
+    // These need no idea: they guide the build of any project.
+    if (name === "doc_drift") {
+      const drift = docDrift(await read());
+      return { ...text(driftText(drift)), structuredContent: { drift } };
+    }
+    if (name === "next_step") {
+      const [h, scanned] = await Promise.all([readHandoffAt(root), read()]);
+      const docs = h && !("error" in h) ? checkDocs(h, scanned) : undefined;
+      const n = nextStep(scanned, docs);
+      return { ...text(nextText(n)), structuredContent: n };
     }
     const h = await idea();
     if ("error" in h) return text(h.error, true);

@@ -1,6 +1,6 @@
 # Hooking an idea into a coding agent
 
-Status: being built (phase 9, decision 045). Built: the hand-off file, `forma mcp` with its tools, `forma idea --start`, the server's start and connect routes, the idea page's "Connect your agent" panel, and the live loop (Files, Questions and the map follow the folder). Next: packaging.
+Status: being built (phase 9, decision 045). Built: the hand-off file, `forma mcp` with its tools, `forma idea --start`, the server's start and connect routes, the idea page's "Connect your agent" panel, and the live loop (Files, Questions and the map follow the folder). `next_step` and `doc_drift`. Next: packaging.
 
 ## The goal
 
@@ -47,8 +47,8 @@ A stdio server, started in the project folder. It uses `src/idea/`, the scan and
 | `check_docs`     | Scans the folder: which planned files exist, which are missing, which Forma can't read in the shape asked for (with the line), and what the docs state that the form didn't expect. The agent's checklist, and how it knows it is done. |
 | `shape_idea`     | Shapes a new idea from text, for someone who starts in the agent rather than on the site.                                                                                                                                               |
 | `project_map`    | The map Forma draws of the docs so far, as Mermaid, which agents can show.                                                                                                                                                              |
-| `next_step`      | Later (milestone 4): what to build next, from the roadmap and the docs checked against the code, as the Timeline's "What to do next" does.                                                                                              |
-| `doc_drift`      | Later: where the docs and the code disagree, with both lines, as Checks does.                                                                                                                                                           |
+| `next_step`      | Built: what to build next, from the roadmap and the docs checked against the code, as the Timeline's "What to do next" does.                                                                                                            |
+| `doc_drift`      | Built: where the docs and the code disagree, with both lines, as Checks does.                                                                                                                                                           |
 
 ### Prompts and resources
 

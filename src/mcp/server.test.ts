@@ -14,6 +14,7 @@ import {
 } from "../idea/handoff.js";
 import type { IdeaQuestion } from "../idea/types.js";
 import { shapeByRules } from "../idea/rules.js";
+import type { Drift, NextStep } from "../idea/build.js";
 import { createMcp } from "./server.js";
 
 const CHORES =
@@ -89,6 +90,8 @@ describe("the MCP server", () => {
       "record_answer",
       "check_docs",
       "project_map",
+      "next_step",
+      "doc_drift",
       "shape_idea",
     ]);
     expect(
@@ -229,5 +232,51 @@ describe("the hand-off file", () => {
     });
     expect(await readFile(path.join(root, ".vscode/mcp.json"), "utf8")).toBe("{ not json");
     expect((await writeAgentConfigs(root, cmd))[0]!.state).toBe("unchanged");
+  });
+});
+
+describe("guiding the build", () => {
+  it("finishes the docs the idea asked for before anything else", async () => {
+    await start();
+    const n = await tool<NextStep>("next_step");
+    expect(n.structuredContent.stage).toBe("docs");
+    expect(n.structuredContent.docs).toContain("docs/spec.md");
+  });
+
+  it("then builds the roadmap's next milestone, in order, with no idea needed", async () => {
+    await writeFile(
+      path.join(root, "ROADMAP.md"),
+      "# Roadmap\n\n## Phase 1: Basics\n\n- [x] Sign in\n- [ ] Add a chore\n\n## Phase 2: Turns\n\n- [ ] Swap turns\n",
+    );
+    const n = (await tool<NextStep>("next_step")).structuredContent;
+    expect(n.stage).toBe("build");
+    expect(n.milestone?.name).toMatch(/Basics/);
+    expect(n.work?.map((w) => w.name)).toEqual(["Add a chore"]);
+    expect(n.work?.[0]?.at).toMatch(/^ROADMAP\.md:\d+$/);
+  });
+
+  it("names where the docs and the code disagree, with both lines", async () => {
+    await mkdir(path.join(root, "src"));
+    await writeFile(
+      path.join(root, "README.md"),
+      "# App\n\n## Sessions\n\nSessions expire after 24 hours.\n",
+    );
+    await writeFile(
+      path.join(root, "src/session.ts"),
+      "export const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;\n",
+    );
+    const r = await tool<{ drift: Drift[] }>("doc_drift");
+    const d = r.structuredContent.drift[0];
+    expect(d?.status).toBe("contradicted");
+    expect(d?.doc.at).toMatch(/^README\.md:\d+$/);
+    expect(d?.found[0]?.at).toMatch(/^src\/session\.ts:1$/);
+    expect((await tool<NextStep>("next_step")).structuredContent.stage).toBe("fix");
+  });
+
+  it("says so when nothing is left", async () => {
+    await writeFile(path.join(root, "README.md"), "# App\n\nA small thing.\n");
+    const n = await tool<NextStep>("next_step");
+    expect(n.structuredContent.stage).toBe("done");
+    expect((await tool<{ drift: Drift[] }>("doc_drift")).content[0]!.text).toMatch(/agree/);
   });
 });
