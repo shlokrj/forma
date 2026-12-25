@@ -6,7 +6,7 @@ Every one keeps Forma's rules: what Forma shows comes from the idea's own words,
 
 ## Getting the idea right
 
-### Talk it through (next, M)
+### Talk it through (built)
 
 Amro asks the open questions one at a time, as a conversation, with the likely answers as chips, and fills in the form as the user answers. Many people find answering easier than describing. It builds on Questions and Amro, which exist.
 

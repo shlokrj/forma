@@ -1,6 +1,6 @@
 # Hooking an idea into a coding agent
 
-Status: being built (phase 9, decision 045). Built: the hand-off file, `forma mcp` with its tools, `forma idea --start`, the server's start and connect routes, the idea page's "Connect your agent" panel, and the live loop (Files, Questions and the map follow the folder). `next_step` and `doc_drift`. Next: packaging.
+Status: built (phase 9, decisions 045 and 046): the hand-off file and the link that carries it, `forma mcp` with every tool here, `forma idea --start` and `forma start`, "Connect your agent", the live loop (Files, Questions and the map follow the folder), the Claude Code plugin and the VS Code extension. What is left is outside the code: publishing `giveitforma` on npm and the extension on the Marketplace, and trying the exit with a person.
 
 ## The goal
 

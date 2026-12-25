@@ -7,11 +7,11 @@
 | [agent-link.md](agent-link.md) | Hooking an idea straight into a coding agent (Claude Code, Codex, VS Code, Cursor and others): one MCP server, thin wrappers per agent, and a live loop while the agent writes |
 | [features.md](features.md)     | Other features worth building for ideas, with why each matters and how big it is                                                                                               |
 
-The plan is phase 9 in [roadmap.md](../roadmap.md), and the main choice is decision 045 in [decisions.md](../decisions.md).
+The plan is phase 9 in [roadmap.md](../roadmap.md), now built, and the main choices are decisions 045 and 046 in [decisions.md](../decisions.md). The sections below are the picture from before it was built, kept for why it was planned; what was built is in [agent-link.md](agent-link.md) and [architecture.md](../architecture.md).
 
 ## What there is today
 
-Checked against the code on 2026-12-24.
+Checked against the code on 2026-12-24, before phase 9.
 
 - **The idea page** (`web/src/components/IdeaPage.tsx`), with five tabs: Overview (the form: what it does, its parts and what uses what), Questions (what is undecided, with likely answers), Files (the Markdown files worth writing, each with what it should cover), Amro (ask about the idea and take up suggestions) and the prompt for the agent, which is always beside the page.
 - **The draft stays in the browser** (`localStorage` key `forma.ideas`, `web/src/ideaDraft.ts`): the text, the form, answers, file picks, edits by hand, Amro's chats. The server keeps nothing.

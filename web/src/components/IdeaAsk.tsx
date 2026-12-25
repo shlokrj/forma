@@ -4,7 +4,9 @@ import { MAX_QUESTION } from "../../../src/idea/types";
 import type { IdeaAnswer, IdeaForm, IdeaSuggestion, IdeaTurn } from "../api";
 import { useAgentStatus } from "../agentStatus";
 import { useIdeaMood } from "../amro";
+import { useState } from "react";
 import { AmroPage, type PageChat } from "./AmroPage";
+import { IdeaTalk } from "./IdeaTalk";
 
 /** Worth asking of any idea. */
 const STARTERS = [
@@ -33,7 +35,17 @@ export function IdeaAsk({
   chats,
   onNewChat,
   onOpenChat,
+  open,
+  changed,
+  shaping,
+  onShape,
 }: {
+  /** The questions still open, to talk through. */
+  open: { ask: string; why: string; options: string[] }[];
+  /** The form was made before the answers given since. */
+  changed: boolean;
+  shaping: boolean;
+  onShape: () => void;
   text: string;
   /** As Forma read it, without the edits. */
   form: IdeaForm;
@@ -58,6 +70,8 @@ export function IdeaAsk({
   const noModel = status !== null && !status.ready;
   const mood = useIdeaMood(!!asking, error, turns.length);
   const now = applyEdits(read, edits);
+  // A talk starts with what is open then, and that list holds still as it is answered.
+  const [talk, setTalk] = useState<typeof open | null>(() => (open.length ? open : null));
   const list = (offered: IdeaSuggestion[]) =>
     offered.length > 0 && (
       <ul className="idea-suggestions">
@@ -103,15 +117,44 @@ export function IdeaAsk({
       starters={STARTERS}
       busy={!!asking}
       maxLength={MAX_QUESTION}
-      intro={{
-        title: "Worth adding",
-        body: (
-          <>
-            <p>Things your idea doesn't mention. Add the ones that fit.</p>
-            {list(read.suggestions ?? suggestByRules(text, read.features))}
-          </>
-        ),
-      }}
+      intro={
+        talk
+          ? {
+              title: "Let's talk it through",
+              body: (
+                <IdeaTalk
+                  questions={talk}
+                  answers={answers}
+                  onAnswer={onAnswer}
+                  changed={changed}
+                  shaping={shaping}
+                  onShape={onShape}
+                  onDone={() => setTalk(null)}
+                />
+              ),
+            }
+          : {
+              title: "Worth adding",
+              body: (
+                <>
+                  <p>
+                    Things your idea doesn't mention. Add the ones that fit.
+                    {open.length > 0 && (
+                      <>
+                        {" "}
+                        {open.length} {open.length === 1 ? "question is" : "questions are"} still
+                        open.{" "}
+                        <button type="button" className="link-btn" onClick={() => setTalk(open)}>
+                          Talk {open.length === 1 ? "it" : "them"} through
+                        </button>
+                      </>
+                    )}
+                  </p>
+                  {list(read.suggestions ?? suggestByRules(text, read.features))}
+                </>
+              ),
+            }
+      }
       turns={[
         ...turns.map((t, i) => ({
           key: `${i}-${t.question}`,

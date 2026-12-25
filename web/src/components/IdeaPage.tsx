@@ -642,6 +642,10 @@ function Shaped({
               const chat = draft.chats?.[Number(id)];
               if (chat) change(shelveChat(draft, chat));
             }}
+            open={questionsToShow(read, answers).filter((q) => !answerTo(answers, q.ask).trim())}
+            changed={changed}
+            shaping={busy}
+            onShape={onShape}
           />
         </div>
       )}

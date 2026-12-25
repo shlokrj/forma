@@ -110,7 +110,7 @@ Comes before phase 8. The idea goes straight to the user's coding agent and stay
 - [x] A Claude Code plugin and marketplace in this repo: the server and three skills, `idea`, `check` and `build`
 - [x] A VS Code extension: the server, the idea and the map beside the files, docs and code that disagree in the Problems list
 - [x] `next_step` and `doc_drift`, so the same link guides the build
-- [ ] Talk it through: Amro asks the open questions one at a time
+- [x] Talk it through: Amro asks the open questions one at a time
 - [x] What is still vague: the words the idea never pins down, asked about
 - [x] First version and later: each feature placed, and the roadmap the agent writes follows it
 - [x] Share an idea by a link that carries it, so the hosted server never sees it

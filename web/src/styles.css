@@ -7504,6 +7504,83 @@ body.is-resizing {
   overscroll-behavior: contain;
   animation: fade-in 220ms var(--ease) backwards;
 }
+/* Talk it through: Amro asks, the answers stay above as the talk goes on. */
+.idea-talk {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+}
+.idea-talk-log {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.idea-talk-log li {
+  display: grid;
+  gap: 8px;
+}
+.idea-talk-log li.is-now {
+  animation: fade-in 220ms var(--ease) backwards;
+}
+.idea-talk-amro,
+.idea-talk-you {
+  max-width: 85%;
+  margin: 0;
+  padding: 10px 14px;
+  line-height: 1.45;
+}
+.idea-talk-amro {
+  justify-self: start;
+  border-radius: 16px 16px 16px 4px;
+  background: var(--wash);
+}
+.idea-talk-amro .muted {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+}
+.idea-talk-you {
+  justify-self: end;
+  border-radius: 16px 16px 4px 16px;
+  background: var(--ink);
+  color: var(--card);
+}
+.idea-talk-skip {
+  justify-self: end;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.idea-talk-answer {
+  display: grid;
+  gap: 12px;
+}
+.idea-talk-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.idea-talk-row input {
+  flex: 1;
+  min-width: 160px;
+  height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--rule);
+  border-radius: var(--pill);
+  background: var(--card);
+  font-size: 15px;
+  transition: border-color 150ms var(--ease);
+}
+.idea-talk-row input:focus {
+  border-color: var(--ink);
+  outline: none;
+}
+.idea-talk-count {
+  margin: 0;
+  font-size: 13px;
+}
 .idea-ask-page:focus-visible {
   outline-offset: -2px;
 }
