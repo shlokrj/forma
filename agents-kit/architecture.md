@@ -15,7 +15,8 @@
 | Code index             | `src/code/` (symbols, routes, config values and imports per language)           |
 | Code map               | `src/code/map.ts` (parts, links, services, stack), `web/src/codeModel.ts`       |
 | Verification           | `src/verify/` (stated values, file mentions, work against code)                 |
-| Ideas                  | `src/idea/` (an idea to its form, and the prompt for an agent)                  |
+| Ideas                  | `src/idea/` (an idea to its form, the prompt, and the hand-off to an agent)     |
+| MCP server             | `src/mcp/server.ts` (`forma mcp`, for the user's coding agent, decision 045)    |
 | cli and server         | `src/cli.ts`, `src/format.ts`, `src/server/server.ts`                           |
 | Views                  | `web/src/` (doc map, features, architecture, timeline), served by `forma serve` |
 
@@ -60,6 +61,25 @@ flowchart LR
 - Ask (decision 025) has one panel of a fixed size for suggestions and answers. Suggestions come with the form (`suggest.ts` by rules, which the page also uses for ideas from before there were any); `askIdea` in `shape.ts` answers a question with the idea as it stands, and `followed` in `edits.ts` turns a suggestion into an edit and back. The last 8 answers are kept with the idea.
 - Changing by hand (decision 026): `twice.ts` gives anything a double-click that says so in its title, `IdeaMap.tsx` handles picking, adding and removing parts, and `IdeaPage` keeps the last 50 states of the edits and choices for undo and redo while it is open. `StartIdea.tsx` holds the box an idea is written in (`IdeaForm`) and the one that edits its words, as `OpenProject.tsx` does for projects (`OpenForm`). `StartDialog.tsx` puts both behind the front page's two doors (`Doors`), in the dialog every bar's name opens (decision 031). `stored.ts` has lists read again when something kept is deleted. `nameOf` in `prompt.ts` splits joined names from a model into words.
 - `POST /api/idea` and `POST /api/idea/ask` need no open project and keep nothing. `forma idea "…"` prints the prompt to stdout.
+
+### The hand-off to an agent (decision 045)
+
+An idea can leave the browser for a project folder, where the user's coding agent reaches it through Forma's MCP server.
+
+```mermaid
+flowchart LR
+  P[Idea page] -- Start it in a folder --> H[.forma/idea.json<br/>.mcp.json, .vscode/mcp.json]
+  T[forma idea --start] --> H
+  H --> M[forma mcp]
+  M <-- stdio --> A[User's coding agent]
+  A --> D[Markdown files]
+  D --> M
+```
+
+- `handoff.ts` is pure: the file's shape (`IdeaHandoff`, checked by `readHandoff`), the brief an agent is given (`briefOf`, the prompt's content as data; `promptOf`, the prompt exactly as the page builds it), recording an answer to a question Forma asked and no other (`withAnswer`), and checking a scan of the folder against the docs asked for (`checkDocs`). A doc is "written" when it is read as the kind asked for and, if it had an outline, Forma finds in it what that kind holds (requirements in a spec, parts in an architecture doc, milestones in a roadmap, decisions in a decision record, components in a design system). `pickedFiles` and `settled` live here, and the web app uses them, so the page and the agent ask for the same files.
+- `folder.ts` reads and writes `.forma/idea.json` (whole, through a temporary file) and adds Forma's server to `.mcp.json` (Claude Code) and `.vscode/mcp.json` (VS Code), merging into what is there and leaving a file it can't read. `serverCommand()` starts this very build when it isn't an installed package, else `npx -y giveitforma mcp`; the package is `giveitforma` on npm, since `forma` there is someone else's. `connectLines()` gives the lines for each agent.
+- `src/mcp/server.ts` speaks MCP over stdio, by hand (JSON-RPC 2.0, one message a line, no SDK): tools `idea_brief`, `open_questions`, `record_answer`, `check_docs`, `project_map` and `shape_idea`; prompts `start` and `check`; resources `forma://idea` and `forma://prompt`. `handle` is the whole protocol, so tests call it directly; `serveStdio` moves lines. It writes only inside `.forma/`.
+- `GET /api/idea/connect` gives the page the lines (a hosted Forma names the package, not its own path); `POST /api/idea/start` writes the hand-off into a folder the user picked, only on Forma running on their own computer, and never over another idea.
 
 ## Components
 

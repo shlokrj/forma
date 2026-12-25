@@ -1,6 +1,6 @@
 # Hooking an idea into a coding agent
 
-Status: planned (phase 9, decision 045). Nothing here is built yet.
+Status: being built (phase 9, decision 045). Built: the hand-off file, `forma mcp` with its tools, `forma idea --start`, and the server's start and connect routes. Next: the idea page's panel, then the live loop.
 
 ## The goal
 
@@ -93,7 +93,7 @@ The idea page gets a "Connect your agent" panel with one tab per agent, each wit
 
 ## Open questions
 
-1. **The package name.** `forma` on npm belongs to someone else (version 0.2.0, checked 2026-12-24), and ours is private. Every setup line needs a name we own, such as a scoped `@<scope>/forma`, before anything ships. Until then the lines must use a local path, never `npx forma`, which would run a stranger's package.
+1. **The package name** (settled): `giveitforma`, since `forma` on npm belongs to someone else (version 0.2.0, checked 2026-12-24). It isn't published yet, so until it is, the lines from a hosted Forma (`npx -y giveitforma mcp`) won't work, and the lines from a local Forma use this checkout's own path.
 2. **Should `.forma/idea.json` be committed?** Committed, the idea travels with the repo and teammates see where it began. Ignored, it stays private. Proposal: commit it, and say so where the file is written.
 3. **Long links.** How big a draft fits in a link that is still pleasant to paste? Measure real drafts before choosing between the link and a download.
 4. **Who owns the idea once the folder exists?** Proposal: the folder. The browser draft points at the folder, and changes on the page write to `.forma/idea.json`.

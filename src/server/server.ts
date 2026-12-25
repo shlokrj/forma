@@ -13,6 +13,15 @@ import { chat as providerChat, type ConfigSource, type listModels } from "../age
 import { applyWords, describeCode, type CodeWords } from "../code/describe.js";
 import { askIdea, shapeIdea } from "../idea/shape.js";
 import {
+  connectLines,
+  PACKAGE,
+  readHandoffAt,
+  serverCommand,
+  writeAgentConfigs,
+  writeHandoffAt,
+} from "../idea/folder.js";
+import { HANDOFF_PATH, makeHandoff, readHandoff } from "../idea/handoff.js";
+import {
   MAX_ANSWER,
   MAX_ANSWERS,
   MAX_IDEA,
@@ -68,6 +77,25 @@ export interface ScanPayload extends Omit<ScanResult, "docs" | "code"> {
 export type { ReadingStatus };
 
 /** GET /api/info: how this Forma runs. */
+/** How to connect a coding agent to Forma's MCP server (decision 045). */
+export interface ConnectPayload {
+  /** The command that starts the server. */
+  command: string;
+  claude: string;
+  codex: string;
+  /** `.vscode/mcp.json`, and the `mcpServers` form Cursor and others read. */
+  vscode: string;
+  cursor: string;
+  /** Started from this checkout, not the published package, so the lines work here only. */
+  local: boolean;
+}
+
+/** What starting an idea in a folder wrote. */
+export interface StartPayload {
+  root: string;
+  wrote: { file: string; for: string; state: "written" | "kept" | "unchanged"; note?: string }[];
+}
+
 export interface InfoPayload {
   /** Reached over the network (a hosted site): it opens GitHub links only, not folders. */
   hosted: boolean;
@@ -935,6 +963,50 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
           hosted: shared,
           given: options.input !== undefined,
         } satisfies InfoPayload);
+      }
+      // The hand-off to a coding agent (decision 045). A hosted Forma can't see the visitor's
+      // computer, so its lines name the published package, and it starts nothing in a folder.
+      if (pathname === "/api/idea/connect" && req.method === "GET") {
+        const cmd = shared ? { command: "npx", args: ["-y", PACKAGE, "mcp"] } : serverCommand();
+        return sendJson(res, 200, {
+          ...connectLines(cmd),
+          local: cmd.command !== "npx",
+        } satisfies ConnectPayload);
+      }
+      if (pathname === "/api/idea/start" && req.method === "POST") {
+        if (!fromThisApp(req, res)) return;
+        if (shared) return sendJson(res, 403, { error: SHARED_ONLY_GITHUB });
+        let body: Record<string, unknown>;
+        try {
+          body = (await readJson(req, 512 * 1024)) as Record<string, unknown>;
+        } catch {
+          return sendJson(res, 400, { error: "Send the folder and the idea as JSON." });
+        }
+        let folder = typeof body?.folder === "string" ? body.folder.trim() : "";
+        if (folder === "~" || folder.startsWith("~/"))
+          folder = path.join(homedir(), folder.slice(1));
+        if (!folder || !path.isAbsolute(folder))
+          return sendJson(res, 400, { error: "Pick a folder to start it in." });
+        try {
+          if (!(await stat(folder)).isDirectory()) throw new Error();
+        } catch {
+          return sendJson(res, 400, { error: `There is no folder at ${folder}.` });
+        }
+        const idea = readHandoff({ ...(body.idea as object), forma: "idea", version: 1 });
+        if ("error" in idea)
+          return sendJson(res, 400, { error: "That isn't an idea Forma shaped." });
+        if (idea.text.length > MAX_IDEA)
+          return sendJson(res, 413, { error: `An idea can be up to ${MAX_IDEA} characters.` });
+        if ((await readHandoffAt(folder)) && body.replace !== true)
+          return sendJson(res, 409, {
+            error: `There is already an idea in that folder (${HANDOFF_PATH}).`,
+          });
+        await writeHandoffAt(folder, makeHandoff(idea));
+        const wrote = await writeAgentConfigs(folder);
+        return sendJson(res, 200, {
+          root: folder,
+          wrote: [{ file: HANDOFF_PATH, for: "your agent", state: "written" }, ...wrote],
+        } satisfies StartPayload);
       }
       if (pathname === "/api/open" && req.method === "POST") {
         if (!fromThisApp(req, res)) return;

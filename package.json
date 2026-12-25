@@ -1,5 +1,5 @@
 {
-  "name": "forma",
+  "name": "giveitforma",
   "version": "0.0.0",
   "description": "visual workspace that turns a repo's markdown docs into a living model of the project",
   "scripts": {
@@ -64,6 +64,7 @@
   },
   "private": true,
   "bin": {
+    "giveitforma": "./dist/cli.js",
     "forma": "./dist/cli.js"
   },
   "engines": {

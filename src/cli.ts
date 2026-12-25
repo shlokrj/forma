@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { execFile } from "node:child_process";
 import { realpathSync } from "node:fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { formatAnswer, formatScan } from "./format.js";
@@ -10,6 +11,9 @@ import { scan } from "./scan.js";
 import { serve } from "./server/server.js";
 import { buildPrompt, MAX_IDEA, shapeIdea } from "./idea/index.js";
 import { createPool } from "./agent/pool.js";
+import { connectLines, readHandoffAt, writeAgentConfigs, writeHandoffAt } from "./idea/folder.js";
+import { HANDOFF_PATH, makeHandoff } from "./idea/handoff.js";
+import { serveStdio } from "./mcp/server.js";
 import { VERSION } from "./index.js";
 
 const HELP = `forma: visualize the markdown docs of a repo
@@ -19,6 +23,8 @@ usage
   forma serve [path | github-url] [options]  open the web app (pick a project there if none given)
   forma ask <path | github-url> "<question>"  answer a question from the docs and code
   forma idea "<your idea>"                   print a prompt that has your agent write the docs
+  forma idea "<your idea>" --start           start it in this folder, for an agent to pick up
+  forma mcp [path]                           an MCP server for your coding agent (decision 045)
 
 examples
   forma .
@@ -49,6 +55,10 @@ serve options
                       which opens GitHub links only)
   --open              open the doc map in your browser
   --no-watch          do not scan again when files change (github: new commits)
+
+idea options
+  --start             write the idea to .forma/idea.json here, and add forma's MCP server to
+                      .mcp.json (Claude Code) and .vscode/mcp.json (VS Code)
 `;
 
 export async function main(argv: string[]): Promise<number> {
@@ -69,6 +79,7 @@ export async function main(argv: string[]): Promise<number> {
         host: { type: "string" },
         open: { type: "boolean", default: false },
         watch: { type: "boolean", default: true },
+        start: { type: "boolean", default: false },
         color: { type: "boolean" },
         help: { type: "boolean", short: "h", default: false },
         version: { type: "boolean", short: "v", default: false },
@@ -132,7 +143,16 @@ export async function main(argv: string[]): Promise<number> {
       process.stderr.write(`forma: idea expects your idea in quotes\n\n${HELP}`);
       return 2;
     }
-    return runIdea(positionals[1]!, { json: values.json });
+    return runIdea(positionals[1]!, { json: values.json, start: values.start });
+  }
+
+  if (positionals[0] === "mcp") {
+    if (positionals.length > 2) {
+      process.stderr.write(`forma: mcp takes one folder, or none for this one\n\n${HELP}`);
+      return 2;
+    }
+    await serveStdio({ root: path.resolve(positionals[1] ?? ".") });
+    return 0;
   }
 
   if (positionals.length !== 1) {
@@ -207,7 +227,7 @@ async function runAsk(
 }
 
 /** The prompt goes to stdout on its own, so it can be handed to an agent. */
-async function runIdea(text: string, opts: { json: boolean }): Promise<number> {
+async function runIdea(text: string, opts: { json: boolean; start: boolean }): Promise<number> {
   if (text.trim().split(/\s+/).length < 3 || text.length > MAX_IDEA) {
     process.stderr.write(
       `forma: describe the idea in a sentence or more, up to ${MAX_IDEA} characters\n`,
@@ -221,6 +241,35 @@ async function runIdea(text: string, opts: { json: boolean }): Promise<number> {
       : `forma: shaped by forma's own rules${form.note ? `. ${form.note}` : ""}\n`,
   );
   const picked = form.files.filter((f) => f.picked).map((f) => f.path);
+  if (opts.start) {
+    const root = process.cwd();
+    const there = await readHandoffAt(root);
+    if (there) {
+      process.stderr.write(
+        `forma: there is already an idea here (${HANDOFF_PATH}); start a new one in an empty folder\n`,
+      );
+      return 1;
+    }
+    await writeHandoffAt(root, makeHandoff({ text, form }));
+    const configs = await writeAgentConfigs(root);
+    const lines = connectLines();
+    process.stdout.write(
+      [
+        `Started in ${root}:`,
+        `  ${HANDOFF_PATH}  the idea, for your agent`,
+        ...configs.map(
+          (c) =>
+            `  ${c.file.padEnd(17)} ${c.state === "kept" ? `left alone: ${c.note}` : `connects ${c.for}`}`,
+        ),
+        "",
+        "Open your agent here and ask it to write the docs. Forma is connected in Claude Code and",
+        "VS Code already. For Codex:",
+        `  ${lines.codex}`,
+        "",
+      ].join("\n"),
+    );
+    return 0;
+  }
   process.stdout.write(
     opts.json ? JSON.stringify(form, null, 2) + "\n" : buildPrompt({ idea: text, form, picked }),
   );

@@ -1,5 +1,6 @@
 import { ModelError } from "../agent/provider.js";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { shapeByRules } from "../idea/rules.js";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -9,12 +10,14 @@ import {
   keptFor,
   serve,
   type AskResult,
+  type ConnectPayload,
   type DocPayload,
   type FilePayload,
   type IdeaForm,
   type QuestionsPayload,
   type RunningServer,
   type ScanPayload,
+  type StartPayload,
 } from "./server.js";
 
 const medium = path.join(
@@ -177,6 +180,44 @@ describe("opening a project from the app", () => {
       });
     expect(await (await pick()).json()).toEqual({ path: small });
     expect((await pick({ origin: "https://evil.example" })).status).toBe(403);
+  });
+
+  it("starts an idea in a folder for an agent to pick up, but not over another (decision 045)", async () => {
+    const folder = await mkdtemp(path.join(tmpdir(), "forma-start-"));
+    const text = "A phone app for roommates to split chores and swap turns";
+    const idea = { text, form: shapeByRules(text), answers: [], choices: {}, edits: undefined };
+    const start = (body: unknown, headers: Record<string, string> = {}) =>
+      fetch(`${app.url}/api/idea/start`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...headers },
+        body: JSON.stringify(body),
+      });
+    try {
+      const res = await start({ folder, idea });
+      expect(res.status).toBe(200);
+      const out = (await res.json()) as StartPayload;
+      expect(out.wrote.map((w) => w.file)).toEqual([
+        ".forma/idea.json",
+        ".mcp.json",
+        ".vscode/mcp.json",
+      ]);
+      expect(JSON.parse(await readFile(path.join(folder, ".forma/idea.json"), "utf8")).text).toBe(
+        text,
+      );
+      expect((await start({ folder, idea })).status).toBe(409);
+      expect((await start({ folder: "relative/path", idea })).status).toBe(400);
+      expect((await start({ folder, idea: { text: 1 } })).status).toBe(400);
+      expect((await start({ folder, idea }, { origin: "https://evil.example" })).status).toBe(403);
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  });
+
+  it("gives the lines that connect an agent to this Forma", async () => {
+    const lines = (await (await fetch(`${app.url}/api/idea/connect`)).json()) as ConnectPayload;
+    expect(lines.claude).toMatch(/^claude mcp add forma -- /);
+    expect(lines.codex).toMatch(/^codex mcp add forma -- .* mcp$/);
+    expect(JSON.parse(lines.vscode).servers.forma.args.at(-1)).toBe("mcp");
   });
 
   afterAll(async () => {
@@ -388,6 +429,13 @@ describe("a server others can reach", () => {
     expect(res.status).toBe(403);
     expect(((await res.json()) as { error: string }).error).toMatch(/GitHub links only/);
     expect((await post("/api/pick-folder", {})).status).toBe(403);
+    expect((await post("/api/idea/start", { folder: "/tmp", idea: {} })).status).toBe(403);
+  });
+
+  it("connects agents through the published package, not its own path", async () => {
+    const lines = (await (await fetch(`${shared.url}/api/idea/connect`)).json()) as ConnectPayload;
+    expect(lines.command).toBe("npx -y giveitforma mcp");
+    expect(lines.local).toBe(false);
   });
 });
 

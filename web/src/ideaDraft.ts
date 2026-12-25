@@ -1,4 +1,8 @@
 import { applyEdits, NO_EDITS, type IdeaEdits } from "../../src/idea/edits";
+import { pickedFiles, settled } from "../../src/idea/handoff";
+
+/** Shared with the agent's hand-off, so the page and the agent ask for the same files. */
+export { pickedFiles, settled };
 import type { IdeaAnswer, IdeaForm, IdeaTurn } from "./api";
 import { storedChanged } from "./stored";
 
@@ -192,14 +196,8 @@ export function draftNote(draft: IdeaDraft): string {
   return `${n} ${n === 1 ? "file" : "files"} to write`;
 }
 
-export const settled = (answers: readonly IdeaAnswer[]) => answers.filter((a) => a.answer.trim());
-
 export const signature = (text: string, answers: readonly IdeaAnswer[]) =>
   JSON.stringify([text.trim(), settled(answers).map((a) => [a.ask, a.answer.trim()])]);
-
-/** The files the prompt asks for: what Forma suggests, with the user's own changes on top. */
-export const pickedFiles = (form: IdeaForm, choices: Record<string, boolean>) =>
-  form.files.filter((f) => choices[f.path] ?? f.picked).map((f) => f.path);
 
 export const answerTo = (answers: readonly IdeaAnswer[], ask: string) =>
   answers.find((a) => a.ask === ask)?.answer ?? "";

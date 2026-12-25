@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-24
 
+- `forma mcp`, an MCP server for the user's coding agent (decision 045): it gives the idea's brief, what is still open, records what the user settles, checks the docs against the idea (written, missing, or not read as asked, with what Forma read in each), draws the doc map and shapes a new idea. `forma idea "…" --start` and `POST /api/idea/start` write `.forma/idea.json` into a folder and connect Claude Code and VS Code there. The package is `giveitforma` on npm, with `forma` kept as the command.
 - Planned phase 9, an idea built with the user's own agent (decision 045, proposed): one MCP server, `forma mcp`, with thin wrappers for Claude Code, Codex, VS Code and others, a hand-off file in the project folder, and the idea page following the folder as the agent writes. The plan and a brainstorm of other idea features are in `agents-kit/idea/`. Found that `forma` on npm belongs to someone else, so a name we own comes first.
 - Liquid glass (decision 044, after 043 was tried and dropped): the floating bars, legends, switches and map controls blur what passes behind them to soft color, so their own labels always read, and carry their glass in the light: a two-sided hairline rim, a gloss along the top, a bevel and a contact shadow. Bending the page at the rim through an SVG filter (043) lagged, as the browser redrew it on every frame, and was taken out. The bar no longer flashes clear when moving between views: the view transition gets the same glass.
 

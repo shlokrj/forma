@@ -402,7 +402,7 @@ Template:
 ## 045: one MCP server links an idea to every coding agent
 
 - date: 2026-12-24
-- status: proposed
+- status: accepted
 - context: An idea reaches the user's agent by copy and paste, once (decision 021). The owner wants people to hook Forma straight into their agents, such as Claude Code, Codex and VS Code, by an extension or a plugin. Each agent has its own way to be extended, but all of them take MCP servers.
 - decision: Forma ships one MCP server, `forma mcp`, built on `src/idea/`, the scan and the code reader, so its answers match the web app's. Each agent gets a thin wrapper around it: a Claude Code plugin (the server and skills), the config lines for Codex, Cursor and others, and a VS Code extension that registers the server and adds what only an editor can (a panel, the status bar, the Problems list). The idea reaches the folder as `.forma/idea.json`, written by Forma on the user's own computer, or carried in a link's fragment from the hosted site, which still keeps nothing. With Forma running locally, the idea page follows the folder while the agent writes. The prompt is still built by code, and the server writes only inside `.forma/`.
-- consequences: One server to test and keep right, instead of one integration per agent. The live view needs Forma on the user's own computer; the hosted site can hand an idea off but can't watch a folder. Setup lines need a package name Forma owns, since `forma` on npm is someone else's. Planned in `agents-kit/idea/`.
+- consequences: One server to test and keep right, instead of one integration per agent. The live view needs Forma on the user's own computer; the hosted site can hand an idea off but can't watch a folder. Setup lines need a package name Forma owns, since `forma` on npm is someone else's: it is `giveitforma`, with `forma` kept as the command. Planned in `agents-kit/idea/`.
