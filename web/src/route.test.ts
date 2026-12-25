@@ -61,6 +61,7 @@ describe("route", () => {
     expect(placeOf(ideaHash("a1"))).toEqual({ at: "idea", id: "a1", tab: "overview" });
     expect(placeOf(ideaHash("a1", "files"))).toEqual({ at: "idea", id: "a1", tab: "files" });
     expect(placeOf("#/idea?id=a1&show=nope")).toEqual({ at: "idea", id: "a1", tab: "overview" });
+    expect(placeOf("#/idea/shared?d=abc-_1")).toEqual({ at: "shared", code: "abc-_1" });
     for (const h of ["#/overview", "#/home", "#/docs?doc=a.md", "#doc=a.md"])
       expect(placeOf(h)).toEqual({ at: "project" });
   });

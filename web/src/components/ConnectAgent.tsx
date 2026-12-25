@@ -9,6 +9,8 @@ import {
   type StartPayload,
 } from "../api";
 import { Dialog } from "./Dialog";
+import { makeHandoff } from "../../../src/idea/handoff";
+import { encodeIdea, ideaLink } from "../../../src/idea/link";
 
 /** What goes to the folder: the idea as the page has it. */
 export interface IdeaToStart {
@@ -28,7 +30,7 @@ const AGENTS: { id: Agent; label: string }[] = [
 ];
 
 /** A command or a config to copy, with its own button. */
-function CopyLine({ text, label }: { text: string; label: string }) {
+function CopyLine({ text, label, shown }: { text: string; label: string; shown?: string }) {
   const [state, setState] = useState<"ready" | "copied" | "failed">("ready");
   useLayoutEffect(() => setState("ready"), [text]);
   useEffect(() => {
@@ -39,7 +41,7 @@ function CopyLine({ text, label }: { text: string; label: string }) {
   return (
     <div className="connect-line">
       <pre aria-label={label}>
-        <code>{text}</code>
+        <code>{shown ?? text}</code>
       </pre>
       <button
         type="button"
@@ -56,6 +58,33 @@ function CopyLine({ text, label }: { text: string; label: string }) {
         </span>
       </button>
     </div>
+  );
+}
+
+/** Copies the link, once it is made. */
+function CopyButtonLine({ text, ink }: { text: string | null; ink: boolean }) {
+  const [state, setState] = useState<"ready" | "copied" | "failed">("ready");
+  useEffect(() => {
+    if (state === "ready") return;
+    const t = setTimeout(() => setState("ready"), 2400);
+    return () => clearTimeout(t);
+  }, [state]);
+  return (
+    <button
+      type="button"
+      className={ink ? "btn btn-ink" : "btn"}
+      disabled={!text}
+      onClick={() =>
+        void ((text && navigator.clipboard?.writeText(text)) || Promise.reject(new Error())).then(
+          () => setState("copied"),
+          () => setState("failed"),
+        )
+      }
+    >
+      <span aria-live="polite">
+        {state === "copied" ? "Copied" : state === "failed" ? "Couldn't copy" : "Copy the link"}
+      </span>
+    </button>
   );
 }
 
@@ -123,6 +152,29 @@ export function ConnectAgent({
     await start(at);
   };
   const taken = Boolean(error && picked && /already an idea/.test(error));
+
+  // The idea in a link, made here, so no server sees it; and the same, as a file.
+  const [link, setLink] = useState<string | null>(null);
+  const handoff = JSON.stringify(idea);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    setLink(null);
+    const h = makeHandoff(JSON.parse(handoff) as IdeaToStart);
+    void encodeIdea(h).then((code) => live && setLink(ideaLink(location.origin, code)));
+    return () => {
+      live = false;
+    };
+  }, [open, handoff]);
+  const download = () => {
+    const h = makeHandoff(JSON.parse(handoff) as IdeaToStart);
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(h, null, 2)], { type: "application/json" }),
+    );
+    const a = Object.assign(document.createElement("a"), { href: url, download: "idea.json" });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
 
   const line = lines?.[agent] ?? "";
   const root = started?.root ?? folder;
@@ -200,6 +252,30 @@ export function ConnectAgent({
             )}
           </section>
         )}
+
+        <section className="connect-step" aria-labelledby="connect-share">
+          <h3 id="connect-share">{hosted ? "Take it to your computer" : "Share it"}</h3>
+          <p>
+            A link that carries the idea itself, so no server sees it. Whoever opens it gets this
+            form, with your answers and the files you picked.
+          </p>
+          <div className="connect-actions">
+            <CopyButtonLine text={link} ink={hosted} />
+            <button type="button" className="btn" onClick={download}>
+              Download idea.json
+            </button>
+          </div>
+          {hosted && lines?.works && link && (
+            <>
+              <p>Then start it in an empty folder, and open your agent there:</p>
+              <CopyLine
+                label="Start the idea in this folder"
+                text={`npx -y giveitforma start '${link}'`}
+                shown={`npx -y giveitforma start '${link.slice(0, 48)}…'`}
+              />
+            </>
+          )}
+        </section>
 
         <section className="connect-step" aria-labelledby="connect-by-hand">
           <h3 id="connect-by-hand">{hosted ? "Connect your agent" : "Or connect it by hand"}</h3>

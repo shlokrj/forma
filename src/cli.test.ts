@@ -127,3 +127,33 @@ describe("cli", () => {
     expect(missing.stderr).toContain("does not exist");
   });
 });
+
+describe("forma start", () => {
+  it("starts an idea from its link, here, and not over another", async () => {
+    const { makeHandoff } = await import("./idea/handoff.js");
+    const { encodeIdea, ideaLink } = await import("./idea/link.js");
+    const { shapeByRules } = await import("./idea/rules.js");
+    const text = "A phone app for roommates to split chores and swap turns";
+    const link = ideaLink(
+      "https://forma.example",
+      await encodeIdea(makeHandoff({ text, form: shapeByRules(text) })),
+    );
+    const here = await mkdtemp(path.join(tmpdir(), "forma-start-"));
+    const was = process.cwd();
+    process.chdir(here);
+    try {
+      const first = await capture(["start", link]);
+      expect(first.code).toBe(0);
+      expect(first.stdout).toMatch(/\.forma\/idea\.json/);
+      const { readFile } = await import("node:fs/promises");
+      expect(JSON.parse(await readFile(".forma/idea.json", "utf8")).text).toBe(text);
+      expect((await capture(["start", link])).code).toBe(1);
+      expect(
+        (await capture(["start", "https://forma.example/#/idea/shared?d=junk"])).stderr,
+      ).toMatch(/doesn't carry an idea/);
+    } finally {
+      process.chdir(was);
+      await rm(here, { recursive: true, force: true });
+    }
+  });
+});

@@ -12,7 +12,9 @@ import { serve } from "./server/server.js";
 import { buildPrompt, MAX_IDEA, shapeIdea } from "./idea/index.js";
 import { createPool } from "./agent/pool.js";
 import { connectLines, readHandoffAt, writeAgentConfigs, writeHandoffAt } from "./idea/folder.js";
-import { HANDOFF_PATH, makeHandoff } from "./idea/handoff.js";
+import { HANDOFF_PATH, makeHandoff, readHandoff, type IdeaHandoff } from "./idea/handoff.js";
+import { codeIn, decodeIdea } from "./idea/link.js";
+import { readFile } from "node:fs/promises";
 import { serveStdio } from "./mcp/server.js";
 import { VERSION } from "./index.js";
 
@@ -24,6 +26,7 @@ usage
   forma ask <path | github-url> "<question>"  answer a question from the docs and code
   forma idea "<your idea>"                   print a prompt that has your agent write the docs
   forma idea "<your idea>" --start           start it in this folder, for an agent to pick up
+  forma start <link | idea.json>             start an idea from Forma's site in this folder
   forma mcp [path]                           an MCP server for your coding agent (decision 045)
 
 examples
@@ -146,6 +149,14 @@ export async function main(argv: string[]): Promise<number> {
     return runIdea(positionals[1]!, { json: values.json, start: values.start });
   }
 
+  if (positionals[0] === "start") {
+    if (positionals.length !== 2) {
+      process.stderr.write(`forma: start expects the idea's link, or its file\n\n${HELP}`);
+      return 2;
+    }
+    return runStart(positionals[1]!);
+  }
+
   if (positionals[0] === "mcp") {
     if (positionals.length > 2) {
       process.stderr.write(`forma: mcp takes one folder, or none for this one\n\n${HELP}`);
@@ -226,6 +237,54 @@ async function runAsk(
   }
 }
 
+/** Writes the idea into this folder and connects the agents here, never over another idea. */
+async function startHere(idea: IdeaHandoff): Promise<number> {
+  const root = process.cwd();
+  if (await readHandoffAt(root)) {
+    process.stderr.write(
+      `forma: there is already an idea here (${HANDOFF_PATH}); start a new one in an empty folder\n`,
+    );
+    return 1;
+  }
+  await writeHandoffAt(root, idea);
+  const configs = await writeAgentConfigs(root);
+  const lines = connectLines();
+  process.stdout.write(
+    [
+      `Started in ${root}:`,
+      `  ${HANDOFF_PATH}  the idea, for your agent`,
+      ...configs.map(
+        (c) =>
+          `  ${c.file.padEnd(17)} ${c.state === "kept" ? `left alone: ${c.note}` : `connects ${c.for}`}`,
+      ),
+      "",
+      "Open your agent here and ask it to write the docs. Forma is connected in Claude Code and",
+      "VS Code already. For Codex:",
+      `  ${lines.codex}`,
+      "",
+    ].join("\n"),
+  );
+  return 0;
+}
+
+/** An idea from Forma's site: its link, which carries it, or the file downloaded from there. */
+async function runStart(from: string): Promise<number> {
+  let idea: IdeaHandoff | { error: string };
+  const code = codeIn(from);
+  if (/\.json$/i.test(from) || !code) {
+    try {
+      idea = readHandoff(JSON.parse(await readFile(path.resolve(from), "utf8")));
+    } catch {
+      idea = { error: `${from} is neither a link to an idea nor an idea's file` };
+    }
+  } else idea = await decodeIdea(code);
+  if ("error" in idea) {
+    process.stderr.write(`forma: ${idea.error}\n`);
+    return 1;
+  }
+  return startHere(idea);
+}
+
 /** The prompt goes to stdout on its own, so it can be handed to an agent. */
 async function runIdea(text: string, opts: { json: boolean; start: boolean }): Promise<number> {
   if (text.trim().split(/\s+/).length < 3 || text.length > MAX_IDEA) {
@@ -241,35 +300,7 @@ async function runIdea(text: string, opts: { json: boolean; start: boolean }): P
       : `forma: shaped by forma's own rules${form.note ? `. ${form.note}` : ""}\n`,
   );
   const picked = form.files.filter((f) => f.picked).map((f) => f.path);
-  if (opts.start) {
-    const root = process.cwd();
-    const there = await readHandoffAt(root);
-    if (there) {
-      process.stderr.write(
-        `forma: there is already an idea here (${HANDOFF_PATH}); start a new one in an empty folder\n`,
-      );
-      return 1;
-    }
-    await writeHandoffAt(root, makeHandoff({ text, form }));
-    const configs = await writeAgentConfigs(root);
-    const lines = connectLines();
-    process.stdout.write(
-      [
-        `Started in ${root}:`,
-        `  ${HANDOFF_PATH}  the idea, for your agent`,
-        ...configs.map(
-          (c) =>
-            `  ${c.file.padEnd(17)} ${c.state === "kept" ? `left alone: ${c.note}` : `connects ${c.for}`}`,
-        ),
-        "",
-        "Open your agent here and ask it to write the docs. Forma is connected in Claude Code and",
-        "VS Code already. For Codex:",
-        `  ${lines.codex}`,
-        "",
-      ].join("\n"),
-    );
-    return 0;
-  }
+  if (opts.start) return startHere(makeHandoff({ text, form }));
   process.stdout.write(
     opts.json ? JSON.stringify(form, null, 2) + "\n" : buildPrompt({ idea: text, form, picked }),
   );

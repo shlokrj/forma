@@ -95,6 +95,6 @@ The idea page gets a "Connect your agent" panel with one tab per agent, each wit
 
 1. **The package name** (settled): `giveitforma`, since `forma` on npm belongs to someone else (version 0.2.0, checked 2026-12-24). It isn't published yet, so until it is, the lines from a hosted Forma (`npx -y giveitforma mcp`) won't work, and the lines from a local Forma use this checkout's own path.
 2. **Should `.forma/idea.json` be committed?** Committed, the idea travels with the repo and teammates see where it began. Ignored, it stays private. Proposal: commit it, and say so where the file is written.
-3. **Long links.** How big a draft fits in a link that is still pleasant to paste? Measure real drafts before choosing between the link and a download.
+3. **Long links** (settled): both. A shaped idea makes a link of about 3,300 characters, fine to paste into a chat or a terminal; the download is there for anything longer.
 4. **Who owns the idea once the folder exists?** Proposal: the folder. The browser draft points at the folder, and changes on the page write to `.forma/idea.json`.
 5. **The hook.** Does running `check_docs` after every Markdown edit help, or just add noise? Try it before turning it on for anyone.

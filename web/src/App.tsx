@@ -21,6 +21,7 @@ import { cx, DocMapView } from "./components/DocMapView";
 import { FeaturesView } from "./components/FeaturesView";
 import { HomePage } from "./components/HomePage";
 import { IdeaPage } from "./components/IdeaPage";
+import { OpenShared } from "./components/OpenShared";
 import { NoDocs } from "./components/NoDocs";
 import { OverviewView } from "./components/OverviewView";
 import { BackTo } from "./components/SiteBar";
@@ -104,7 +105,7 @@ export function App() {
       if (next.at === "project" && at.current === "project") return;
       at.current = next.at;
       // The project may have changed, or been read by a model, while its page was away.
-      if (next.at !== "idea") {
+      if (next.at !== "idea" && next.at !== "shared") {
         clearDocCache();
         void load();
       }
@@ -127,6 +128,7 @@ export function App() {
     );
   };
 
+  if (place?.at === "shared") return <OpenShared key={place.code} code={place.code} />;
   if (place?.at === "idea") {
     return (
       <IdeaPage

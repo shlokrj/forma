@@ -63,7 +63,12 @@ const IDEA_HASH = "#/idea";
 export const ideaHash = (id: string, tab: IdeaTab = "overview") =>
   `${IDEA_HASH}?id=${encodeURIComponent(id)}${tab === "overview" ? "" : `&show=${tab}`}`;
 
-export type Place = { at: "home" } | { at: "idea"; id: string; tab: IdeaTab } | { at: "project" };
+export type Place =
+  | { at: "home" }
+  | { at: "idea"; id: string; tab: IdeaTab }
+  /** An idea someone shared, carried in the link itself (`src/idea/link.ts`). */
+  | { at: "shared"; code: string }
+  | { at: "project" };
 
 /** Which of the three places a hash is in; null when it names none, as on a first visit. */
 export function placeOf(hash: string): Place | null {
@@ -71,6 +76,8 @@ export function placeOf(hash: string): Place | null {
   if (hash === HOME_HASH) return { at: "home" };
   // Home with a word for it, as GitHub sends people back after they sign in (decision 033).
   if (hash.startsWith("#/?")) return { at: "home" };
+  const shared = hash.match(/^#\/idea\/shared\?(.*)$/);
+  if (shared) return { at: "shared", code: new URLSearchParams(shared[1]).get("d") ?? "" };
   const idea = hash.match(/^#\/idea(?:\?(.*))?$/);
   if (idea) {
     const params = new URLSearchParams(idea[1] ?? "");

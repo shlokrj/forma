@@ -102,7 +102,7 @@ Forma also starts before there is a repo: describe an idea, see its form, and ge
 Comes before phase 8. The idea goes straight to the user's coding agent and stays connected while it writes the docs and, later, while it builds (decision 045). The plan is in [idea/agent-link.md](idea/agent-link.md), and the other features in [idea/features.md](idea/features.md).
 
 - [x] A package name we own on npm, so setup lines never run someone else's `forma`: `giveitforma`, with `forma` kept as the command
-- [ ] The hand-off file: `.forma/idea.json` in the project folder, from "Start it in a folder" (local), a link or a download (hosted) and `forma idea --start` (terminal)
+- [x] The hand-off file: `.forma/idea.json` in the project folder, from "Start it in a folder" (local), a link or a download (hosted) and `forma idea --start` (terminal)
 - [x] `forma mcp`: a stdio MCP server with `idea_brief`, `open_questions` and `check_docs` (and `record_answer`, `project_map`, `shape_idea`)
 - [x] "Connect your agent" on the idea page: the exact lines for Claude Code, Codex, VS Code, Cursor and others
 - [x] `record_answer`, and the idea page following the folder: files tick off as they are written, the agent's answers appear in Questions
@@ -113,7 +113,7 @@ Comes before phase 8. The idea goes straight to the user's coding agent and stay
 - [ ] Talk it through: Amro asks the open questions one at a time
 - [ ] What is still vague: the words the idea never pins down, asked about
 - [ ] First version and later: each feature placed, and the roadmap the agent writes follows it
-- [ ] Share an idea by a link that carries it, so the hosted server never sees it
+- [x] Share an idea by a link that carries it, so the hosted server never sees it
 
 **Exit:** someone with an idea on the site has their own agent writing the docs, with Forma connected, in under two minutes, and watches the files tick off.
 

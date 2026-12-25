@@ -42,7 +42,7 @@ Each time the form is shaped again, keep the one before. Show what changed (a fe
 
 ## Taking it further
 
-### Share an idea (next, M)
+### Share an idea (built)
 
 A link that carries the draft in its fragment, so the hosted server never sees it, as in [agent-link.md](agent-link.md). A friend opens it and sees the same form; a later step could let them leave notes on it.
 
