@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-25
 
+- The questions Amro suggests put the name they ask about in quotes ("How does “Where it could go” work?"), so a name that reads as a phrase reads as a name. Quotes make no difference to how a question is read.
 - Mermaid boxes keep labels with arrows in them. A box like `T[forma idea --start]` was read as an arrow, so the map showed a component called "T"; arrows are now looked for only outside brackets and quotes, and an arrow's own label is read in full.
 - Connect your agent keeps one size. Switching between Claude Code, Codex, VS Code and Cursor, starting in a folder, and the lines arriving no longer grow or shrink the dialog: every agent's line is one line in a box of fixed height (VS Code's is now `code --add-mcp '…'`, run once), the files to be written are listed before and after starting, and the place for the folder's line and the notes is kept while empty. Measured at the same height on every tab and after starting.
 - Talk it through: when an idea has questions open, Amro's tab starts as a talk. Amro asks each one in turn with its likely answers to pick, or a reply in your own words, or a skip; what was said stays above as bubbles, and each answer is in the prompt as it is given. At the end it offers to shape the idea again with the answers, so the parts and files follow. "Talk them through" starts it again while anything is open.

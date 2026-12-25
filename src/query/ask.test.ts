@@ -161,7 +161,12 @@ describe("ask", () => {
   it("suggests questions from the project's own names when it cannot read one", () => {
     const a = ask(cx, "hello there");
     expect(a).toMatchObject({ error: expect.any(String) });
-    expect(suggest(cx)).toContain("What is affected if I change API server?");
+    expect(suggest(cx)).toContain("What is affected if I change “API server”?");
+    // A name in quotes is read as the name.
+    expect(read("What is affected if I change “Database”?")).toEqual({
+      kind: "impact",
+      target: { kind: "entity", id: "component:database" },
+    });
     expect(suggest(cx)).toContain("Which requirements aren't implemented?");
     // The next milestone not yet done, by its short label.
     expect(suggest(cx)).toContain("What's planned in v0.1?");

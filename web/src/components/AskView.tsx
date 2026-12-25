@@ -83,7 +83,7 @@ export function AskView({ scan, ix, route, navigate }: Props) {
     const broad = [
       "What is this project about?",
       "What should I build next?",
-      ...(feature ? [`How does ${displayName(feature)} work?`] : []),
+      ...(feature ? [`How does “${displayName(feature)}” work?`] : []),
     ];
     const merge = (more: string[]) =>
       [...broad, ...more.filter((q) => !broad.includes(q))].slice(0, 4);

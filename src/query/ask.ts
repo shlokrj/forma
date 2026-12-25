@@ -140,7 +140,10 @@ export function run(cx: QueryContext, query: Query): Answer {
   }
 }
 
-/** Questions this project's docs can answer, built from its own names. */
+/**
+ * Questions this project's docs can answer, built from its own names, quoted so a name that reads
+ * as a phrase ("Where it could go") reads as a name.
+ */
 export function suggest(cx: QueryContext): string[] {
   const first = (type: EntityType) => {
     const all = cx.model.entities.filter((e) => e.type === type);
@@ -156,13 +159,13 @@ export function suggest(cx: QueryContext): string[] {
   const milestones = cx.model.entities.filter((e) => e.type === "milestone");
   const milestone = milestones.find((e) => e.status !== "done") ?? first("milestone");
   const out: string[] = [];
-  if (component) out.push(`What is affected if I change ${displayName(component)}?`);
+  if (component) out.push(`What is affected if I change “${displayName(component)}”?`);
   out.push(
     cx.model.entities.some((e) => e.type === "requirement")
       ? "Which requirements aren't implemented?"
       : "Which tasks aren't done?",
   );
-  if (feature) out.push(`What's left in ${displayName(feature)}?`);
+  if (feature) out.push(`What's left in “${displayName(feature)}”?`);
   if (milestone) {
     const name = shortLabel(milestone) ?? displayName(milestone);
     if (name.length <= 40) out.push(`What's planned in ${name}?`);
