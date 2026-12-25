@@ -3,6 +3,7 @@ import type {
   AgentEvent,
   AgentStatus,
   AskResult,
+  ConnectPayload,
   DocPayload,
   FilePayload,
   IdeaAnswer,
@@ -20,9 +21,12 @@ import type {
   ReadingStatus,
   ScanEvent,
   ScanPayload,
+  StartPayload,
 } from "../../src/server/server";
 
 export type {
+  ConnectPayload,
+  StartPayload,
   AgentEvent,
   AgentStatus,
   AskResult,
@@ -120,6 +124,22 @@ export const fetchInfo = () =>
 export function onThisComputer(host: string): boolean {
   return /^(localhost|127(\.\d{1,3}){3}|\[::1\]|::1)$/i.test(host);
 }
+
+/** The lines that connect a coding agent to Forma's MCP server (decision 045). */
+let connect: Promise<ConnectPayload> | null = null;
+export const fetchConnect = () =>
+  (connect ??= request<ConnectPayload>("/api/idea/connect").catch((err: unknown) => {
+    connect = null;
+    throw err;
+  }));
+
+/** Writes the idea into a folder on this computer, for an agent opened there. */
+export const startIdea = (folder: string, idea: unknown, replace = false) =>
+  request<StartPayload>("/api/idea/start", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ folder, idea, replace }),
+  });
 
 /** The system's folder dialog, opened by the server. Null when nothing was chosen. */
 export const pickFolder = () =>

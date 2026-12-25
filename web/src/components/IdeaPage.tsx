@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { AmroName } from "./AmroName";
 import { Swap } from "./Swap";
 import { buildPrompt } from "../../../src/idea/brief";
+import { ConnectAgent } from "./ConnectAgent";
 import { applyEdits, hasEdits, keyed, NO_EDITS, withEdit } from "../../../src/idea/edits";
 import { askIdea, type IdeaForm, type ScanPayload } from "../api";
 import {
@@ -336,6 +337,7 @@ function Shaped({
     if (firstVisit(draft.id) && turns.length) change(shelveChat(draft));
   });
   const hosted = useHosted();
+  const [connecting, setConnecting] = useState(false);
   const picked = useMemo(() => pickedFiles(form, choices), [form, choices]);
   const prompt = useMemo(
     () => buildPrompt({ idea: text, form, picked, answers }),
@@ -636,12 +638,21 @@ function Shaped({
                 ]}
               />
             </p>
+            <button type="button" className="btn" onClick={() => setConnecting(true)}>
+              Connect your agent
+            </button>
             <button type="button" className="btn" onClick={onOpen}>
               {hosted ? "Open the repo" : "Open the folder"}
             </button>
           </footer>
         </aside>
       )}
+      <ConnectAgent
+        open={connecting}
+        onClose={() => setConnecting(false)}
+        idea={{ text, form: read, answers: settled(answers), choices, edits }}
+        hosted={hosted !== false}
+      />
 
       {/*
        * Without room for the prompt beside the rest, copying it is still in reach. Not over an

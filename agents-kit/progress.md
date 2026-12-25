@@ -8,6 +8,10 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Log
 
+### 2026-12-25
+
+- "Connect your agent" on the idea page, beside the prompt. On Forma on your own computer, "Start it in a folder" writes the hand-off and the agent configs into a folder you pick, lists them, and gives the line that opens Claude Code there; it never replaces an idea already in that folder without asking. Below, the line for Claude Code, Codex, VS Code or Cursor, each with a Copy. On the hosted site the lines show only once `giveitforma` is published; until then it says so and points to the prompt.
+
 ### 2026-12-24
 
 - `forma mcp`, an MCP server for the user's coding agent (decision 045): it gives the idea's brief, what is still open, records what the user settles, checks the docs against the idea (written, missing, or not read as asked, with what Forma read in each), draws the doc map and shapes a new idea. `forma idea "…" --start` and `POST /api/idea/start` write `.forma/idea.json` into a folder and connect Claude Code and VS Code there. The package is `giveitforma` on npm, with `forma` kept as the command.

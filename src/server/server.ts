@@ -88,6 +88,12 @@ export interface ConnectPayload {
   cursor: string;
   /** Started from this checkout, not the published package, so the lines work here only. */
   local: boolean;
+  /**
+   * Whether the lines work as given: always on the user's own computer; on a hosted Forma only
+   * once the package is published (`FORMA_PACKAGE_PUBLISHED=1`), so the page never shows a line
+   * that fails.
+   */
+  works: boolean;
 }
 
 /** What starting an idea in a folder wrote. */
@@ -971,6 +977,7 @@ export async function serve(options: ServeOptions): Promise<RunningServer> {
         return sendJson(res, 200, {
           ...connectLines(cmd),
           local: cmd.command !== "npx",
+          works: !shared || process.env.FORMA_PACKAGE_PUBLISHED === "1",
         } satisfies ConnectPayload);
       }
       if (pathname === "/api/idea/start" && req.method === "POST") {

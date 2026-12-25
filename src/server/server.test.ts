@@ -436,6 +436,8 @@ describe("a server others can reach", () => {
     const lines = (await (await fetch(`${shared.url}/api/idea/connect`)).json()) as ConnectPayload;
     expect(lines.command).toBe("npx -y giveitforma mcp");
     expect(lines.local).toBe(false);
+    // Not published yet, so the page is told the lines don't work.
+    expect(lines.works).toBe(process.env.FORMA_PACKAGE_PUBLISHED === "1");
   });
 });
 

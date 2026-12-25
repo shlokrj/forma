@@ -9683,3 +9683,119 @@ body.is-resizing {
 .appear {
   animation: fade-in 240ms var(--ease) both;
 }
+
+/* Connecting the user's coding agent to an idea (decision 045), in the private dialog's spacing. */
+.connect-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+.connect-body {
+  display: grid;
+  gap: 20px;
+}
+.connect-lede {
+  margin: -8px 0 0;
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.connect-step {
+  display: grid;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+.connect-step h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.connect-step p {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.connect-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.connect-error {
+  color: var(--danger);
+}
+.connect-wait,
+.connect-note {
+  color: var(--muted);
+  font-size: 13px;
+}
+.connect-wrote {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  animation: fade-in 220ms var(--ease) backwards;
+}
+.connect-wrote li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--ink-2);
+}
+.connect-wrote li.is-kept span {
+  color: var(--muted);
+}
+.connect-agents {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.connect-agents button {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--pill);
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 150ms var(--ease),
+    color 150ms var(--ease),
+    border-color 150ms var(--ease);
+}
+.connect-agents button:hover {
+  color: var(--ink);
+}
+.connect-agents button[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--ink);
+  color: var(--paper);
+}
+.connect-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.connect-line pre {
+  flex: 1;
+  min-width: 0;
+  max-height: 180px;
+  margin: 0;
+  padding: 10px 14px;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--wash);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.connect-line .btn {
+  flex: none;
+}

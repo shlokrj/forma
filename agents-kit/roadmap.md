@@ -104,7 +104,7 @@ Comes before phase 8. The idea goes straight to the user's coding agent and stay
 - [x] A package name we own on npm, so setup lines never run someone else's `forma`: `giveitforma`, with `forma` kept as the command
 - [ ] The hand-off file: `.forma/idea.json` in the project folder, from "Start it in a folder" (local), a link or a download (hosted) and `forma idea --start` (terminal)
 - [x] `forma mcp`: a stdio MCP server with `idea_brief`, `open_questions` and `check_docs` (and `record_answer`, `project_map`, `shape_idea`)
-- [ ] "Connect your agent" on the idea page: the exact lines for Claude Code, Codex, VS Code, Cursor and others
+- [x] "Connect your agent" on the idea page: the exact lines for Claude Code, Codex, VS Code, Cursor and others
 - [ ] `record_answer`, and the idea page following the folder: files tick off as they are written, the map draws as docs land
 - [ ] A Claude Code plugin and marketplace in this repo: the server and two skills, `idea` and `check`
 - [ ] A VS Code extension: the server, the idea and the map beside the files, docs and code that disagree in the Problems list
