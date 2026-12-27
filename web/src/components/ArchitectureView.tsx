@@ -4,7 +4,6 @@ import {
   BackgroundVariant,
   ControlButton,
   Controls,
-  MarkerType,
   ReactFlow,
   useReactFlow,
   type EdgeTypes,
@@ -26,7 +25,7 @@ import { KIND_KEY_ORDER, kindOfEntity, swatchFill } from "../kinds";
 import { entityRoute, impact, type ModelIndex } from "../model";
 import type { Route } from "../route";
 import { ArchEdge } from "./ArchEdge";
-import { cx } from "./DocMapView";
+import { cx, MapArrow } from "./DocMapView";
 import { CloseUpView } from "./CloseUpView";
 import { EntityDetails } from "./EntityDetails";
 import { EntityNode } from "./EntityNode";
@@ -387,7 +386,7 @@ function ArchitectureMap({
       ),
       edges: layout.edges.map((e) => ({
         ...e,
-        markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: "#3A4558" },
+        markerEnd: "arch-arrow",
       })),
     }),
     [layout, select],
@@ -565,6 +564,7 @@ function ArchitectureMap({
         {switcher}
         {parts > 1 && modeSwitch}
       </div>
+      <MapArrow id="arch-arrow" />
       <ReactFlow
         nodes={nodes}
         edges={edges}

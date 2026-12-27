@@ -2,7 +2,6 @@ import {
   Background,
   BackgroundVariant,
   Controls,
-  MarkerType,
   ReactFlow,
   useReactFlow,
   type EdgeTypes,
@@ -13,6 +12,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { DocKind, ScanPayload } from "../api";
 import { layoutGraph, type FlowNode } from "../layout";
 import type { Route } from "../route";
+import { ArrowMarker } from "./ArrowMarker";
 import { DocCard } from "./DocCard";
 import { FileChip } from "./FileChip";
 import { GroupLabel } from "./GroupLabel";
@@ -159,7 +159,7 @@ export function DocMapView({ scan, route, navigate, query, step, onMatchCount }:
       ),
       edges: layout.edges.map((e) => ({
         ...e,
-        markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: "#3A4558" },
+        markerEnd: "doc-arrow",
       })),
     }),
     [layout, openDoc],
@@ -208,6 +208,7 @@ export function DocMapView({ scan, route, navigate, query, step, onMatchCount }:
       )}
       aria-label="Doc map"
     >
+      <MapArrow id="doc-arrow" />
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -251,5 +252,16 @@ export function DocMapView({ scan, route, navigate, query, step, onMatchCount }:
         brokenCount={scan.brokenLinks.length}
       />
     </main>
+  );
+}
+
+/** The maps' arrowhead, defined once beside the map: its edges name it by id. */
+export function MapArrow({ id }: { id: string }) {
+  return (
+    <svg className="map-defs" aria-hidden="true" width="0" height="0">
+      <defs>
+        <ArrowMarker id={id} size={11} />
+      </defs>
+    </svg>
   );
 }

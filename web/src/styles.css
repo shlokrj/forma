@@ -452,10 +452,14 @@
 .form-arrows .arrow-tip {
   fill: var(--ink);
 }
-/* Drawn by the map library, which takes its colors as numbers. */
-.react-flow__arrowhead polyline {
-  fill: var(--arrow) !important;
-  stroke: var(--arrow) !important;
+.map-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.map-defs .arrow-tip {
+  fill: var(--arrow);
 }
 .react-flow__background-pattern.dots {
   fill: var(--grid-dot) !important;

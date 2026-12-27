@@ -8,6 +8,10 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Log
 
+### 2026-12-27
+
+- The Docs and Architecture maps draw the same small notched arrowhead as the overview and an idea's map, a touch larger for the zoomable maps, in the arrow color of the theme; a faded arrow fades its head with it.
+
 ### 2026-12-25
 
 - Motion where it was missing, the same everywhere. Every copy button (the prompt, each agent's line, the share link) says "Copied" or "Can't copy" the same way, fading in place at the width of the longest word, from one piece of code. Links, line numbers, roadmap names and dates, the rail's parts, close buttons, map controls and fields ease into their hover and focus at one speed instead of snapping; a roadmap name's underline fades in. Leaving a feature for later, or bringing it back, glides its row to the other group.
