@@ -92,6 +92,28 @@ const OVERVIEW_FIT: FitViewOptions = {
 };
 
 /**
+ * The room the map's overlays take at its edges. A phone's bar has two rows, the tour button and
+ * the switches stack under it, and the legend wraps, so the first view starts below them all.
+ */
+function overviewEdges() {
+  return window.matchMedia("(max-width: 760px)").matches
+    ? { top: 232, right: 20, bottom: 184, left: 20 }
+    : { top: 112, right: 48, bottom: 88, left: 48 };
+}
+function overviewFit(): FitViewOptions {
+  const e = overviewEdges();
+  return {
+    ...OVERVIEW_FIT,
+    padding: {
+      top: `${e.top}px`,
+      right: `${e.right}px`,
+      bottom: `${e.bottom}px`,
+      left: `${e.left}px`,
+    },
+  };
+}
+
+/**
  * The whole map, or, when it is too wide to read at the smallest overview zoom, its start: the
  * left edge in view, where the arrows begin, instead of a middle cut off on both sides.
  */
@@ -101,13 +123,15 @@ function showOverview(
   duration: number,
 ) {
   const nodes = rf.getNodes();
-  if (!pane || !nodes.length) return void rf.fitView({ ...OVERVIEW_FIT, duration });
+  const fit = overviewFit();
+  if (!pane || !nodes.length) return void rf.fitView({ ...fit, duration });
   const b = rf.getNodesBounds(nodes);
   const zoom = OVERVIEW_FIT.minZoom!;
-  const width = pane.clientWidth - 96;
-  const height = pane.clientHeight - 200;
+  const e = overviewEdges();
+  const width = pane.clientWidth - e.left - e.right;
+  const height = pane.clientHeight - e.top - e.bottom;
   const fitsAcross = Math.min(width / b.width, height / b.height) >= zoom;
-  if (fitsAcross) return void rf.fitView({ ...OVERVIEW_FIT, duration });
+  if (fitsAcross) return void rf.fitView({ ...fit, duration });
   // A map taller than the window starts where its left edge is busiest: its corner can be empty.
   const linked = new Set(rf.getEdges().flatMap((e) => [e.source, e.target]));
   const cards = linked.size ? nodes.filter((n) => linked.has(n.id)) : nodes;
@@ -118,8 +142,8 @@ function showOverview(
           { x: b.x, width: width / zoom, height: height / zoom },
         )
       : b.y - (height / zoom - b.height) / 2;
-  const y = 112 - top * zoom;
-  void rf.setViewport({ x: 48 - b.x * zoom, y, zoom }, { duration });
+  const y = e.top - top * zoom;
+  void rf.setViewport({ x: e.left - b.x * zoom, y, zoom }, { duration });
 }
 
 /**
@@ -582,7 +606,7 @@ function ArchitectureMap({
         nodesConnectable={false}
         elementsSelectable={false}
         fitView
-        fitViewOptions={OVERVIEW_FIT}
+        fitViewOptions={overviewFit()}
         onMoveStart={(event) => {
           if (event) moved.current = true;
         }}

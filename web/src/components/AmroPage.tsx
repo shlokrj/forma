@@ -4,6 +4,7 @@ import type { Mood } from "../amro";
 import { AmroBlob } from "./AmroBlob";
 import { Lines } from "./Lines";
 import { StartList, type StartItem } from "./StartBox";
+import { Icon } from "./Icon";
 
 /** One question in a chat, and what is shown for it. */
 export interface PageTurn {
@@ -170,6 +171,7 @@ export function AmroPage({
             disabled={busy || disabled}
             onClick={() => ask(q)}
           >
+            <Icon name="ask" size={14} />
             {q}
           </button>
         ))}

@@ -10,6 +10,7 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ### 2026-12-29
 
+- Phones, page by page. The Architecture map opens below its bar, tour button and switches, not under them; the doc map opens on the README that links to the rest, not on a loose one; the overview's small map writes "and N more" on its label line, clear of the arrows; Amro's note on an idea keeps one size but has room for three lines, so it is never cut off; Checks has the same margins as every other page; and Amro's face is smaller, so less of the page and none of a map's legend is under it. The questions on Amro's page carry the same speech mark as the questions to try, and the talk's buttons stand as tall as the answer field.
 - An empty view says where you are: Checks, Architecture, Features, Timeline, a project with no Markdown, and an idea with nothing left to ask each show their icon in a small raised badge over the title.
 - One set of icons across Forma, the same for the same thing on an idea and a project: the tabs (an idea's Files and a project's Docs share one, an idea's parts and a project's Architecture another, its features and a project's a third), the section titles, the main buttons on both overviews and in the prompt panel, the two doors on the front page, and the questions to try. The close buttons and Amro's buttons, each drawn on its own before, use the set too. A tablet's tab row drops the tabs' icons where they would not fit; on a phone, buttons that don't fit beside a section's title go under it.
 

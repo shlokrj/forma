@@ -69,9 +69,11 @@ export function DocMapView({ scan, route, navigate, query, step, onMatchCount }:
     // A phone shows a few cards readably; a big screen about sixty.
     const narrow = window.matchMedia("(max-width: 760px)").matches;
     if (layout.nodes.length <= (narrow ? 3 : 60)) return fit;
-    // Start where a newcomer would: the README nearest the root, else the top of the map.
+    // Start where a newcomer would: the README nearest the root that links to the rest, else the
+    // top of the map. One that links to nothing sits apart, among the loose docs.
+    const linked = new Set(layout.edges.flatMap((e) => [e.source, e.target]));
     const readme = layout.nodes
-      .filter((n) => n.type === "doc" && n.data.kind === "readme")
+      .filter((n) => n.type === "doc" && n.data.kind === "readme" && linked.has(n.id))
       .sort((a, b) => {
         const depth = (n: typeof a) => (n.type === "doc" ? n.data.path.split("/").length : 99);
         return depth(a) - depth(b);
@@ -81,9 +83,13 @@ export function DocMapView({ scan, route, navigate, query, step, onMatchCount }:
     const nodes = start.map((n) => ({ id: n.id }));
     // On a phone the first card keeps to the left, so what it links to is in sight beside it.
     if (narrow)
-      return { padding: { ...fit.padding, left: "20px", right: "180px" }, maxZoom: 0.7, nodes };
+      return {
+        padding: { ...fit.padding, top: "136px", left: "20px", right: "180px" },
+        maxZoom: 0.7,
+        nodes,
+      };
     return { ...fit, minZoom: 0.6, nodes };
-  }, [layout.nodes]);
+  }, [layout.nodes, layout.edges]);
 
   const centerOn = useCallback(
     (id: string) => {

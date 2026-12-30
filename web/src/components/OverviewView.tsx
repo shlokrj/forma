@@ -474,7 +474,8 @@ interface Group {
   label: string;
   labelAt: { x: number; y: number; anchor: "start" | "end" };
   cards: Placed[];
-  more: { x: number; y: number; n: number } | null;
+  /** Where "and N more" is written: its text position and which way it runs from there. */
+  more: { x: number; y: number; anchor: "start" | "middle" | "end"; n: number } | null;
 }
 
 interface Layout {
@@ -512,7 +513,14 @@ export function layoutFocus(uses: Neighbour[], used: Neighbour[], narrow: boolea
             ? { x, y: top - 12, anchor: "start" }
             : { x: w - 12, y: top - 12, anchor: "end" },
         cards,
-        more: more ? { x, y: top + shown.length * (SIDE_H + GAP + 2), n: more } : null,
+        more: more
+          ? {
+              x: x + SIDE_W / 2,
+              y: top + shown.length * (SIDE_H + GAP + 2) + SIDE_H / 2 + 4,
+              anchor: "middle",
+              n: more,
+            }
+          : null,
       };
     };
     return {
@@ -533,8 +541,9 @@ export function layoutFocus(uses: Neighbour[], used: Neighbour[], narrow: boolea
     const left = (w - (shown.length * SIDE_W + (shown.length - 1) * GAP)) / 2;
     const cards = shown.map((n, i) => ({ ...n, x: left + i * (SIDE_W + GAP), y }));
     y += SIDE_H;
-    const moreAt = more ? { x: w / 2 - SIDE_W / 2, y: y + 2, n: more } : null;
-    if (more) y += 26;
+    // On the row's own label line, at its right end: below the cards is where the arrows run.
+    const right = left + shown.length * SIDE_W + (shown.length - 1) * GAP;
+    const moreAt = more ? { x: right, y: labelY, anchor: "end" as const, n: more } : null;
     return {
       dir,
       label: dir === "in" ? "Uses it" : "It uses",
@@ -833,9 +842,9 @@ function MiniMap({
               {g.more && (
                 <text
                   className="home-map-more"
-                  x={g.more.x + SIDE_W / 2}
-                  y={g.more.y + (layout.vertical ? 14 : SIDE_H / 2 + 4)}
-                  textAnchor="middle"
+                  x={g.more.x}
+                  y={g.more.y}
+                  textAnchor={g.more.anchor}
                 >
                   and {g.more.n} more
                 </text>
