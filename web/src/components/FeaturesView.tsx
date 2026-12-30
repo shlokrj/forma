@@ -26,6 +26,7 @@ import { reduceMotion } from "../look";
 import { PlayMark } from "./SiteBar";
 import { WhoWorked } from "./People";
 import { filesFor } from "../people";
+import { EmptyMark } from "./Icon";
 
 interface Props {
   scan: ScanPayload;
@@ -133,6 +134,7 @@ export function FeaturesView({
   if (features.length === 0) {
     return (
       <main className="view-empty">
+        <EmptyMark name="features" />
         <h1>No features found yet</h1>
         <p>
           Forma reads features from spec docs: each section of a spec becomes a feature, and its

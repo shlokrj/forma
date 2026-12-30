@@ -38,6 +38,7 @@ import { GroupLabel } from "./GroupLabel";
 import { useMatchCursor, type MatchState, type SearchStep } from "../search";
 import { reduceMotion } from "../look";
 import { PlayMark } from "./SiteBar";
+import { EmptyMark } from "./Icon";
 
 const nodeTypes: NodeTypes = { entity: EntityNode, label: GroupLabel };
 const edgeTypes: EdgeTypes = { arch: ArchEdge };
@@ -467,6 +468,7 @@ function ArchitectureMap({
         {switcher && <div className="arch-switches">{switcher}</div>}
         {from === "code" ? (
           <>
+            <EmptyMark name="code" />
             <h1>No code found</h1>
             <p>
               Forma reads TypeScript, JavaScript, Python, Go, Rust, Java, Kotlin, Ruby, PHP, C# and
@@ -475,6 +477,7 @@ function ArchitectureMap({
           </>
         ) : (
           <>
+            <EmptyMark name="parts" />
             <h1>The docs name no parts yet</h1>
             <p>
               Forma reads components from architecture docs: sections under a "Components" heading

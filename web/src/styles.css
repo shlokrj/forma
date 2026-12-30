@@ -1647,6 +1647,29 @@ code {
   padding: 0 24px;
   color: var(--ink-2);
 }
+.empty-mark {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 16px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--raised);
+  box-shadow: var(--shadow-sm);
+  color: var(--ink-2);
+}
+.idea-none {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.idea-none .empty-mark {
+  margin: 0;
+}
+.idea-none p {
+  margin: 0;
+}
 .view-empty h1 {
   margin: 0 0 8px;
   font-size: 22px;

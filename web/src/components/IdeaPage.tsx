@@ -53,7 +53,7 @@ import { Settings } from "./Settings";
 import { isTyping } from "./Shortcuts";
 import { BackTo, shortRepo, SiteBar, SiteFoot } from "./SiteBar";
 import { EditWords } from "./StartIdea";
-import { Icon } from "./Icon";
+import { EmptyMark, Icon } from "./Icon";
 import { Tabs, type TabItem } from "./Tabs";
 import { reduceMotion } from "../look";
 
@@ -631,7 +631,10 @@ function Shaped({
               </div>
             </>
           ) : (
-            <p className="muted">Nothing. Your agent has what it needs to start.</p>
+            <div className="idea-none">
+              <EmptyMark name="check" />
+              <p className="muted">Nothing. Your agent has what it needs to start.</p>
+            </div>
           )}
         </div>
       )}

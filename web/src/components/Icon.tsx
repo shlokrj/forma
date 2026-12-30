@@ -123,3 +123,12 @@ export function Icon({
     </svg>
   );
 }
+
+/** The badge over an empty view's title: the view's icon, so an empty page still says where you are. */
+export function EmptyMark({ name }: { name: IconName }) {
+  return (
+    <span className="empty-mark">
+      <Icon name={name} size={22} />
+    </span>
+  );
+}

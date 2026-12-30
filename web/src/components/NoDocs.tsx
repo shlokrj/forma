@@ -4,6 +4,7 @@ import { StartDialog } from "./StartDialog";
 import { Settings } from "./Settings";
 import { SiteBar, SiteFoot } from "./SiteBar";
 import { sourceName } from "./TopBar";
+import { EmptyMark } from "./Icon";
 
 /** A project with no Markdown: say where Forma looked, and offer the ways on. */
 export function NoDocs({
@@ -22,6 +23,7 @@ export function NoDocs({
         <Settings />
       </SiteBar>
       <main className="state no-docs">
+        <EmptyMark name="doc" />
         <h1>No Markdown files found</h1>
         <p>
           Forma looked in {where} for <code>.md</code>, <code>.mdx</code> and <code>.markdown</code>{" "}

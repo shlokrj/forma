@@ -16,6 +16,7 @@ import { withTransition } from "../transition";
 import { useMatchCursor, type MatchState, type SearchStep } from "../search";
 import { reduceMotion } from "../look";
 import { PlayMark } from "./SiteBar";
+import { EmptyMark } from "./Icon";
 
 interface Props {
   scan: ScanPayload;
@@ -137,6 +138,7 @@ export function TimelineView({ scan, ix, route, navigate, query, step, onMatchCo
   if (t.milestones.length === 0 && t.events.length === 0) {
     return (
       <main className="view-empty">
+        <EmptyMark name="timeline" />
         <h1>No timeline found yet</h1>
         <p>
           Forma reads milestones from roadmap and plan docs (headings like "v0.2" or "Phase 1" with

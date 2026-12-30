@@ -9,6 +9,7 @@ import { useMatchCursor, type MatchState, type SearchStep } from "../search";
 import { ownLine } from "./NextSteps";
 import { useListKeys } from "./Shortcuts";
 import { Lines } from "./Lines";
+import { EmptyMark } from "./Icon";
 
 interface Props {
   scan: ScanPayload;
@@ -64,6 +65,7 @@ export function ChecksView({ scan, ix, route, navigate, query, step, onMatchCoun
   if (all.length === 0) {
     return (
       <main className="view-empty">
+        <EmptyMark name="checks" />
         <h1>Nothing to check yet</h1>
         <p>
           Forma checks values the docs state ("Session expiry: 24 hours") against the code and
@@ -81,6 +83,7 @@ export function ChecksView({ scan, ix, route, navigate, query, step, onMatchCoun
     return (
       <main className="checks-calm">
         <div className="view-empty">
+          <EmptyMark name="checks" />
           <h1>Nothing disagrees</h1>
           <p>
             Forma compared the values the docs state and the files they name with each other and
@@ -129,6 +132,7 @@ export function ChecksView({ scan, ix, route, navigate, query, step, onMatchCoun
           <p className="view-empty">No checks match “{query.trim()}”.</p>
         ) : (
           <div className="view-empty">
+            <EmptyMark name="checks" />
             <h1>Nothing disagrees</h1>
             <p>
               Forma compared the values the docs state and the files they name with each other and
