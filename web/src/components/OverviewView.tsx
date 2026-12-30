@@ -23,6 +23,7 @@ import { cx } from "./DocMapView";
 import { sourceName } from "./TopBar";
 import { Lines } from "./Lines";
 import { ArrowMarker } from "./ArrowMarker";
+import { Icon, VIEW_ICON } from "./Icon";
 import { PlayMark } from "./SiteBar";
 import { Face, Name } from "./People";
 import { isGroup, useProjectHistory, whoChanged, workers } from "../people";
@@ -122,6 +123,7 @@ export function OverviewView({ scan, ix, codeIx, navigate, onOpened }: Props) {
                   className={cx("btn btn-lg", !codeTour && "btn-ink")}
                   onClick={() => navigate({ view: "architecture", from: "code" })}
                 >
+                  <Icon name="parts" />
                   Open the map
                 </button>
               </div>
@@ -151,6 +153,7 @@ export function OverviewView({ scan, ix, codeIx, navigate, onOpened }: Props) {
                     className="btn btn-ink btn-lg"
                     onClick={() => navigate({ view: "docs" })}
                   >
+                    <Icon name="doc" />
                     Open the docs
                   </button>
                 )}
@@ -159,6 +162,7 @@ export function OverviewView({ scan, ix, codeIx, navigate, onOpened }: Props) {
                   className="btn btn-lg"
                   onClick={() => navigate({ view: "ask" })}
                 >
+                  <Icon name="ask" />
                   Ask Amro
                 </button>
               </div>
@@ -181,7 +185,10 @@ export function OverviewView({ scan, ix, codeIx, navigate, onOpened }: Props) {
 
       {ways.length > 1 && (
         <section className="home-ways reveal" aria-labelledby="home-ways-title">
-          <h2 id="home-ways-title">Ways to read it</h2>
+          <h2 id="home-ways-title">
+            <Icon name="overview" size={20} />
+            Ways to read it
+          </h2>
           <div className="home-ways-grid">
             <ul className="home-ways-list" role="tablist" aria-orientation="vertical">
               {ways.map((w) => (
@@ -235,6 +242,7 @@ export function OverviewView({ scan, ix, codeIx, navigate, onOpened }: Props) {
                     navigate({ view: way.view, ...(way.from ? { from: way.from } : {}) })
                   }
                 >
+                  <Icon name={VIEW_ICON[way.view]} />
                   Open {way.label}
                 </button>
               </div>
@@ -247,7 +255,10 @@ export function OverviewView({ scan, ix, codeIx, navigate, onOpened }: Props) {
 
       {questions.length > 0 && (
         <section className="home-questions reveal" aria-labelledby="home-questions-title">
-          <h2 id="home-questions-title">Questions to try</h2>
+          <h2 id="home-questions-title">
+            <Icon name="question" size={20} />
+            Questions to try
+          </h2>
           <ul>
             {questions.map((q) => (
               <li key={q}>
@@ -256,6 +267,7 @@ export function OverviewView({ scan, ix, codeIx, navigate, onOpened }: Props) {
                   className="home-question"
                   onClick={() => navigate({ view: "ask", q })}
                 >
+                  <Icon name="ask" />
                   {q}
                 </button>
               </li>
@@ -968,7 +980,10 @@ function Team({
   if (!team) return null;
   return (
     <section className="home-team reveal" aria-labelledby="home-team-title">
-      <h2 id="home-team-title">Who made it</h2>
+      <h2 id="home-team-title">
+        <Icon name="people" size={20} />
+        Who made it
+      </h2>
       <p className="home-team-lede">
         {team.people.length + team.more} people, from{" "}
         {team.deeper ? `the last ${team.commits} commits` : `all ${team.commits} commits`}. Each

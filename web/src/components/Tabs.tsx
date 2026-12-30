@@ -1,9 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cx } from "./DocMapView";
+import { Icon, type IconName } from "./Icon";
 
 export interface TabItem<T extends string> {
   id: T;
   label: string;
+  /** Its icon, the same for the same thing on an idea and on a project. */
+  icon?: IconName;
   /** What it is for, shown on hover. */
   about: string;
   /** Shown beside the name. One that can fall to 0 still shows it, so the tabs stay put. */
@@ -68,6 +71,7 @@ export function Tabs<T extends string>({
           title={`${t.about} (${t.digit})`}
           onClick={() => onPick(t.id)}
         >
+          {t.icon && <Icon name={t.icon} />}
           {t.label}
           {t.count !== undefined && (
             <span className={cx("tab-count", t.alert && "is-alert")} aria-label={t.alert}>

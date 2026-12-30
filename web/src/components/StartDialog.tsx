@@ -2,13 +2,14 @@ import { useEffect, useState } from "react";
 import type { ScanPayload } from "../api";
 import { cx } from "./DocMapView";
 import { Dialog } from "./Dialog";
+import { Icon, type IconName } from "./Icon";
 import { OpenForm } from "./OpenProject";
 import { IdeaForm } from "./StartIdea";
 
 export type Door = "idea" | "project";
-export const DOORS: { id: Door; label: string }[] = [
-  { id: "idea", label: "I have an idea" },
-  { id: "project", label: "I have a project" },
+export const DOORS: { id: Door; label: string; icon: IconName }[] = [
+  { id: "idea", label: "I have an idea", icon: "idea" },
+  { id: "project", label: "I have a project", icon: "folder" },
 ];
 
 /** Put the cursor in one side's field, as soon as that side is in sight and can take it. */
@@ -29,6 +30,7 @@ export function Doors({ door, onDoor }: { door: Door; onDoor: (to: Door) => void
       <span className={cx("front-doors-pill", door === "project" && "is-right")} />
       {DOORS.map((d) => (
         <button key={d.id} type="button" aria-pressed={door === d.id} onClick={() => onDoor(d.id)}>
+          <Icon name={d.icon} />
           {d.label}
         </button>
       ))}

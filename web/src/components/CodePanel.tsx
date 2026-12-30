@@ -4,6 +4,7 @@ import { isAlert } from "../checks";
 import { sourceLink } from "../links";
 import { CopyPath, PanelResizer } from "./PanelChrome";
 import { reduceMotion } from "../look";
+import { Icon } from "./Icon";
 
 interface Props {
   scan: ScanPayload;
@@ -56,9 +57,7 @@ export function CodePanel({ scan, path, line = null, onClose, onOpenDoc }: Props
         <div className="panel-tabrow">
           <span className="panel-tab">Code</span>
           <button type="button" className="panel-close" onClick={onClose} aria-label="Close file">
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" fill="none" />
-            </svg>
+            <Icon name="close" />
           </button>
         </div>
         <h2 className="panel-title">{name}</h2>

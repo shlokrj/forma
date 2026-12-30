@@ -10,6 +10,7 @@ import { UiPreview } from "./UiPreview";
 import { WhoWorked } from "./People";
 import { filesFor, useProjectHistory } from "../people";
 import { ProgressBar, StatusBadge } from "./StatusBadge";
+import { Icon } from "./Icon";
 
 interface Props {
   ix: ModelIndex;
@@ -68,9 +69,7 @@ export function EntityDetails({
             onClick={onClose}
             aria-label="Close details"
           >
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" fill="none" />
-            </svg>
+            <Icon name="close" />
           </button>
         </div>
         <h2>{displayName(e)}</h2>

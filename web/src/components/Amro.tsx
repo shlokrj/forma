@@ -6,14 +6,9 @@ import type { Route } from "../route";
 import { AgentAnswer } from "./AgentAnswer";
 import { AmroBlob } from "./AmroBlob";
 import { cx } from "./DocMapView";
+import { Icon } from "./Icon";
 import { isTyping } from "./Shortcuts";
 import { useDragScroll } from "../dragScroll";
-
-const icon = (d: string) => (
-  <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-    <path d={d} stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-  </svg>
-);
 
 /** One question and its answer, as the panel shows them. */
 export interface DockTurn {
@@ -42,7 +37,7 @@ function CopyAnswer({ text }: { text: string }) {
       aria-label={done ? "Copied" : "Copy the answer"}
       onClick={() => void navigator.clipboard?.writeText(text).then(() => setDone(true))}
     >
-      {icon(done ? "M3.5 8.5l3 3 6-7" : "M5.5 5.5h7v7h-7zM3.5 10.5v-7h7")}
+      <Icon name={done ? "check" : "copy"} />
     </button>
   );
 }
@@ -162,7 +157,7 @@ export function AmroDock({
               title="Start over"
               aria-label="Start over"
             >
-              {icon("M3.5 8a4.5 4.5 0 1 0 1.3-3.2M3.5 3v2.5H6")}
+              <Icon name="restart" />
             </button>
           )}
           {onPage && (
@@ -176,11 +171,11 @@ export function AmroDock({
               title="Open Amro's page"
               aria-label="Open Amro's page"
             >
-              {icon("M9.5 3.5h3v3M12.5 3.5 8 8M6.5 4.5h-3v8h8v-3")}
+              <Icon name="open" />
             </button>
           )}
           <button type="button" className="amro-icon" onClick={close} aria-label="Close Amro">
-            {icon("M4 4l8 8M12 4l-8 8")}
+            <Icon name="close" />
           </button>
         </header>
 
@@ -263,7 +258,7 @@ export function AmroDock({
               disabled={!draft.trim() || busy || disabled}
               aria-label="Send"
             >
-              {icon("M8 13V3.5M3.5 8 8 3.5 12.5 8")}
+              <Icon name="up" />
             </button>
           </form>
         </div>

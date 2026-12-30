@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { TourStep } from "../tour";
 import { SourceLink } from "./SourceLink";
 import { reduceMotion } from "../look";
+import { Icon } from "./Icon";
 
 interface Props {
   steps: TourStep[];
@@ -77,9 +78,7 @@ export function TourCard({
           ))}
         </ol>
         <button type="button" className="panel-close" onClick={onClose} aria-label="End the tour">
-          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-            <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" fill="none" />
-          </svg>
+          <Icon name="close" />
         </button>
       </header>
 

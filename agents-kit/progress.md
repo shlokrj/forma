@@ -8,6 +8,10 @@ Running log of what has been done. Newest entries at the top. Tick items off in 
 
 ## Log
 
+### 2026-12-29
+
+- One set of icons across Forma, the same for the same thing on an idea and a project: the tabs (an idea's Files and a project's Docs share one, an idea's parts and a project's Architecture another, its features and a project's a third), the section titles, the main buttons on both overviews and in the prompt panel, the two doors on the front page, and the questions to try. The close buttons and Amro's buttons, each drawn on its own before, use the set too. A tablet's tab row drops the tabs' icons where they would not fit; on a phone, buttons that don't fit beside a section's title go under it.
+
 ### 2026-12-27
 
 - The Docs and Architecture maps draw the same small notched arrowhead as the overview and an idea's map, a touch larger for the zoomable maps, in the arrow color of the theme; a faded arrow fades its head with it.

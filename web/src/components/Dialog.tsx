@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { useLinger } from "./Presence";
+import { Icon } from "./Icon";
 
 /**
  * A dialog over the page: a title, a way to close it, and what it holds, which stays until it has
@@ -44,14 +45,7 @@ export function Dialog({
           <header>
             <h2 id={id}>{title}</h2>
             <button type="button" className="panel-close" onClick={onClose} aria-label="Close">
-              <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                <path
-                  d="M4 4l8 8M12 4l-8 8"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                />
-              </svg>
+              <Icon name="close" />
             </button>
           </header>
           {children}

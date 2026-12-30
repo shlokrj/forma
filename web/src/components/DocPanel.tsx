@@ -7,6 +7,7 @@ import { findDoc } from "../paths";
 import { Markdown } from "./Markdown";
 import { CopyPath, PanelResizer } from "./PanelChrome";
 import { reduceMotion } from "../look";
+import { Icon } from "./Icon";
 
 interface Props {
   scan: ScanPayload;
@@ -195,9 +196,7 @@ export function DocPanel({
             onClick={onClose}
             aria-label="Close document"
           >
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.6" fill="none" />
-            </svg>
+            <Icon name="close" />
           </button>
         </div>
         <h2 className="panel-title">{meta.title}</h2>

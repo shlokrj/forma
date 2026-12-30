@@ -423,6 +423,23 @@
 }
 
 /*
+ * Icons sit on the text's line in its color. A section's title carries one in a quieter tone, the
+ * same on an idea and a project, so the two read as one product.
+ */
+.icon {
+  flex: none;
+  display: block;
+}
+:is(.ws-section, .home-ways, .home-team, .home-questions) h2:has(> .icon) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+:is(.ws-section, .home-ways, .home-team, .home-questions) h2 > .icon {
+  color: var(--muted);
+}
+
+/*
  * What answers the pointer eases into it, everywhere, at one speed: links, the small buttons that
  * are only words or a line number, close buttons, fields. A rule further down that times its own
  * change wins over this one.
@@ -3127,6 +3144,13 @@ code {
   }
 }
 
+/* A tablet's one row has room for the tabs' names but not their icons; a phone's own row does. */
+@media (min-width: 761px) and (max-width: 1000px) {
+  .tab .icon {
+    display: none;
+  }
+}
+
 @media (max-width: 760px) {
   .split {
     flex-direction: column;
@@ -4268,6 +4292,9 @@ code {
   list-style: none;
 }
 .home-question {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   height: 44px;
   padding: 0 20px;
   border: 1px solid var(--rule);
@@ -4283,6 +4310,13 @@ code {
 .home-question:hover {
   background: var(--wash);
   border-color: var(--rule-strong);
+}
+.home-question .icon {
+  color: var(--muted);
+  transition: color 150ms var(--ease);
+}
+.home-question:hover .icon {
+  color: var(--ink);
 }
 .home-question:active {
   transform: scale(0.98);
@@ -6801,6 +6835,10 @@ body.is-resizing {
 }
 .front-doors button {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   height: 42px;
   border: 0;
   border-radius: 22px;
@@ -7390,6 +7428,13 @@ body.is-resizing {
 .idea-section-head div {
   display: flex;
   gap: 8px;
+}
+/* On a phone a title keeps its one line, and buttons that don't fit beside it go under it. */
+.idea-section-head {
+  flex-wrap: wrap;
+}
+.idea-section-head h2 {
+  flex: none;
 }
 
 /* The parts, in the same colored field as a project's map on its overview. */

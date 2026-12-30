@@ -7,6 +7,7 @@ import type { MatchState } from "../search";
 import { Chevron, Wordmark } from "./SiteBar";
 import { Settings } from "./Settings";
 import { Tabs } from "./Tabs";
+import { VIEW_ICON } from "./Icon";
 import { LockMark } from "./PrivateRepos";
 
 interface Props {
@@ -251,6 +252,7 @@ export function TopBar({
         tabs={TABS.filter((t) => tabViews(scan).includes(t.view)).map((t, i) => ({
           id: t.view,
           label: t.label,
+          icon: VIEW_ICON[t.view],
           about: t.about,
           ...(t.view === "features" && { count: featureCount || undefined }),
           ...(t.view === "checks" && {

@@ -53,6 +53,7 @@ import { Settings } from "./Settings";
 import { isTyping } from "./Shortcuts";
 import { BackTo, shortRepo, SiteBar, SiteFoot } from "./SiteBar";
 import { EditWords } from "./StartIdea";
+import { Icon } from "./Icon";
 import { Tabs, type TabItem } from "./Tabs";
 import { reduceMotion } from "../look";
 
@@ -164,18 +165,42 @@ function Idea({ start, show, project, onOpened }: Props & { start: ShapedDraft }
       (q) => !answerTo(draft.answers, q.ask).trim(),
     ).length;
     return [
-      { id: "overview", label: "Overview", about: "What it is, its parts and what it does" },
-      { id: "questions", label: "Questions", about: "What is still open", count: open },
+      {
+        id: "overview",
+        label: "Overview",
+        icon: "overview",
+        about: "What it is, its parts and what it does",
+      },
+      {
+        id: "questions",
+        label: "Questions",
+        icon: "question",
+        about: "What is still open",
+        count: open,
+      },
       {
         id: "files",
         label: "Files",
+        icon: "doc",
         about: "The docs your agent will write",
         count: pickedFiles(form, draft.choices).length,
       },
-      { id: "ask", label: "Amro", about: "Ask Amro about your idea, and add what it suggests" },
+      {
+        id: "ask",
+        label: "Amro",
+        icon: "ask",
+        about: "Ask Amro about your idea, and add what it suggests",
+      },
       ...(beside
         ? []
-        : [{ id: "prompt" as const, label: "Prompt", about: "What to give your agent" }]),
+        : [
+            {
+              id: "prompt" as const,
+              label: "Prompt",
+              icon: "send",
+              about: "What to give your agent",
+            },
+          ]),
     ].map((t, i) => ({ ...t, digit: i + 1 })) as TabItem<IdeaTab>[];
   }, [form, draft.answers, draft.choices, beside]);
 
@@ -434,11 +459,13 @@ function Shaped({
                 className="btn btn-ink btn-lg"
                 onClick={() => onTab(open ? "questions" : "files")}
               >
+                <Icon name={open ? "question" : "doc"} />
                 {open
                   ? `Answer ${open} ${open === 1 ? "question" : "questions"}`
                   : "Pick the files"}
               </button>
               <button type="button" className="btn btn-lg" onClick={onEdit}>
+                <Icon name="pencil" />
                 Edit the idea
               </button>
               <button
@@ -446,6 +473,7 @@ function Shaped({
                 className="btn btn-lg"
                 onClick={() => setEditing({ kind: "name" })}
               >
+                <Icon name="rename" />
                 {rename}
               </button>
               {hasEdits(edits) && (
@@ -473,12 +501,16 @@ function Shaped({
 
           <section className="ws-section">
             <div className="idea-section-head">
-              <h2>What it's made of</h2>
+              <h2>
+                <Icon name="parts" size={20} />
+                What it's made of
+              </h2>
               <button
                 type="button"
                 className="btn"
                 onClick={() => setEditing({ kind: "part", key: null })}
               >
+                <Icon name="plus" />
                 Add a part
               </button>
             </div>
@@ -504,9 +536,13 @@ function Shaped({
 
           <section className="ws-section">
             <div className="idea-section-head">
-              <h2>What it does</h2>
+              <h2>
+                <Icon name="features" size={20} />
+                What it does
+              </h2>
               <div>
                 <button type="button" className="btn" onClick={() => onTab("ask")}>
+                  <Icon name="idea" />
                   See suggestions
                 </button>
                 <button
@@ -514,6 +550,7 @@ function Shaped({
                   className="btn"
                   onClick={() => setEditing({ kind: "feature", key: null })}
                 >
+                  <Icon name="plus" />
                   Add a feature
                 </button>
               </div>
@@ -704,6 +741,7 @@ function Shaped({
               />
             </p>
             <button type="button" className="btn" onClick={() => setConnecting(true)}>
+              <Icon name="plug" />
               Connect your agent
             </button>
             <button
@@ -711,6 +749,7 @@ function Shaped({
               className={cx("btn", finished && "btn-ink")}
               onClick={() => (following && folder ? onOpenFolder(folder) : onOpen())}
             >
+              <Icon name="folder" />
               {hosted ? "Open the repo" : "Open the folder"}
             </button>
           </footer>
@@ -786,6 +825,7 @@ function CopyButton({ text, disabled }: { text: string; disabled: boolean }) {
   const [state, copy] = useCopy(text);
   return (
     <button type="button" className="btn btn-ink idea-copy" disabled={disabled} onClick={copy}>
+      <Icon name="copy" />
       <CopyLabel label="Copy prompt" state={state} />
     </button>
   );
